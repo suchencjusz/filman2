@@ -21,7 +21,7 @@ async def info_basic_command(ctx: lightbulb.SlashContext) -> None:
 
     embed.add_field(
         name="Wersja i ostatnia aktualizacja",
-        value="`1.1.10Av` - `2026-05-18`",
+        value="`1.1.10Bv` - `2026-11-29`",
     )
 
     embed.add_field(
