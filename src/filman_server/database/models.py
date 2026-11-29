@@ -1,4 +1,19 @@
-from sqlalchemy import BIGINT, VARCHAR, Boolean, Column, DateTime, Float, ForeignKey, Integer, SmallInteger, String
+import sqlalchemy as sa
+from sqlalchemy import (
+    BIGINT,
+    JSON,
+    Boolean,
+    Column,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    SmallInteger,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import relationship
 
 from .db import Base
@@ -28,13 +43,13 @@ class FilmWebUserMapping(Base):
     filmweb_id = Column(String(128), index=True, unique=True)
 
     user = relationship("User", back_populates="filmweb_user_mapping")
-    watched_movies = relationship(
-        "FilmWebUserWatchedMovie",
+    watched = relationship(
+        "FilmWebUserWatched",
         back_populates="filmweb_user_mapping",
         cascade="all, delete-orphan",
     )
-    watched_series = relationship(
-        "FilmWebUserWatchedSeries",
+    watchlist = relationship(
+        "FilmWebUserWatchlist",
         back_populates="filmweb_user_mapping",
         cascade="all, delete-orphan",
     )
@@ -66,64 +81,94 @@ class DiscordDestinations(Base):
 #
 
 
-class __FilmwebMedia(Base):
-    __abstract__ = True
+class FilmWebMedia(Base):
+    __tablename__ = "filmweb_media"
 
-    id = Column(Integer, primary_key=True, index=True)
-    title = Column(String(128))
-    year = Column(SmallInteger)
-    poster_url = Column(String(128))
-    community_rate = Column(Float)
-    critics_rate = Column(Float)
+    id = Column(Integer, primary_key=True, index=True, autoincrement=False)
+    media_type = Column(String(16), nullable=False, index=True)
+    sub_type = Column(String(32), nullable=True)
+    title = Column(String(255), nullable=True)
+    original_title = Column(String(255), nullable=True)
+    international_title = Column(String(255), nullable=True)
+    year = Column(SmallInteger, nullable=True)
+    end_year = Column(SmallInteger, nullable=True)
+    duration = Column(Integer, nullable=True)
+    episodes_count = Column(Integer, nullable=True)
+    seasons_count = Column(Integer, nullable=True)
+    poster_url = Column(String(255), nullable=True)
+    cover_url = Column(String(255), nullable=True)
+    synopsis = Column(Text, nullable=True)
+    site_recommends = Column(Boolean, nullable=False, default=False, server_default=sa.text("0"))
+    community_rate = Column(Float, nullable=True)
+    community_votes = Column(Integer, nullable=True)
+    want_to_see_count = Column(Integer, nullable=True)
+    votes_distribution = Column(JSON, nullable=True)
+    critics_rate = Column(Float, nullable=True)
+    critics_votes = Column(Integer, nullable=True)
+    metadata_updated_at = Column(DateTime, nullable=True)
+
+    tags = relationship("FilmWebTag", secondary="filmweb_media_tags", back_populates="media")
+    watched_by = relationship("FilmWebUserWatched", back_populates="media", cascade="all, delete-orphan")
+    watchlisted_by = relationship("FilmWebUserWatchlist", back_populates="media", cascade="all, delete-orphan")
 
 
-class FilmWebMovie(__FilmwebMedia):
-    __tablename__ = "filmweb_movies"
+class FilmWebTag(Base):
+    __tablename__ = "filmweb_tags"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    type = Column(String(24), nullable=False)
+    external_id = Column(Integer, nullable=True)
+    name = Column(String(128), nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("type", "external_id", name="uq_filmweb_tags_type_external_id"),
+        Index("ix_filmweb_tags_type_name", "type", "name"),
+    )
+
+    media = relationship("FilmWebMedia", secondary="filmweb_media_tags", back_populates="tags")
 
 
-class FilmWebSeries(__FilmwebMedia):
-    __tablename__ = "filmweb_series"
+class FilmWebMediaTag(Base):
+    __tablename__ = "filmweb_media_tags"
 
-    other_year = Column(SmallInteger)
-
-
-class __FilmwebWatched(Base):
-    __abstract__ = True
-
-    date = Column(DateTime)
-    rate = Column(SmallInteger)
-    comment = Column(String(1024))
-    favorite = Column(Boolean)
+    media_id = Column(Integer, ForeignKey("filmweb_media.id", ondelete="CASCADE"), primary_key=True)
+    tag_id = Column(Integer, ForeignKey("filmweb_tags.id", ondelete="CASCADE"), primary_key=True)
 
 
-class FilmWebUserWatchedMovie(__FilmwebWatched):
-    __tablename__ = "filmweb_user_watched_movies"
+class FilmWebUserWatched(Base):
+    __tablename__ = "filmweb_user_watched"
 
-    id_media = Column(Integer, ForeignKey("filmweb_movies.id"), primary_key=True, index=True)
+    id_media = Column(Integer, ForeignKey("filmweb_media.id", ondelete="CASCADE"), primary_key=True, index=True)
     filmweb_id = Column(
         String(128),
         ForeignKey("filmweb_user_mapping.filmweb_id", ondelete="CASCADE"),
         primary_key=True,
         index=True,
     )
+    date = Column(DateTime, nullable=True)
+    rate = Column(SmallInteger, nullable=True)
+    comment = Column(String(1024), nullable=True)
+    favorite = Column(Boolean, nullable=True)
 
-    movie = relationship("FilmWebMovie", backref="filmweb_user_watched_movies")
-    filmweb_user_mapping = relationship("FilmWebUserMapping", back_populates="watched_movies")
+    media = relationship("FilmWebMedia", back_populates="watched_by")
+    filmweb_user_mapping = relationship("FilmWebUserMapping", back_populates="watched")
 
 
-class FilmWebUserWatchedSeries(__FilmwebWatched):
-    __tablename__ = "filmweb_user_watched_series"
+class FilmWebUserWatchlist(Base):
+    __tablename__ = "filmweb_user_watchlist"
 
-    id_media = Column(Integer, ForeignKey("filmweb_series.id"), primary_key=True, index=True)
+    id_media = Column(Integer, ForeignKey("filmweb_media.id", ondelete="CASCADE"), primary_key=True, index=True)
     filmweb_id = Column(
         String(128),
         ForeignKey("filmweb_user_mapping.filmweb_id", ondelete="CASCADE"),
         primary_key=True,
         index=True,
     )
+    priority = Column(SmallInteger, nullable=True)
+    date = Column(DateTime, nullable=True)
 
-    series = relationship("FilmWebSeries", backref="filmweb_user_watched_series")
-    filmweb_user_mapping = relationship("FilmWebUserMapping", back_populates="watched_series")
+    media = relationship("FilmWebMedia", back_populates="watchlisted_by")
+    filmweb_user_mapping = relationship("FilmWebUserMapping", back_populates="watchlist")
 
 
 #
