@@ -27,18 +27,9 @@ class Scraper:
         self.server_session = server_session
         self.fetch = Updaters(headers, self.endpoint_url, session=session).fetch
         self.server_fetch = Updaters(headers, self.endpoint_url, session=server_session).fetch
-        self._filmweb_user_id_cache: dict[str, int] = {}
 
     def _resolve_filmweb_user_id(self, filmweb_id: str) -> int | None:
-        if filmweb_id in self._filmweb_user_id_cache:
-            return self._filmweb_user_id_cache[filmweb_id]
-
-        filmweb_user_id = fetch_filmweb_user_id(filmweb_id, self.headers, session=self.session)
-        if filmweb_user_id is None:
-            return None
-
-        self._filmweb_user_id_cache[filmweb_id] = filmweb_user_id
-        return filmweb_user_id
+        return fetch_filmweb_user_id(filmweb_id, self.headers, session=self.session)
 
     def scrap(self, task: Task) -> bool:
         logging.info(f"Scraping user watched series for user: {task.task_job}")
@@ -193,15 +184,16 @@ class Scraper:
 
             try:
                 if filmweb.add_watched(series):
-                    tasks.create_task(
-                        Task(
-                            task_id=0,
-                            task_status=TaskStatus.QUEUED,
-                            task_type=TaskTypes.SCRAP_FILMWEB_SERIES,
-                            task_job=str(series.id_media),
-                            task_created=datetime.datetime.now(),
+                    if not filmweb.has_fresh_metadata(series.id_media):
+                        tasks.create_task(
+                            Task(
+                                task_id=0,
+                                task_status=TaskStatus.QUEUED,
+                                task_type=TaskTypes.SCRAP_FILMWEB_SERIES,
+                                task_job=str(series.id_media),
+                                task_created=datetime.datetime.now(),
+                            )
                         )
-                    )
                     if first_time_scrap is False:
                         if (
                             dc_notifications.send_notification(

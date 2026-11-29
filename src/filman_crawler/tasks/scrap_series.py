@@ -16,11 +16,18 @@ class Scraper:
         logging.debug(f"Scraping series data for series: {task.task_job}")
 
         try:
-            media = fetch_media_details(self, int(task.task_job), "serial")
+            series_id = int(task.task_job)
         except (TypeError, ValueError):
             logging.error(f"Invalid series id: {task.task_job}")
             return False
 
+        filmweb = FilmWeb(self.headers, self.endpoint_url, session=self.server_session)
+        if filmweb.has_fresh_metadata(series_id):
+            tasks = Tasks(self.headers, self.endpoint_url, session=self.server_session)
+            logging.info(f"Series {series_id} metadata is fresh; skipping Filmweb request")
+            return tasks.update_task_status(task.task_id, TaskStatus.COMPLETED)
+
+        media = fetch_media_details(self, series_id, "serial")
         if media is None:
             logging.error(f"Error fetching series data for series: {task.task_job}")
             return False

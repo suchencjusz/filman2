@@ -4,6 +4,7 @@ import os
 import sys
 import threading
 import time
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 
 import requests
 import sentry_sdk
@@ -86,14 +87,24 @@ MAX_BACKOFF_SECONDS = 30
 OUTAGE_ERROR_LOG_INTERVAL_SECONDS = 60
 TASK_POLL_INTERVAL_SECONDS = 5
 PERIODIC_SCHEDULER_INTERVAL_MINUTES = 5
+STUCK_TASK_RECOVERY_INTERVAL_SECONDS = 600
+STUCK_TASK_TIMEOUT_MINUTES = 15
+MAX_WORKERS = 3
 PERIODIC_TASK_PATHS = (
     "/tasks/new/scrap/filmweb/users/movies",
     "/tasks/new/scrap/filmweb/users/series",
 )
 
 _server_session = requests.Session()
-_filmweb_session = requests.Session()
+_worker_sessions = threading.local()
 _last_outage_error_log = 0.0
+
+
+def _get_worker_sessions() -> tuple[requests.Session, requests.Session]:
+    if not hasattr(_worker_sessions, "server"):
+        _worker_sessions.server = requests.Session()
+        _worker_sessions.filmweb = requests.Session()
+    return _worker_sessions.server, _worker_sessions.filmweb
 
 
 def _log_server_connection_error(message: str) -> None:
@@ -151,15 +162,16 @@ def get_task_to_do() -> tuple[Task | None, bool]:
 
 
 def do_task(task: Task) -> None:
-    tasks_client = Tasks(HEADERS, CORE_ENDPOINT, session=_server_session)
+    server_session, filmweb_session = _get_worker_sessions()
+    tasks_client = Tasks(HEADERS, CORE_ENDPOINT, session=server_session)
     try:
         if task.task_type == TaskTypes.SCRAP_FILMWEB_MOVIE:
             scraper = movie_scrapper(
                 headers=HEADERS,
                 endpoint_url=CORE_ENDPOINT,
                 movie_id=task.task_job,
-                session=_filmweb_session,
-                server_session=_server_session,
+                session=filmweb_session,
+                server_session=server_session,
             )
             success = scraper.scrap(task)
 
@@ -168,8 +180,8 @@ def do_task(task: Task) -> None:
                 headers=HEADERS,
                 endpoint_url=CORE_ENDPOINT,
                 series_id=task.task_job,
-                session=_filmweb_session,
-                server_session=_server_session,
+                session=filmweb_session,
+                server_session=server_session,
             )
             success = scraper.scrap(task)
 
@@ -177,8 +189,8 @@ def do_task(task: Task) -> None:
             scraper = user_watched_movies_scrapper(
                 headers=HEADERS,
                 endpoint_url=CORE_ENDPOINT,
-                session=_filmweb_session,
-                server_session=_server_session,
+                session=filmweb_session,
+                server_session=server_session,
             )
             success = scraper.scrap(task)
 
@@ -186,8 +198,8 @@ def do_task(task: Task) -> None:
             scraper = user_watched_series_scrapper(
                 headers=HEADERS,
                 endpoint_url=CORE_ENDPOINT,
-                session=_filmweb_session,
-                server_session=_server_session,
+                session=filmweb_session,
+                server_session=server_session,
             )
             success = scraper.scrap(task)
 
@@ -226,11 +238,52 @@ def seconds_until_next_periodic_run(now: datetime.datetime | None = None) -> flo
     return max(1.0, (next_run - now).total_seconds())
 
 
-def enqueue_periodic_tasks() -> None:
+def recover_stuck_tasks(session: requests.Session | None = None) -> bool:
+    http = session or _server_session
+    try:
+        response = http.get(
+            f"{CORE_ENDPOINT}/tasks/update/stuck/{STUCK_TASK_TIMEOUT_MINUTES}",
+            headers=SERVER_HEADERS,
+            timeout=DEFAULT_TIMEOUT,
+        )
+    except requests.RequestException as exc:
+        _log_server_connection_error(f"Error recovering stuck tasks: {exc}")
+        return False
+
+    if response.status_code != 200:
+        logging.warning(f"Unexpected status recovering stuck tasks: HTTP {response.status_code}")
+        return False
+    return True
+
+
+def stuck_task_recovery(stop_event: threading.Event | None = None) -> None:
+    session = requests.Session()
+    while stop_event is None or not stop_event.is_set():
+        if stop_event is not None:
+            if stop_event.wait(STUCK_TASK_RECOVERY_INTERVAL_SECONDS):
+                break
+        else:
+            time.sleep(STUCK_TASK_RECOVERY_INTERVAL_SECONDS)
+        recover_stuck_tasks(session)
+
+
+def start_stuck_task_recovery(stop_event: threading.Event | None = None) -> threading.Thread:
+    thread = threading.Thread(
+        target=stuck_task_recovery,
+        kwargs={"stop_event": stop_event},
+        name="filman-stuck-task-recovery",
+        daemon=True,
+    )
+    thread.start()
+    return thread
+
+
+def enqueue_periodic_tasks(session: requests.Session | None = None) -> None:
     """Ask the server to bulk-create the periodic user watched movies/series tasks."""
+    http = session or _server_session
     for path in PERIODIC_TASK_PATHS:
         try:
-            r = _server_session.get(
+            r = http.get(
                 f"{CORE_ENDPOINT}{path}",
                 headers=SERVER_HEADERS,
                 timeout=DEFAULT_TIMEOUT,
@@ -248,6 +301,7 @@ def enqueue_periodic_tasks() -> None:
 
 def periodic_scheduler(stop_event: threading.Event | None = None) -> None:
     """Background loop enqueuing periodic tasks on 5-minute clock boundaries."""
+    session = requests.Session()
     logging.info("Periodic task scheduler started")
     while stop_event is None or not stop_event.is_set():
         sleep_seconds = seconds_until_next_periodic_run()
@@ -259,7 +313,7 @@ def periodic_scheduler(stop_event: threading.Event | None = None) -> None:
         else:
             time.sleep(sleep_seconds)
 
-        enqueue_periodic_tasks()
+        enqueue_periodic_tasks(session)
     logging.info("Periodic task scheduler stopped")
 
 
@@ -275,31 +329,51 @@ def start_periodic_scheduler(stop_event: threading.Event | None = None) -> threa
     return thread
 
 
+def _collect_finished_workers(workers: set[Future]) -> set[Future]:
+    finished = {worker for worker in workers if worker.done()}
+    for worker in finished:
+        try:
+            worker.result()
+        except Exception as exc:
+            logging.error(f"Worker escaped task error handling: {exc}")
+    return finished
+
+
 def main():
     logging.info("Program started")
 
+    recover_stuck_tasks()
     start_periodic_scheduler()
+    start_stuck_task_recovery()
 
     wait_time = BASE_WAIT_SECONDS
+    executor = ThreadPoolExecutor(max_workers=MAX_WORKERS, thread_name_prefix="filman-worker")
+    workers: set[Future] = set()
 
-    while True:
-        logging.debug("Fetching tasks from endpoint")
+    try:
+        while True:
+            workers.difference_update(_collect_finished_workers(workers))
+            if len(workers) >= MAX_WORKERS:
+                wait(workers, return_when=FIRST_COMPLETED)
+                continue
 
-        task, server_reachable = get_task_to_do()
+            logging.debug("Fetching tasks from endpoint")
+            task, server_reachable = get_task_to_do()
 
-        if not server_reachable:
-            wait_time = min(wait_time * 2, MAX_BACKOFF_SECONDS)
-            time.sleep(wait_time)
-            continue
+            if not server_reachable:
+                wait_time = min(wait_time * 2, MAX_BACKOFF_SECONDS)
+                time.sleep(wait_time)
+                continue
 
-        wait_time = BASE_WAIT_SECONDS
+            wait_time = BASE_WAIT_SECONDS
+            if task is None:
+                logging.debug("No tasks to do")
+                time.sleep(TASK_POLL_INTERVAL_SECONDS)
+                continue
 
-        if task is None:
-            logging.debug("No tasks to do")
-            time.sleep(TASK_POLL_INTERVAL_SECONDS)
-            continue
-
-        do_task(task)
+            workers.add(executor.submit(do_task, task))
+    finally:
+        executor.shutdown(wait=True)
 
 
 if __name__ == "__main__":

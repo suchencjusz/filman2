@@ -2,6 +2,7 @@ import logging
 import os
 from datetime import datetime, timedelta
 
+from sqlalchemy import case, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -666,8 +667,19 @@ def delete_user_watchlist_item(
 
 
 def create_task(db: Session, task: schemas.TaskCreate):
-    db_task = models.Task(**task.model_dump())
+    existing_task = (
+        db.query(models.Task)
+        .filter(
+            models.Task.task_type == task.task_type,
+            models.Task.task_job == task.task_job,
+            models.Task.task_status.in_([schemas.TaskStatus.QUEUED, schemas.TaskStatus.RUNNING]),
+        )
+        .first()
+    )
+    if existing_task is not None:
+        return existing_task
 
+    db_task = models.Task(**task.model_dump())
     db_task.task_created = datetime.now()
 
     db.add(db_task)
@@ -691,13 +703,6 @@ def __change_task_status(db: Session, task_id: int, task_status: schemas.TaskSta
     if task_finished is not None:
         db_task.task_finished = task_finished
 
-    # logging.debug(f"t: {db_task.task_job}")
-    # logging.debug(f"t: {db_task.task_type}")
-    # logging.debug(f"t: {db_task.task_status}")
-    # logging.debug(f"t: {db_task.task_created}")
-    # logging.debug(f"t: {db_task.task_started}")
-    # logging.debug(f"t: {db_task.task_finished}")
-
     db.commit()
     db.refresh(db_task)
     return db_task
@@ -708,22 +713,36 @@ def update_task_status(db: Session, task_id: int, task_status: schemas.TaskStatu
 
 
 def get_task_to_do(db: Session, task_types: schemas.TaskTypes, head: bool = False):
-    task_to_do = (
+    priority = case(
+        (
+            models.Task.task_type.in_(
+                [
+                    schemas.TaskTypes.SCRAP_FILMWEB_USER_WATCHED_MOVIES,
+                    schemas.TaskTypes.SCRAP_FILMWEB_USER_WATCHED_SERIES,
+                ]
+            ),
+            0,
+        ),
+        else_=1,
+    )
+    query = (
         db.query(models.Task)
         .filter(
             models.Task.task_status == schemas.TaskStatus.QUEUED,
             models.Task.task_type.in_(task_types),
         )
-        .first()
+        .order_by(priority.asc(), models.Task.task_created.asc(), models.Task.task_id.asc())
     )
 
-    if task_to_do is None:
-        return None
+    dialect_name = db.get_bind().dialect.name
+    if not head and dialect_name in {"mysql", "postgresql"}:
+        query = query.with_for_update(skip_locked=True)
 
-    if head:
+    task_to_do = query.first()
+    if task_to_do is None or head:
         return task_to_do
-    else:
-        return __change_task_status(db, task_to_do.task_id, schemas.TaskStatus.RUNNING)
+
+    return __change_task_status(db, task_to_do.task_id, schemas.TaskStatus.RUNNING)
 
 
 def remove_completed_tasks(db: Session):
@@ -772,6 +791,21 @@ def _create_bulk_tasks(db: Session, task_type: schemas.TaskTypes, task_jobs: lis
     return True
 
 
+def _get_media_requiring_metadata_refresh(db: Session, media_type: str):
+    metadata_cutoff = datetime.now() - timedelta(days=7)
+    return (
+        db.query(models.FilmWebMedia)
+        .filter(
+            models.FilmWebMedia.media_type == media_type,
+            or_(
+                models.FilmWebMedia.metadata_updated_at.is_(None),
+                models.FilmWebMedia.metadata_updated_at < metadata_cutoff,
+            ),
+        )
+        .all()
+    )
+
+
 # MOVIES
 
 
@@ -785,7 +819,7 @@ def create_scrap_filmweb_users_movies_task(db: Session) -> bool:
 
 
 def create_scrap_filmweb_movies_task(db: Session) -> bool:
-    filmweb_movies = db.query(models.FilmWebMedia).filter(models.FilmWebMedia.media_type == "film").all()
+    filmweb_movies = _get_media_requiring_metadata_refresh(db, "film")
     return _create_bulk_tasks(
         db,
         schemas.TaskTypes.SCRAP_FILMWEB_MOVIE,
@@ -806,7 +840,7 @@ def create_scrap_filmweb_users_series_task(db: Session) -> bool:
 
 
 def create_scrap_filmweb_series_task(db: Session) -> bool:
-    filmweb_series = db.query(models.FilmWebMedia).filter(models.FilmWebMedia.media_type == "serial").all()
+    filmweb_series = _get_media_requiring_metadata_refresh(db, "serial")
     return _create_bulk_tasks(
         db,
         schemas.TaskTypes.SCRAP_FILMWEB_SERIES,
@@ -838,7 +872,10 @@ def update_stuck_tasks(db: Session, minutes: int = 15):  # dodaj minuty
 
 
 def update_old_tasks(db: Session, minutes: int = 30):
-    db.query(models.Task).filter(models.Task.task_created < datetime.now() - timedelta(minutes=minutes)).delete()
+    db.query(models.Task).filter(
+        models.Task.task_created < datetime.now() - timedelta(minutes=minutes),
+        models.Task.task_status.in_([schemas.TaskStatus.COMPLETED, schemas.TaskStatus.ERROR]),
+    ).delete()
     db.commit()
 
     return True

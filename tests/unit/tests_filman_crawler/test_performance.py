@@ -1,0 +1,206 @@
+import datetime
+import json
+import threading
+from unittest.mock import MagicMock
+
+import pytest
+import requests
+
+from filman_crawler import main
+from filman_crawler.tasks import utils
+from filman_crawler.tasks.scrap_movie import Scraper as MovieScraper
+from filman_crawler.tasks.scrap_series import Scraper as SeriesScraper
+from filman_crawler.tasks.scrap_user_watched_movies import Scraper as WatchedMoviesScraper
+from filman_crawler.tasks.scrap_user_watched_series import Scraper as WatchedSeriesScraper
+from filman_server.database.schemas import FilmWebUserWatchedCreate, Task, TaskStatus, TaskTypes
+
+
+def _task(task_type=TaskTypes.SCRAP_FILMWEB_MOVIE):
+    return Task(
+        task_id=7,
+        task_status=TaskStatus.RUNNING,
+        task_type=task_type,
+        task_job="628",
+        task_created=datetime.datetime.now(),
+    )
+
+
+def test_rate_limiter_spaces_requests_and_applies_minimum_cooldown():
+    now = [0.0]
+    sleeps = []
+
+    def sleep(seconds):
+        sleeps.append(seconds)
+        now[0] += seconds
+
+    limiter = utils.FilmWebRateLimiter(sleep=sleep, monotonic=lambda: now[0])
+    limiter.wait()
+    limiter.wait()
+    limiter.impose_cooldown(3)
+    limiter.wait()
+
+    assert sleeps == pytest.approx([1.1, 10.0])
+
+
+def test_filmweb_user_id_cache_expires_after_one_hour(monkeypatch):
+    limiter = MagicMock()
+    monkeypatch.setattr(utils, "_filmweb_rate_limiter", limiter)
+    with utils._filmweb_user_id_cache_lock:
+        utils._filmweb_user_id_cache.clear()
+
+    now = [100.0]
+    monkeypatch.setattr(utils.time, "monotonic", lambda: now[0])
+    session = MagicMock(spec=requests.Session)
+    session.request.return_value = MagicMock(status_code=200)
+    session.request.return_value.json.return_value = {"userId": 123}
+
+    assert utils.fetch_filmweb_user_id("cache-user", {}, session=session) == 123
+    now[0] += 3599
+    assert utils.fetch_filmweb_user_id("cache-user", {}, session=session) == 123
+    assert session.request.call_count == 1
+
+    now[0] += 1
+    assert utils.fetch_filmweb_user_id("cache-user", {}, session=session) == 123
+    assert session.request.call_count == 2
+    assert limiter.wait.call_count == 2
+
+
+def test_metadata_freshness_accepts_iso_dates_and_seven_day_boundary():
+    now = datetime.datetime(2026, 11, 29, 12, 0, 0)
+    assert utils.is_metadata_fresh(now - datetime.timedelta(days=7), now=now)
+    assert not utils.is_metadata_fresh(now - datetime.timedelta(days=7, microseconds=1), now=now)
+    assert utils.is_metadata_fresh("2026-11-29T11:00:00Z", now=now)
+    assert not utils.is_metadata_fresh(None, now=now)
+
+
+@pytest.mark.parametrize(
+    ("scraper_class", "module", "task_type"),
+    [
+        (MovieScraper, "filman_crawler.tasks.scrap_movie", TaskTypes.SCRAP_FILMWEB_MOVIE),
+        (SeriesScraper, "filman_crawler.tasks.scrap_series", TaskTypes.SCRAP_FILMWEB_SERIES),
+    ],
+)
+def test_fresh_media_completes_task_without_filmweb(monkeypatch, scraper_class, module, task_type):
+    filmweb = MagicMock()
+    filmweb.has_fresh_metadata.return_value = True
+    tasks = MagicMock()
+    tasks.update_task_status.return_value = True
+    monkeypatch.setattr(f"{module}.FilmWeb", MagicMock(return_value=filmweb))
+    monkeypatch.setattr(f"{module}.Tasks", MagicMock(return_value=tasks))
+
+    scraper = scraper_class(headers={}, endpoint_url="http://server")
+    scraper.fetch = MagicMock()
+    assert scraper.scrap(_task(task_type)) is True
+    scraper.fetch.assert_not_called()
+    tasks.update_task_status.assert_called_once_with(7, TaskStatus.COMPLETED)
+
+
+def _serial_payloads(include_episode_count=True):
+    return {
+        "https://www.filmweb.pl/api/v1/title/628/info": {"title": "Serial", "year": 2024},
+        "https://www.filmweb.pl/api/v1/film/628/rating": {"rate": 8.0},
+        "https://www.filmweb.pl/api/v1/film/628/preview": {
+            "duration": 50,
+            "plotOrDescriptionSynopsis": "Opis",
+        },
+        "https://www.filmweb.pl/api/v1/film/628/counters": {
+            "seasons_count": 2,
+            **({"episodes_count": 12} if include_episode_count else {}),
+        },
+        "https://www.filmweb.pl/api/v1/serial/628/seasons": {"seasons": [{"season": 1}, {"season": 2}]},
+        "https://www.filmweb.pl/api/v1/serial/628/season/1/episodes": {
+            "episodes": [{"duration": 20}, {"duration": 30}]
+        },
+        "https://www.filmweb.pl/api/v1/serial/628/season/2/episodes": {"episodes": [{"duration": 40}]},
+    }
+
+
+def _fetch_serial(payloads):
+    fetcher = MagicMock()
+    fetcher.fetch.side_effect = lambda url: json.dumps(payloads[url]) if url in payloads else None
+    media = utils.fetch_media_details(fetcher, 628, "serial")
+    return media, fetcher
+
+
+def test_serial_uses_preview_duration_times_episode_count():
+    media, fetcher = _fetch_serial(_serial_payloads())
+    assert media.duration == 600
+    assert fetcher.fetch.call_count == 4
+    assert all("/season" not in call.args[0] for call in fetcher.fetch.call_args_list)
+
+
+def test_serial_falls_back_to_season_episodes():
+    media, fetcher = _fetch_serial(_serial_payloads(include_episode_count=False))
+    assert media.duration == 90
+    urls = [call.args[0] for call in fetcher.fetch.call_args_list]
+    assert "https://www.filmweb.pl/api/v1/serial/628/seasons" in urls
+    assert sum(url.endswith("/episodes") for url in urls) == 2
+
+
+
+@pytest.mark.parametrize(
+    ("scraper_class", "module", "items_argument", "media_type"),
+    [
+        (
+            WatchedMoviesScraper,
+            "filman_crawler.tasks.scrap_user_watched_movies",
+            "movies_watched",
+            "film",
+        ),
+        (
+            WatchedSeriesScraper,
+            "filman_crawler.tasks.scrap_user_watched_series",
+            "series_watched",
+            "serial",
+        ),
+    ],
+)
+def test_watched_scraper_does_not_queue_fresh_metadata(
+    monkeypatch, scraper_class, module, items_argument, media_type
+):
+    filmweb = MagicMock()
+    filmweb.add_watched.return_value = True
+    filmweb.has_fresh_metadata.return_value = True
+    tasks = MagicMock()
+    tasks.update_task_status.return_value = True
+    monkeypatch.setattr(f"{module}.FilmWeb", MagicMock(return_value=filmweb))
+    monkeypatch.setattr(f"{module}.Tasks", MagicMock(return_value=tasks))
+
+    scraper = scraper_class(headers={}, endpoint_url="http://server")
+    monkeypatch.setattr(scraper, "_sync_watchlist", lambda filmweb_id, filmweb_user_id: None)
+    watched = FilmWebUserWatchedCreate(id_media=628, filmweb_id="user", media_type=media_type)
+    kwargs = {
+        "filmweb_id": "user",
+        "filmweb_user_id": 123,
+        items_argument: [watched],
+        "first_time_scrap": True,
+        "task_id": 7,
+    }
+
+    assert scraper.update_data(**kwargs) is True
+    tasks.create_task.assert_not_called()
+    tasks.update_task_status.assert_called_once_with(7, TaskStatus.COMPLETED)
+
+
+def test_stuck_task_recovery_uses_dedicated_endpoint():
+    session = MagicMock(spec=requests.Session)
+    session.get.return_value = MagicMock(status_code=200)
+    assert main.recover_stuck_tasks(session) is True
+    session.get.assert_called_once_with(
+        f"{main.CORE_ENDPOINT}/tasks/update/stuck/15",
+        headers=utils.SERVER_HEADERS,
+        timeout=utils.DEFAULT_TIMEOUT,
+    )
+
+
+def test_worker_sessions_are_reused_per_thread_but_not_shared():
+    first = main._get_worker_sessions()
+    assert main._get_worker_sessions() == first
+
+    other = []
+    thread = threading.Thread(target=lambda: other.append(main._get_worker_sessions()))
+    thread.start()
+    thread.join()
+
+    assert other[0][0] is not first[0]
+    assert other[0][1] is not first[1]

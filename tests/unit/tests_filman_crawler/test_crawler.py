@@ -104,6 +104,7 @@ def test_do_task_marks_error_when_scraper_raises(monkeypatch):
 
 def test_movie_scraper_returns_false_on_invalid_json(monkeypatch):
     scraper = MovieScraper(headers={}, endpoint_url="http://filman_server:8000", movie_id="628")
+    monkeypatch.setattr(FilmWeb, "has_fresh_metadata", lambda self, media_id: False)
     monkeypatch.setattr(scraper, "fetch", lambda url: "not-json")
 
     task = Task(
@@ -144,12 +145,12 @@ def test_filmweb_client_posts_unified_media_and_watched():
 
 
 def test_external_request_is_rate_limited_and_retries_429(monkeypatch):
-    sleep_calls = []
-    monkeypatch.setattr("filman_crawler.tasks.utils.time.sleep", lambda seconds: sleep_calls.append(seconds))
+    limiter = MagicMock()
+    monkeypatch.setattr("filman_crawler.tasks.utils._filmweb_rate_limiter", limiter)
 
     mock_session = MagicMock(spec=requests.Session)
     mock_session.request.side_effect = [
-        MagicMock(status_code=429),
+        MagicMock(status_code=429, headers={"Retry-After": "20"}),
         MagicMock(status_code=200),
     ]
 
@@ -162,9 +163,8 @@ def test_external_request_is_rate_limited_and_retries_429(monkeypatch):
 
     assert response.status_code == 200
     assert mock_session.request.call_count == 2
-    assert len(sleep_calls) == 2
-    assert 0.8 <= sleep_calls[0] <= 1.4
-    assert sleep_calls[1] == 5
+    assert limiter.wait.call_count == 2
+    limiter.impose_cooldown.assert_called_once_with(20.0)
 
 
 def test_fetch_media_details_builds_full_metadata():
@@ -211,7 +211,10 @@ def test_fetch_media_details_builds_full_metadata():
     assert media.year == 1999
     assert media.duration == 136
     assert media.community_rate == 8.1
-    assert media.critics_rate == 7.5
+    assert media.critics_rate is None
+    assert media.critics_votes is None
+    assert fetcher.fetch.call_count == 3
+    assert all("critics/rating" not in call.args[0] for call in fetcher.fetch.call_args_list)
     assert media.votes_distribution == {"1": 1, "10": 500}
     assert media.metadata_updated_at is not None
     assert {(tag.type, tag.name) for tag in media.tags} == {
