@@ -1,4 +1,4 @@
-"""Analytical engine for watched-together movie and series summaries."""
+"""Analytical engine for N-user watched-together movie and series summaries."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import sqlite3
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from itertools import combinations
 from pathlib import Path
 from typing import Any, Iterable
 from urllib.parse import urlparse
@@ -59,8 +60,35 @@ def _normalize_comment(value: Any) -> str | None:
 
 
 @dataclass(frozen=True)
+class UserWatchEntry:
+    """Single participant's watch record for a title."""
+
+    rate: int | None = None
+    watch_date: date | None = None
+    comment: str | None = None
+    favorite: bool = False
+
+
+@dataclass(frozen=True)
+class WatchedItem:
+    """Single title watched by all participants in a group."""
+
+    media_id: int
+    title: str
+    media_type: str  # "movie" | "series"
+    year: int | None
+    watch_date: date | None
+    by_user: dict[str, UserWatchEntry]
+    genres: tuple[str, ...] = ()
+    poster_url: str | None = None
+    duration_minutes: int | None = None
+    community_rate: float | None = None
+    critics_rate: float | None = None
+
+
+@dataclass(frozen=True)
 class WatchedPair:
-    """Single title watched by both users."""
+    """Backward-compatible 2-user watched title dataclass."""
 
     media_id: int
     title: str
@@ -81,15 +109,17 @@ class WatchedPair:
 
 
 class WatchedPairsResult(list):
-    """List of WatchedPair with optional full-profile context attached."""
+    """List of WatchedItem/WatchedPair with optional full-profile context attached."""
 
     def __init__(
         self,
-        items: Iterable[WatchedPair] = (),
+        items: Iterable[WatchedItem | WatchedPair] = (),
         context: dict[str, Any] | None = None,
+        participants: list[str] | None = None,
     ) -> None:
         super().__init__(items)
         self.context: dict[str, Any] | None = context
+        self.participants: list[str] | None = participants
 
 
 def _parse_date(value: Any) -> date | None:
@@ -158,62 +188,6 @@ def list_people(db_url: str | None = None) -> list[dict[str, Any]]:
         conn.close()
 
 
-def _fetch_media_pairs(
-    conn: sqlite3.Connection,
-    media_table: str,
-    watched_table: str,
-    media_type: str,
-    person_a: str,
-    person_b: str,
-) -> list[WatchedPair]:
-    sql = f"""
-        SELECT m.id AS media_id,
-               m.title AS title,
-               m.year AS year,
-               m.poster_url AS poster_url,
-               m.community_rate AS community_rate,
-               m.critics_rate AS critics_rate,
-               wa.date AS date_a,
-               wb.date AS date_b,
-               wa.rate AS rate_a,
-               wb.rate AS rate_b,
-               wa.comment AS comment_a,
-               wb.comment AS comment_b,
-               wa.favorite AS favorite_a,
-               wb.favorite AS favorite_b
-        FROM {watched_table} wa
-        INNER JOIN {watched_table} wb
-            ON wa.id_media = wb.id_media
-        INNER JOIN {media_table} m
-            ON m.id = wa.id_media
-        WHERE wa.filmweb_id = ? AND wb.filmweb_id = ?
-    """
-    rows = conn.execute(sql, (person_a, person_b)).fetchall()
-    pairs: list[WatchedPair] = []
-    for r in rows:
-        watch_date = _parse_date(r["date_a"]) or _parse_date(r["date_b"])
-        year = int(r["year"]) if r["year"] is not None else None
-        pairs.append(
-            WatchedPair(
-                media_id=int(r["media_id"]),
-                title=r["title"] or "(brak tytułu)",
-                media_type=media_type,
-                year=year,
-                watch_date=watch_date,
-                rate_a=_normalize_rate(r["rate_a"]),
-                rate_b=_normalize_rate(r["rate_b"]),
-                poster_url=build_poster_url(r["poster_url"]),
-                community_rate=_normalize_float_rate(r["community_rate"]),
-                critics_rate=_normalize_float_rate(r["critics_rate"]),
-                comment_a=_normalize_comment(r["comment_a"]),
-                comment_b=_normalize_comment(r["comment_b"]),
-                favorite_a=bool(r["favorite_a"]),
-                favorite_b=bool(r["favorite_b"]),
-            )
-        )
-    return pairs
-
-
 def _fetch_user_watched(
     conn: sqlite3.Connection,
     media_table: str,
@@ -228,6 +202,7 @@ def _fetch_user_watched(
                m.poster_url AS poster_url,
                m.community_rate AS community_rate,
                m.critics_rate AS critics_rate,
+               w.date AS watch_date,
                w.rate AS rate,
                w.comment AS comment,
                w.favorite AS favorite
@@ -248,6 +223,7 @@ def _fetch_user_watched(
                 "poster_url": build_poster_url(r["poster_url"]),
                 "community_rate": _normalize_float_rate(r["community_rate"]),
                 "critics_rate": _normalize_float_rate(r["critics_rate"]),
+                "watch_date": _parse_date(r["watch_date"]),
                 "rate": _normalize_rate(r["rate"]),
                 "comment": _normalize_comment(r["comment"]),
                 "favorite": bool(r["favorite"]),
@@ -256,35 +232,21 @@ def _fetch_user_watched(
     return items
 
 
-def _build_profile_context(
-    items_a: list[dict[str, Any]],
-    items_b: list[dict[str, Any]],
+def _build_group_context(
+    users: list[str],
+    items_by_user: dict[str, list[dict[str, Any]]],
 ) -> dict[str, Any]:
-    """Compute profile totals, solo ratings, and non-shared recommendations."""
-    keys_a = {(it["type"], it["id"]) for it in items_a}
-    keys_b = {(it["type"], it["id"]) for it in items_b}
-    shared_keys = keys_a & keys_b
+    """Compute per-participant profile totals, solo vs shared ratings, and recommendations."""
+    keys_by_user = {
+        u: {(it["type"], it["id"]) for it in items_by_user[u]}
+        for u in users
+    }
+    shared_keys = set.intersection(*(keys_by_user[u] for u in users)) if users else set()
 
-    solo_a = [it for it in items_a if (it["type"], it["id"]) not in keys_b]
-    solo_b = [it for it in items_b if (it["type"], it["id"]) not in keys_a]
-
-    def _rec_candidates(solo_items: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        filtered = [
-            it
-            for it in solo_items
-            if (it["rate"] is not None and it["rate"] >= 8) or it["favorite"]
-        ]
-        filtered.sort(
-            key=lambda it: (
-                0 if it["favorite"] else 1,
-                -(it["rate"] or 0),
-                -(it["community_rate"] or 0.0),
-                it["title"],
-            )
-        )
-        return filtered[:6]
-
-    def _profile_summary(items: list[dict[str, Any]], solo_items: list[dict[str, Any]]) -> dict[str, Any]:
+    profiles: dict[str, dict[str, Any]] = {}
+    for u in users:
+        items = items_by_user[u]
+        solo_items = [it for it in items if (it["type"], it["id"]) not in shared_keys]
         movies_count = sum(1 for it in items if it["type"] == "movie")
         series_count = sum(1 for it in items if it["type"] == "series")
         total = len(items)
@@ -297,7 +259,8 @@ def _build_profile_context(
             for it in items
             if it["rate"] is not None and (it["type"], it["id"]) in shared_keys
         ]
-        return {
+        favorites_count = sum(1 for it in items if it["favorite"])
+        profiles[u] = {
             "total_count": total,
             "movies_count": movies_count,
             "series_count": series_count,
@@ -307,15 +270,60 @@ def _build_profile_context(
             "mean_solo": round(_mean(solo_rates), 2) if solo_rates else None,
             "mean_together": round(_mean(together_rates), 2) if together_rates else None,
             "solo_rated_count": len(solo_rates),
+            "favorites_count": favorites_count,
         }
 
+    # Recommendations per user: top 6 titles rated >= 8 or favorite=True by others that user hasn't seen
+    recommendations: dict[str, list[dict[str, Any]]] = {}
+    for target_user in users:
+        seen_by_target = keys_by_user[target_user]
+        candidates_map: dict[tuple[str, int], dict[str, Any]] = {}
+        for other_user in users:
+            if other_user == target_user:
+                continue
+            for it in items_by_user[other_user]:
+                key = (it["type"], it["id"])
+                if key in seen_by_target:
+                    continue
+                is_strong = (it["rate"] is not None and it["rate"] >= 8) or it["favorite"]
+                if not is_strong:
+                    continue
+                if key not in candidates_map:
+                    candidates_map[key] = {
+                        "id": it["id"],
+                        "title": it["title"],
+                        "type": it["type"],
+                        "year": it["year"],
+                        "poster_url": it["poster_url"],
+                        "community_rate": it["community_rate"],
+                        "critics_rate": it["critics_rate"],
+                        "rate": it["rate"],
+                        "favorite": it["favorite"],
+                        "recommended_by": [other_user],
+                    }
+                else:
+                    existing = candidates_map[key]
+                    existing["recommended_by"].append(other_user)
+                    if it["favorite"]:
+                        existing["favorite"] = True
+                    if it["rate"] is not None and (existing["rate"] is None or it["rate"] > existing["rate"]):
+                        existing["rate"] = it["rate"]
+
+        rec_list = list(candidates_map.values())
+        rec_list.sort(
+            key=lambda it: (
+                0 if it["favorite"] else 1,
+                -len(it["recommended_by"]),
+                -(it["rate"] or 0),
+                -(it["community_rate"] or 0.0),
+                it["title"],
+            )
+        )
+        recommendations[target_user] = rec_list[:6]
+
     return {
-        "person_a": _profile_summary(items_a, solo_a),
-        "person_b": _profile_summary(items_b, solo_b),
-        "recommendations": {
-            "for_a": _rec_candidates(solo_b),
-            "for_b": _rec_candidates(solo_a),
-        },
+        "profiles": profiles,
+        "recommendations": recommendations,
     }
 
 
@@ -334,69 +342,100 @@ def _export_items_to_normalized(export_payload: dict[str, Any]) -> list[dict[str
                     "poster_url": build_poster_url(item.get("poster_url")),
                     "community_rate": _normalize_float_rate(item.get("community_rate")),
                     "critics_rate": _normalize_float_rate(item.get("critics_rate")),
+                    "watch_date": _parse_date(item.get("date_watched")),
                     "rate": _normalize_rate(item.get("user_rate")),
                     "comment": _normalize_comment(item.get("comment")),
                     "favorite": bool(item.get("favorite", False)),
+                    "duration_minutes": int(item["duration"]) if item.get("duration") is not None else None,
                 }
             )
     return items
 
 
-def pairs_from_exports(export_a: dict[str, Any], export_b: dict[str, Any]) -> WatchedPairsResult:
-    """Build WatchedPairsResult from two /filmweb/user/watched/export JSON payloads."""
-    pairs: list[WatchedPair] = []
-    for key, media_type in (("movies", "movie"), ("series", "series")):
-        by_id_a = {item["id"]: item for item in export_a.get(key, []) if "id" in item}
-        for item_b in export_b.get(key, []):
-            media_id = item_b.get("id")
-            item_a = by_id_a.get(media_id)
-            if item_a is None:
-                continue
-            watch_date = _parse_date(item_a.get("date_watched")) or _parse_date(
-                item_b.get("date_watched")
-            )
-            year = item_a.get("year") if item_a.get("year") is not None else item_b.get("year")
-            dur = item_a.get("duration") or item_b.get("duration")
-            raw_poster = item_a.get("poster_url") or item_b.get("poster_url")
-            comm_rate = item_a.get("community_rate")
-            if comm_rate is None:
-                comm_rate = item_b.get("community_rate")
-            crit_rate = item_a.get("critics_rate")
-            if crit_rate is None:
-                crit_rate = item_b.get("critics_rate")
-            pairs.append(
-                WatchedPair(
-                    media_id=int(media_id),
-                    title=item_a.get("title") or item_b.get("title") or "(brak tytułu)",
-                    media_type=media_type,
-                    year=int(year) if year is not None else None,
-                    watch_date=watch_date,
-                    rate_a=_normalize_rate(item_a.get("user_rate")),
-                    rate_b=_normalize_rate(item_b.get("user_rate")),
-                    poster_url=build_poster_url(raw_poster),
-                    duration_minutes=int(dur) if dur is not None else None,
-                    community_rate=_normalize_float_rate(comm_rate),
-                    critics_rate=_normalize_float_rate(crit_rate),
-                    comment_a=_normalize_comment(item_a.get("comment")),
-                    comment_b=_normalize_comment(item_b.get("comment")),
-                    favorite_a=bool(item_a.get("favorite", False)),
-                    favorite_b=bool(item_b.get("favorite", False)),
-                )
+def _intersect_group_items(
+    users: list[str],
+    items_by_user: dict[str, list[dict[str, Any]]],
+) -> list[WatchedItem]:
+    """Compute intersection of watched titles across all users."""
+    indexed: dict[str, dict[tuple[str, int], dict[str, Any]]] = {
+        u: {(it["type"], it["id"]): it for it in items_by_user[u]}
+        for u in users
+    }
+    if not users:
+        return []
+    shared_keys = set.intersection(*(set(indexed[u].keys()) for u in users))
+
+    result: list[WatchedItem] = []
+    for key in sorted(shared_keys):
+        media_type, media_id = key
+        records = [indexed[u][key] for u in users]
+        first = records[0]
+
+        title = next((r["title"] for r in records if r.get("title")), "(brak tytułu)")
+        year = next((r["year"] for r in records if r.get("year") is not None), None)
+        poster_url = next((r["poster_url"] for r in records if r.get("poster_url")), None)
+        comm_rate = next((r["community_rate"] for r in records if r.get("community_rate") is not None), None)
+        crit_rate = next((r["critics_rate"] for r in records if r.get("critics_rate") is not None), None)
+        duration = next((r.get("duration_minutes") for r in records if r.get("duration_minutes") is not None), None)
+
+        by_user: dict[str, UserWatchEntry] = {}
+        dates: list[date] = []
+        for u, rec in zip(users, records):
+            wd = rec.get("watch_date")
+            if wd is not None:
+                dates.append(wd)
+            by_user[u] = UserWatchEntry(
+                rate=rec.get("rate"),
+                watch_date=wd,
+                comment=rec.get("comment"),
+                favorite=bool(rec.get("favorite", False)),
             )
 
-    context = _build_profile_context(
-        _export_items_to_normalized(export_a),
-        _export_items_to_normalized(export_b),
-    )
-    return WatchedPairsResult(pairs, context=context)
+        watch_date = max(dates) if dates else None
+        result.append(
+            WatchedItem(
+                media_id=int(media_id),
+                title=title,
+                media_type=media_type,
+                year=year,
+                watch_date=watch_date,
+                by_user=by_user,
+                poster_url=poster_url,
+                duration_minutes=duration,
+                community_rate=comm_rate,
+                critics_rate=crit_rate,
+            )
+        )
+    return result
 
 
-def load_watched_pairs(
-    person_a: str,
-    person_b: str,
-    db_url: str | None = None,
+def group_from_exports(exports: dict[str, dict[str, Any]]) -> WatchedPairsResult:
+    """Build WatchedPairsResult from a mapping of {nick: export_json} for N >= 2 users."""
+    users = list(exports.keys())
+    if len(users) < 2:
+        raise ValueError("At least 2 participants are required.")
+    items_by_user = {u: _export_items_to_normalized(exports[u]) for u in users}
+    shared_items = _intersect_group_items(users, items_by_user)
+    context = _build_group_context(users, items_by_user)
+    return WatchedPairsResult(shared_items, context=context, participants=users)
+
+
+def pairs_from_exports(
+    export_a: dict[str, Any],
+    export_b: dict[str, Any],
+    person_a: str = "Osoba A",
+    person_b: str = "Osoba B",
 ) -> WatchedPairsResult:
-    """Load all movies and series watched by both person_a and person_b, plus profile context."""
+    """Build WatchedPairsResult from two /filmweb/user/watched/export JSON payloads."""
+    return group_from_exports({person_a: export_a, person_b: export_b})
+
+
+def load_watched_group(users: list[str], db_url: str | None = None) -> WatchedPairsResult:
+    """Load all movies and series watched by every user in `users`, plus profile context."""
+    dedup_users = list(dict.fromkeys(u.strip() for u in users if u and u.strip()))
+    if len(dedup_users) < 2:
+        raise ValueError("At least 2 distinct participants are required.")
+
     db_path = _resolve_sqlite_path(db_url)
     if not db_path.exists():
         raise FileNotFoundError(f"Database file not found: {db_path}")
@@ -404,36 +443,45 @@ def load_watched_pairs(
     conn = sqlite3.connect(str(db_path))
     conn.row_factory = sqlite3.Row
     try:
-        movies = _fetch_media_pairs(
-            conn, "filmweb_movies", "filmweb_user_watched_movies", "movie", person_a, person_b
-        )
-        series = _fetch_media_pairs(
-            conn, "filmweb_series", "filmweb_user_watched_series", "series", person_a, person_b
-        )
-        items_a = _fetch_user_watched(
-            conn, "filmweb_movies", "filmweb_user_watched_movies", "movie", person_a
-        ) + _fetch_user_watched(
-            conn, "filmweb_series", "filmweb_user_watched_series", "series", person_a
-        )
-        items_b = _fetch_user_watched(
-            conn, "filmweb_movies", "filmweb_user_watched_movies", "movie", person_b
-        ) + _fetch_user_watched(
-            conn, "filmweb_series", "filmweb_user_watched_series", "series", person_b
-        )
-        context = _build_profile_context(items_a, items_b)
-        return WatchedPairsResult(movies + series, context=context)
+        items_by_user: dict[str, list[dict[str, Any]]] = {}
+        for u in dedup_users:
+            movies = _fetch_user_watched(
+                conn, "filmweb_movies", "filmweb_user_watched_movies", "movie", u
+            )
+            series = _fetch_user_watched(
+                conn, "filmweb_series", "filmweb_user_watched_series", "series", u
+            )
+            items_by_user[u] = movies + series
+
+        shared_items = _intersect_group_items(dedup_users, items_by_user)
+        context = _build_group_context(dedup_users, items_by_user)
+        return WatchedPairsResult(shared_items, context=context, participants=dedup_users)
     finally:
         conn.close()
 
 
+def load_watched_pairs(
+    person_a: str | None = None,
+    person_b: str | None = None,
+    db_url: str | None = None,
+    users: list[str] | None = None,
+) -> WatchedPairsResult:
+    """Load watched titles for 2 or more users (backward compatible with person_a, person_b)."""
+    if users is not None:
+        return load_watched_group(users, db_url=db_url)
+    if not person_a or not person_b:
+        raise ValueError("Both person_a and person_b (or users list) must be provided.")
+    return load_watched_group([person_a, person_b], db_url=db_url)
+
+
 def filter_pairs(
-    pairs: Iterable[WatchedPair],
+    pairs: Iterable[WatchedItem | WatchedPair],
     period: str = "last_year",
     date_from: str | date | datetime | None = None,
     date_to: str | date | datetime | None = None,
     reference_date: date | None = None,
-) -> tuple[list[WatchedPair], date | None, date | None]:
-    """Filter pairs by period ('last_year' | 'all') or explicit date_from/date_to.
+) -> tuple[list[Any], date | None, date | None]:
+    """Filter items by period ('last_year' | 'all') or explicit date_from/date_to.
 
     Records with watch_date == None are skipped whenever time filtering is active.
     """
@@ -451,7 +499,7 @@ def filter_pairs(
             raise ValueError(f"Unsupported period: {period!r}. Expected 'last_year' or 'all'.")
 
     filtering_active = start is not None or end is not None
-    filtered: list[WatchedPair] = []
+    filtered: list[Any] = []
     for p in pairs:
         if p.watch_date is None:
             if filtering_active:
@@ -492,79 +540,262 @@ def _pearson(xs: list[float], ys: list[float]) -> float | None:
     return round(num / (den_x * den_y), 4)
 
 
-def _agreement_pct(pairs: list[tuple[int, int]]) -> float:
-    if not pairs:
+def _agreement_pct_from_spreads(spreads: list[int | float]) -> float:
+    if not spreads:
         return 0.0
-    scores = [max(0.0, 1.0 - abs(a - b) / 9.0) * 100.0 for a, b in pairs]
+    scores = [max(0.0, 1.0 - float(s) / 9.0) * 100.0 for s in spreads]
     return round(_mean(scores), 1)
 
 
-def _pair_to_dict(p: WatchedPair) -> dict[str, Any]:
-    rate_a = _normalize_rate(p.rate_a)
-    rate_b = _normalize_rate(p.rate_b)
-    rated = rate_a is not None and rate_b is not None
-    avg_rate = round((rate_a + rate_b) / 2.0, 2) if rated else None  # type: ignore[operator]
-    diff = abs(rate_a - rate_b) if rated else None  # type: ignore[operator]
+def _coerce_item(item: WatchedItem | WatchedPair, users: list[str]) -> WatchedItem:
+    if isinstance(item, WatchedItem):
+        # Remap default placeholders ("Osoba A", "Osoba B") if caller supplied explicit names
+        if (
+            len(users) == 2
+            and set(item.by_user.keys()) == {"Osoba A", "Osoba B"}
+            and set(users) != {"Osoba A", "Osoba B"}
+        ):
+            remapped = {
+                users[0]: item.by_user["Osoba A"],
+                users[1]: item.by_user["Osoba B"],
+            }
+            return WatchedItem(
+                media_id=item.media_id,
+                title=item.title,
+                media_type=item.media_type,
+                year=item.year,
+                watch_date=item.watch_date,
+                by_user=remapped,
+                genres=item.genres,
+                poster_url=item.poster_url,
+                duration_minutes=item.duration_minutes,
+                community_rate=item.community_rate,
+                critics_rate=item.critics_rate,
+            )
+        return item
+
+    # Convert legacy WatchedPair
+    u_a = users[0]
+    u_b = users[1]
+    by_user = {
+        u_a: UserWatchEntry(
+            rate=_normalize_rate(item.rate_a),
+            watch_date=item.watch_date,
+            comment=_normalize_comment(item.comment_a),
+            favorite=bool(item.favorite_a),
+        ),
+        u_b: UserWatchEntry(
+            rate=_normalize_rate(item.rate_b),
+            watch_date=item.watch_date,
+            comment=_normalize_comment(item.comment_b),
+            favorite=bool(item.favorite_b),
+        ),
+    }
+    return WatchedItem(
+        media_id=item.media_id,
+        title=item.title,
+        media_type=item.media_type,
+        year=item.year,
+        watch_date=item.watch_date,
+        by_user=by_user,
+        genres=item.genres,
+        poster_url=build_poster_url(item.poster_url),
+        duration_minutes=item.duration_minutes,
+        community_rate=_normalize_float_rate(item.community_rate),
+        critics_rate=_normalize_float_rate(item.critics_rate),
+    )
+
+
+def _item_to_dict(item: WatchedItem, users: list[str]) -> dict[str, Any]:
+    by_user_out: dict[str, dict[str, Any]] = {}
+    rates: list[int] = []
+    dates: list[date] = []
+    all_rated = True
+
+    for u in users:
+        entry = item.by_user.get(u, UserWatchEntry())
+        rate = _normalize_rate(entry.rate)
+        if rate is None:
+            all_rated = False
+        else:
+            rates.append(rate)
+        wd = entry.watch_date or item.watch_date
+        if wd is not None:
+            dates.append(wd)
+        by_user_out[u] = {
+            "rate": rate,
+            "date": wd.isoformat() if wd else None,
+            "comment": _normalize_comment(entry.comment),
+            "favorite": bool(entry.favorite),
+        }
+
+    avg_rate = round(_mean([float(r) for r in rates]), 2) if (all_rated and rates) else None
+    spread = (max(rates) - min(rates)) if (all_rated and len(rates) >= 2) else None
+    if len(dates) >= 2:
+        max_days_diff: int | None = (max(dates) - min(dates)).days
+    elif len(dates) == 1:
+        max_days_diff = 0
+    else:
+        max_days_diff = None
+
     return {
-        "id": p.media_id,
-        "title": p.title,
-        "media_type": p.media_type,
-        "year": p.year,
-        "date": p.watch_date.isoformat() if p.watch_date else None,
-        "rate_a": rate_a,
-        "rate_b": rate_b,
+        "id": item.media_id,
+        "title": item.title,
+        "type": item.media_type,
+        "year": item.year,
+        "date": item.watch_date.isoformat() if item.watch_date else None,
+        "poster_url": build_poster_url(item.poster_url),
+        "duration_minutes": item.duration_minutes,
+        "community_rate": _normalize_float_rate(item.community_rate),
+        "critics_rate": _normalize_float_rate(item.critics_rate),
         "avg_rate": avg_rate,
-        "diff": diff,
-        "community_rate": _normalize_float_rate(p.community_rate),
-        "critics_rate": _normalize_float_rate(p.critics_rate),
-        "comment_a": _normalize_comment(p.comment_a),
-        "comment_b": _normalize_comment(p.comment_b),
-        "favorite_a": bool(p.favorite_a),
-        "favorite_b": bool(p.favorite_b),
-        "poster_url": build_poster_url(p.poster_url),
-        "duration_minutes": p.duration_minutes,
+        "spread": spread,
+        "max_days_diff": max_days_diff,
+        "by_user": by_user_out,
     }
 
 
-def _compute_crowd_group(items: list[WatchedPair]) -> dict[str, Any]:
-    """Compute Person A/B vs community_rate and critics_rate for a subset of rated pairs."""
-    rates_a = [float(_normalize_rate(p.rate_a)) for p in items if _normalize_rate(p.rate_a) is not None]  # type: ignore[arg-type]
-    rates_b = [float(_normalize_rate(p.rate_b)) for p in items if _normalize_rate(p.rate_b) is not None]  # type: ignore[arg-type]
-    comm = [p.community_rate for p in items if p.community_rate is not None and p.community_rate > 0]
-    crit = [p.critics_rate for p in items if p.critics_rate is not None and p.critics_rate > 0]
-
-    mean_a = round(_mean(rates_a), 2) if rates_a else None
-    mean_b = round(_mean(rates_b), 2) if rates_b else None
+def _compute_crowd_group(items: list[WatchedItem], users: list[str]) -> dict[str, Any]:
+    """Compute per-user vs community_rate and critics_rate for a subset of rated items."""
+    comm = [it.community_rate for it in items if it.community_rate is not None and it.community_rate > 0]
+    crit = [it.critics_rate for it in items if it.critics_rate is not None and it.critics_rate > 0]
     mean_comm = round(_mean(comm), 2) if comm else None
     mean_crit = round(_mean(crit), 2) if crit else None
 
+    by_user: dict[str, dict[str, Any]] = {}
+    for u in users:
+        u_rates = [
+            float(it.by_user[u].rate)  # type: ignore[arg-type]
+            for it in items
+            if u in it.by_user and _normalize_rate(it.by_user[u].rate) is not None
+        ]
+        mean_u = round(_mean(u_rates), 2) if u_rates else None
+        by_user[u] = {
+            "mean": mean_u,
+            "vs_community": round(mean_u - mean_comm, 2) if (mean_u is not None and mean_comm is not None) else None,
+            "vs_critics": round(mean_u - mean_crit, 2) if (mean_u is not None and mean_crit is not None) else None,
+        }
+
     return {
         "count": len(items),
-        "mean_a": mean_a,
-        "mean_b": mean_b,
+        "by_user": by_user,
         "mean_community": mean_comm,
         "mean_critics": mean_crit,
-        "hipster_a_vs_community": round(mean_a - mean_comm, 2) if (mean_a is not None and mean_comm is not None) else None,
-        "hipster_b_vs_community": round(mean_b - mean_comm, 2) if (mean_b is not None and mean_comm is not None) else None,
-        "hipster_a_vs_critics": round(mean_a - mean_crit, 2) if (mean_a is not None and mean_crit is not None) else None,
-        "hipster_b_vs_critics": round(mean_b - mean_crit, 2) if (mean_b is not None and mean_crit is not None) else None,
     }
 
 
+def _compute_age_buckets(items: list[WatchedItem], users: list[str]) -> list[dict[str, Any]]:
+    """Classify watched titles into 4 release-to-watch age buckets (Świeżynki vs Wykopaliska)."""
+    bucket_defs = [
+        ("0–1 lat", lambda age: age <= 1),
+        ("2–5 lat", lambda age: 2 <= age <= 5),
+        ("6–15 lat", lambda age: 6 <= age <= 15),
+        ("16+ lat", lambda age: age >= 16),
+    ]
+    acc: dict[str, list[WatchedItem]] = {lbl: [] for lbl, _ in bucket_defs}
+    for it in items:
+        if it.watch_date is None or it.year is None:
+            continue
+        age = max(0, it.watch_date.year - it.year)
+        for lbl, pred in bucket_defs:
+            if pred(age):
+                acc[lbl].append(it)
+                break
+
+    out: list[dict[str, Any]] = []
+    for lbl, _ in bucket_defs:
+        bucket_items = acc[lbl]
+        rates: list[float] = []
+        for it in bucket_items:
+            u_rates = [it.by_user[u].rate for u in users if u in it.by_user and it.by_user[u].rate is not None]
+            if len(u_rates) == len(users):
+                rates.append(_mean([float(r) for r in u_rates]))  # type: ignore[arg-type]
+        out.append(
+            {
+                "label": lbl,
+                "count": len(bucket_items),
+                "avg_rate": round(_mean(rates), 2) if rates else None,
+            }
+        )
+    return out
+
+
+def _compute_chapters(dated_items: list[WatchedItem], users: list[str], gap_days: int = 30) -> list[dict[str, Any]]:
+    """Split chronological watch history into chapters whenever gap > 30 days."""
+    if not dated_items:
+        return []
+
+    groups: list[list[WatchedItem]] = [[dated_items[0]]]
+    for it in dated_items[1:]:
+        prev_date = groups[-1][-1].watch_date
+        cur_date = it.watch_date
+        if prev_date is not None and cur_date is not None and (cur_date - prev_date).days > gap_days:
+            groups.append([it])
+        else:
+            groups[-1].append(it)
+
+    chapters: list[dict[str, Any]] = []
+    for idx, ch_items in enumerate(groups, start=1):
+        ch_rates: list[float] = []
+        best_item: tuple[float, WatchedItem] | None = None
+        for it in ch_items:
+            u_rates = [it.by_user[u].rate for u in users if u in it.by_user and it.by_user[u].rate is not None]
+            if len(u_rates) == len(users):
+                avg = _mean([float(r) for r in u_rates])  # type: ignore[arg-type]
+                ch_rates.append(avg)
+                if best_item is None or avg > best_item[0]:
+                    best_item = (avg, it)
+
+        chapters.append(
+            {
+                "index": idx,
+                "date_from": ch_items[0].watch_date.isoformat() if ch_items[0].watch_date else None,
+                "date_to": ch_items[-1].watch_date.isoformat() if ch_items[-1].watch_date else None,
+                "count": len(ch_items),
+                "avg_rate": round(_mean(ch_rates), 2) if ch_rates else None,
+                "best_title": (
+                    {
+                        "title": best_item[1].title,
+                        "year": best_item[1].year,
+                        "avg_rate": round(best_item[0], 2),
+                    }
+                    if best_item is not None
+                    else None
+                ),
+            }
+        )
+    return chapters
+
+
 def compute_summary(
-    pairs: Iterable[WatchedPair],
+    pairs: Iterable[WatchedItem | WatchedPair],
     person_a: str = "Osoba A",
     person_b: str = "Osoba B",
     period: str = "last_year",
     date_from: str | date | datetime | None = None,
     date_to: str | date | datetime | None = None,
     reference_date: date | None = None,
+    participants: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Compute full analytical summary dictionary from watched-together pairs."""
+    """Compute full N-user analytical summary dictionary from watched-together items."""
     profile_ctx = getattr(pairs, "context", None)
+    result_participants = getattr(pairs, "participants", None)
 
+    if participants is not None:
+        users = list(dict.fromkeys(u.strip() for u in participants if u and u.strip()))
+    elif result_participants and not (
+        set(result_participants) == {"Osoba A", "Osoba B"} and (person_a != "Osoba A" or person_b != "Osoba B")
+    ):
+        users = list(result_participants)
+    else:
+        users = [person_a, person_b]
+
+    if len(users) < 2:
+        raise ValueError("At least 2 distinct participants are required.")
+
+    coerced = [_coerce_item(p, users) for p in pairs]
     filtered, start_dt, end_dt = filter_pairs(
-        pairs,
+        coerced,
         period=period,
         date_from=date_from,
         date_to=date_to,
@@ -581,79 +812,106 @@ def compute_summary(
     first_watch = dated[0].watch_date.isoformat() if dated and dated[0].watch_date else None
     last_watch = dated[-1].watch_date.isoformat() if dated and dated[-1].watch_date else None
 
-    # Ratings (only pairs where BOTH sides have rate >= 1)
-    rated_pairs = [
+    # Ratings (items where ALL participants have rate >= 1)
+    rated_items = [
         p
         for p in filtered
-        if _normalize_rate(p.rate_a) is not None and _normalize_rate(p.rate_b) is not None
-    ]
-    rates_a = [float(_normalize_rate(p.rate_a)) for p in rated_pairs]  # type: ignore[arg-type]
-    rates_b = [float(_normalize_rate(p.rate_b)) for p in rated_pairs]  # type: ignore[arg-type]
-    score_tuples = [
-        (int(_normalize_rate(p.rate_a)), int(_normalize_rate(p.rate_b)))  # type: ignore[arg-type]
-        for p in rated_pairs
+        if all(u in p.by_user and _normalize_rate(p.by_user[u].rate) is not None for u in users)
     ]
 
-    mean_a = round(_mean(rates_a), 2)
-    mean_b = round(_mean(rates_b), 2)
-    std_a = round(_std(rates_a), 2)
-    std_b = round(_std(rates_b), 2)
+    rates_by_user: dict[str, list[float]] = {u: [] for u in users}
+    spreads: list[int] = []
+    for p in rated_items:
+        item_rates: list[int] = []
+        for u in users:
+            r = int(_normalize_rate(p.by_user[u].rate))  # type: ignore[arg-type]
+            rates_by_user[u].append(float(r))
+            item_rates.append(r)
+        spreads.append(max(item_rates) - min(item_rates))
 
-    dist_a = {str(i): 0 for i in range(1, 11)}
-    dist_b = {str(i): 0 for i in range(1, 11)}
-    for ra, rb in score_tuples:
-        if 1 <= ra <= 10:
-            dist_a[str(ra)] += 1
-        if 1 <= rb <= 10:
-            dist_b[str(rb)] += 1
+    by_user_ratings: dict[str, dict[str, Any]] = {}
+    for u in users:
+        u_rates = rates_by_user[u]
+        dist = {str(i): 0 for i in range(1, 11)}
+        for r in u_rates:
+            ri = int(r)
+            if 1 <= ri <= 10:
+                dist[str(ri)] += 1
+        by_user_ratings[u] = {
+            "name": u,
+            "mean": round(_mean(u_rates), 2),
+            "std": round(_std(u_rates), 2),
+            "distribution": dist,
+        }
 
-    if rated_pairs:
-        if mean_a < mean_b:
-            harsher_person = person_a
-        elif mean_b < mean_a:
-            harsher_person = person_b
-        else:
-            harsher_person = None
-        harsher_by = round(abs(mean_a - mean_b), 2)
+    # Pairwise matrix & Pearson correlation
+    pairwise: list[dict[str, Any]] = []
+    for u1, u2 in combinations(users, 2):
+        r1 = rates_by_user[u1]
+        r2 = rates_by_user[u2]
+        pair_spreads = [abs(a - b) for a, b in zip(r1, r2)]
+        pairwise.append(
+            {
+                "user_a": u1,
+                "user_b": u2,
+                "rated_count": len(r1),
+                "agreement_pct": _agreement_pct_from_spreads(pair_spreads),
+                "pearson_r": _pearson(r1, r2),
+                "mean_diff": round(_mean(r1) - _mean(r2), 2) if r1 else 0.0,
+            }
+        )
+    pairwise.sort(key=lambda p: (-p["agreement_pct"], p["user_a"], p["user_b"]))
 
-        if std_a > std_b:
-            wider_spread_person = person_a
-        elif std_b > std_a:
-            wider_spread_person = person_b
-        else:
-            wider_spread_person = None
+    if len(users) == 2:
+        pearson_r = pairwise[0]["pearson_r"] if pairwise else None
+    else:
+        valid_pearsons = [p["pearson_r"] for p in pairwise if p["pearson_r"] is not None]
+        pearson_r = round(_mean(valid_pearsons), 4) if valid_pearsons else None
+
+    if rated_items:
+        means_list = [(u, by_user_ratings[u]["mean"]) for u in users]
+        stds_list = [(u, by_user_ratings[u]["std"]) for u in users]
+        min_mean_u, min_mean = min(means_list, key=lambda x: x[1])
+        max_mean_u, max_mean = max(means_list, key=lambda x: x[1])
+        harsher_person = min_mean_u if max_mean > min_mean else None
+        harsher_by = round(max_mean - min_mean, 2)
+
+        min_std_u, min_std = min(stds_list, key=lambda x: x[1])
+        max_std_u, max_std = max(stds_list, key=lambda x: x[1])
+        wider_spread_person = max_std_u if max_std > min_std else None
     else:
         harsher_person = None
         harsher_by = 0.0
         wider_spread_person = None
 
     quadrants = {"shared_hits": 0, "shared_flops": 0, "controversies": 0, "middle": 0}
-    for ra, rb in score_tuples:
-        if abs(ra - rb) >= 3:
+    for idx, p in enumerate(rated_items):
+        sp = spreads[idx]
+        u_rates = [int(rates_by_user[u][idx]) for u in users]
+        if sp >= 3:
             quadrants["controversies"] += 1
-        elif ra >= 8 and rb >= 8:
+        elif all(r >= 8 for r in u_rates):
             quadrants["shared_hits"] += 1
-        elif ra <= 4 and rb <= 4:
+        elif all(r <= 4 for r in u_rates):
             quadrants["shared_flops"] += 1
         else:
             quadrants["middle"] += 1
 
     # Extremes
-    rated_dicts = [_pair_to_dict(p) for p in rated_pairs]
+    rated_dicts = [_item_to_dict(p, users) for p in rated_items]
     top_3 = sorted(
         rated_dicts,
-        key=lambda d: (-d["avg_rate"], d["diff"], d["title"]),
+        key=lambda d: (-d["avg_rate"], d["spread"], d["title"]),
     )[:3]
     bottom_3 = sorted(
         rated_dicts,
-        key=lambda d: (d["avg_rate"], d["diff"], d["title"]),
+        key=lambda d: (d["avg_rate"], d["spread"], d["title"]),
     )[:3]
     biggest_disagreements_3 = sorted(
         rated_dicts,
-        key=lambda d: (-d["diff"], -d["avg_rate"], d["title"]),
+        key=lambda d: (-d["spread"], -d["avg_rate"], d["title"]),
     )[:3]
 
-    # Hidden gems & Overhyped (based on rated pairs with community_rate)
     hidden_gems = sorted(
         [
             d
@@ -671,43 +929,49 @@ def compute_summary(
         key=lambda d: (-(d["community_rate"] - d["avg_rate"]), d["avg_rate"], d["title"]),
     )
 
-    # Crowd & Critics comparison (movies, series, all)
-    rated_movies = [p for p in rated_pairs if p.media_type == "movie"]
-    rated_series = [p for p in rated_pairs if p.media_type == "series"]
+    # Crowd & Critics
+    rated_movies = [p for p in rated_items if p.media_type == "movie"]
+    rated_series = [p for p in rated_items if p.media_type == "series"]
     crowd_and_critics = {
-        "overall": _compute_crowd_group(rated_pairs),
-        "movies": _compute_crowd_group(rated_movies),
-        "series": _compute_crowd_group(rated_series),
+        "overall": _compute_crowd_group(rated_items, users),
+        "movies": _compute_crowd_group(rated_movies, users),
+        "series": _compute_crowd_group(rated_series, users),
     }
 
-    # Favorites & comments on shared titles
-    all_title_dicts = [_pair_to_dict(p) for p in filtered]
-    favorites_a_count = sum(1 for p in filtered if p.favorite_a)
-    favorites_b_count = sum(1 for p in filtered if p.favorite_b)
+    # Favorites
+    all_title_dicts = [_item_to_dict(p, users) for p in filtered]
+    favorites_by_user_count = {
+        u: sum(1 for p in filtered if u in p.by_user and p.by_user[u].favorite)
+        for u in users
+    }
     shared_favorites = sorted(
-        [d for d in all_title_dicts if d["favorite_a"] and d["favorite_b"]],
+        [d for d in all_title_dicts if all(d["by_user"][u]["favorite"] for u in users)],
+        key=lambda d: (-(d["avg_rate"] or 0.0), d["title"]),
+    )
+    any_favorites = sorted(
+        [d for d in all_title_dicts if any(d["by_user"][u]["favorite"] for u in users)],
         key=lambda d: (-(d["avg_rate"] or 0.0), d["title"]),
     )
 
-    # Eras & Decades
+    # Eras, Decades & Age buckets
     years = [p.year for p in filtered if p.year is not None]
     avg_year = round(_mean([float(y) for y in years]), 1) if years else None
     with_year = [p for p in filtered if p.year is not None]
     oldest_pair = min(with_year, key=lambda p: (p.year, p.title)) if with_year else None  # type: ignore[arg-type]
     newest_pair = max(with_year, key=lambda p: (p.year, p.title)) if with_year else None  # type: ignore[arg-type]
 
-    decade_acc: dict[int, list[WatchedPair]] = defaultdict(list)
+    decade_acc: dict[int, list[WatchedItem]] = defaultdict(list)
     for p in with_year:
         dec = (p.year // 10) * 10  # type: ignore[operator]
         decade_acc[dec].append(p)
     decades = []
     for dec in sorted(decade_acc):
         items = decade_acc[dec]
-        dec_rates = [
-            (_normalize_rate(p.rate_a) + _normalize_rate(p.rate_b)) / 2.0  # type: ignore[operator]
-            for p in items
-            if _normalize_rate(p.rate_a) is not None and _normalize_rate(p.rate_b) is not None
-        ]
+        dec_rates = []
+        for p in items:
+            u_r = [p.by_user[u].rate for u in users if u in p.by_user and p.by_user[u].rate is not None]
+            if len(u_r) == len(users):
+                dec_rates.append(_mean([float(r) for r in u_r]))  # type: ignore[arg-type]
         decades.append(
             {
                 "decade": f"{dec}s",
@@ -717,8 +981,10 @@ def compute_summary(
             }
         )
 
-    # Dynamics over time
-    monthly_acc: dict[str, list[WatchedPair]] = defaultdict(list)
+    age_buckets = _compute_age_buckets(filtered, users)
+
+    # Dynamics over time & Chapters
+    monthly_acc: dict[str, list[WatchedItem]] = defaultdict(list)
     for p in dated:
         key = p.watch_date.strftime("%Y-%m")  # type: ignore[union-attr]
         monthly_acc[key].append(p)
@@ -726,16 +992,16 @@ def compute_summary(
     monthly = []
     for month_key in sorted(monthly_acc):
         items = monthly_acc[month_key]
-        m_scores = [
-            (int(_normalize_rate(p.rate_a)), int(_normalize_rate(p.rate_b)))  # type: ignore[arg-type]
-            for p in items
-            if _normalize_rate(p.rate_a) is not None and _normalize_rate(p.rate_b) is not None
-        ]
+        m_spreads = []
+        for p in items:
+            u_r = [p.by_user[u].rate for u in users if u in p.by_user and p.by_user[u].rate is not None]
+            if len(u_r) == len(users):
+                m_spreads.append(max(u_r) - min(u_r))  # type: ignore[operator]
         monthly.append(
             {
                 "month": month_key,
                 "count": len(items),
-                "agreement_pct": _agreement_pct(m_scores) if m_scores else None,
+                "agreement_pct": _agreement_pct_from_spreads(m_spreads) if m_spreads else None,
             }
         )
 
@@ -749,49 +1015,45 @@ def compute_summary(
                 (unique_dates[i] - unique_dates[i - 1]).days for i in range(1, len(unique_dates))
             )
 
+    chapters = _compute_chapters(dated, users, gap_days=30)
+
     all_titles = sorted(
         all_title_dicts,
         key=lambda d: (d["date"] or "", d["title"]),
         reverse=True,
     )
 
-    if profile_ctx is not None:
-        profiles = {
-            "person_a": profile_ctx["person_a"],
-            "person_b": profile_ctx["person_b"],
-        }
-        recommendations = profile_ctx["recommendations"]
+    if profile_ctx is not None and "profiles" in profile_ctx:
+        # Map profile_ctx keys if default placeholders were used
+        ctx_profiles = profile_ctx["profiles"]
+        ctx_recs = profile_ctx["recommendations"]
+        if set(ctx_profiles.keys()) == {"Osoba A", "Osoba B"} and set(users) != {"Osoba A", "Osoba B"} and len(users) == 2:
+            profiles = {users[0]: ctx_profiles["Osoba A"], users[1]: ctx_profiles["Osoba B"]}
+            recommendations = {users[0]: ctx_recs["Osoba A"], users[1]: ctx_recs["Osoba B"]}
+        else:
+            profiles = ctx_profiles
+            recommendations = ctx_recs
     else:
         profiles = {
-            "person_a": {
+            u: {
                 "total_count": len(filtered),
                 "movies_count": movies_count,
                 "series_count": series_count,
                 "shared_count": len(filtered),
                 "coverage_pct": 100.0 if filtered else 0.0,
-                "mean_all": mean_a if rated_pairs else None,
+                "mean_all": by_user_ratings[u]["mean"] if rated_items else None,
                 "mean_solo": None,
-                "mean_together": mean_a if rated_pairs else None,
+                "mean_together": by_user_ratings[u]["mean"] if rated_items else None,
                 "solo_rated_count": 0,
-            },
-            "person_b": {
-                "total_count": len(filtered),
-                "movies_count": movies_count,
-                "series_count": series_count,
-                "shared_count": len(filtered),
-                "coverage_pct": 100.0 if filtered else 0.0,
-                "mean_all": mean_b if rated_pairs else None,
-                "mean_solo": None,
-                "mean_together": mean_b if rated_pairs else None,
-                "solo_rated_count": 0,
-            },
+                "favorites_count": favorites_by_user_count[u],
+            }
+            for u in users
         }
-        recommendations = {"for_a": [], "for_b": []}
+        recommendations = {u: [] for u in users}
 
     return {
         "meta": {
-            "person_a": person_a,
-            "person_b": person_b,
+            "participants": users,
             "period": period,
             "date_from": start_dt.isoformat() if start_dt else None,
             "date_to": end_dt.isoformat() if end_dt else None,
@@ -806,23 +1068,12 @@ def compute_summary(
             "last_watch_date": last_watch,
         },
         "ratings": {
-            "rated_count": len(rated_pairs),
-            "agreement_pct": _agreement_pct(score_tuples),
-            "pearson_r": _pearson(rates_a, rates_b),
-            "person_a": {
-                "name": person_a,
-                "mean": mean_a,
-                "std": std_a,
-                "distribution": dist_a,
-            },
-            "person_b": {
-                "name": person_b,
-                "mean": mean_b,
-                "std": std_b,
-                "distribution": dist_b,
-            },
+            "rated_count": len(rated_items),
+            "agreement_pct": _agreement_pct_from_spreads(spreads),
+            "pearson_r": pearson_r,
+            "by_user": by_user_ratings,
+            "pairwise": pairwise,
             "bias": {
-                "mean_diff": round(mean_a - mean_b, 2),
                 "harsher_person": harsher_person,
                 "harsher_by": harsher_by,
                 "wider_spread_person": wider_spread_person,
@@ -832,10 +1083,11 @@ def compute_summary(
         "profiles": profiles,
         "crowd_and_critics": crowd_and_critics,
         "favorites": {
-            "person_a_count": favorites_a_count,
-            "person_b_count": favorites_b_count,
+            "by_user_count": favorites_by_user_count,
             "shared_count": len(shared_favorites),
             "shared": shared_favorites,
+            "any_count": len(any_favorites),
+            "any": any_favorites,
         },
         "recommendations": recommendations,
         "extremes": {
@@ -854,11 +1106,13 @@ def compute_summary(
                 {"title": newest_pair.title, "year": newest_pair.year} if newest_pair else None
             ),
             "decades": decades,
+            "age_buckets": age_buckets,
         },
         "dynamics": {
             "monthly": monthly,
             "record_month": record_month,
             "longest_gap_days": longest_gap_days,
+            "chapters": chapters,
         },
         "titles": all_titles,
     }

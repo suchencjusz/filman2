@@ -115,15 +115,17 @@ def export_png(
     ratings = summary.get("ratings", {})
     extremes = summary.get("extremes", {})
 
-    person_a = meta.get("person_a", "Osoba A")
-    person_b = meta.get("person_b", "Osoba B")
+    participants = list(meta.get("participants") or [])
+    if not participants:
+        participants = ["Osoba A", "Osoba B"]
+    header_title = _truncate(" × ".join(participants), 42)
     d_from = meta.get("date_from")
     d_to = meta.get("date_to")
     range_str = f"{d_from or 'początek'} -> {d_to or 'dziś'}" if (d_from or d_to) else "Cały okres"
 
     # Header
     pad = 48
-    draw.text((pad, 44), f"{person_a} × {person_b}", fill=TEXT_COLOR, font=f_title)
+    draw.text((pad, 44), header_title, fill=TEXT_COLOR, font=f_title)
     draw.text((pad, 92), f"Podsumowanie wspólnych seansów  ·  {range_str}", fill=MUTED_COLOR, font=f_sub)
     draw.line([(pad, 132), (W - pad, 132)], fill=BORDER_COLOR, width=1)
 
@@ -135,16 +137,21 @@ def export_png(
     harsher_by = bias.get("harsher_by", 0.0)
     bias_sub = f"Surowszy: {harsher} (-{harsher_by:.2f})" if harsher else "Brak różnicy średnich"
 
+    def _format_item_rates(item: dict[str, Any]) -> str:
+        by_user = item.get("by_user") or {}
+        vals = [str(by_user.get(u, {}).get("rate") or "—") for u in participants]
+        return ":".join(vals)
+
     disagreements = extremes.get("biggest_disagreements_3") or []
     if disagreements:
         top_dis = disagreements[0]
-        dis_val = f"Δ {top_dis.get('diff', 0)} pkt"
+        dis_val = f"Δ {top_dis.get('spread', 0)} pkt"
         dis_sub = _truncate(
-            f"{top_dis.get('title', '')} ({top_dis.get('rate_a')}:{top_dis.get('rate_b')})", 34
+            f"{top_dis.get('title', '')} ({_format_item_rates(top_dis)})", 34
         )
     else:
         dis_val = "—"
-        dis_sub = "Brak ocenionych par"
+        dis_sub = "Brak ocenionych tytułów"
 
     metrics = [
         (
@@ -156,7 +163,7 @@ def export_png(
         (
             "ZGODNOŚĆ GUSTU",
             f"{ratings.get('agreement_pct', 0.0):.1f}%",
-            f"Ocenionych par: {ratings.get('rated_count', 0)}",
+            f"Ocenionych wspólnie: {ratings.get('rated_count', 0)}",
             ACCENT_COLOR,
         ),
         (
@@ -240,7 +247,11 @@ def export_png(
 
             title_txt = _truncate(str(item.get("title", "")), 20)
             avg_r = item.get("avg_rate")
-            score_txt = f"Śr. {avg_r:.1f} ({item.get('rate_a')}:{item.get('rate_b')})" if avg_r is not None else "Bez oceny"
+            score_txt = (
+                _truncate(f"Śr. {avg_r:.1f} ({_format_item_rates(item)})", 24)
+                if avg_r is not None
+                else "Bez oceny"
+            )
             draw.text((px0, py0 + poster_h + 10), title_txt, fill=TEXT_COLOR, font=f_small)
             draw.text((px0, py0 + poster_h + 32), score_txt, fill=MUTED_COLOR, font=f_small)
 
@@ -266,10 +277,15 @@ def export_summary(
     """Export both HTML and PNG reports to out_dir and return (html_path, png_path)."""
     target_dir = Path(out_dir)
     meta = summary.get("meta", {})
-    person_a = _slugify(str(meta.get("person_a", "a")))
-    person_b = _slugify(str(meta.get("person_b", "b")))
+    participants = list(meta.get("participants") or [])
+    if participants:
+        slug_part = "_".join(_slugify(str(p)) for p in participants[:4])
+        if len(participants) > 4:
+            slug_part += f"_plus{len(participants) - 4}"
+    else:
+        slug_part = "group"
     stamp = str(meta.get("generated_at", ""))[:10] or "report"
-    base_name = f"summary_{person_a}_{person_b}_{stamp}"
+    base_name = f"summary_{slug_part}_{stamp}"
 
     html_path = export_html(summary, target_dir / f"{base_name}.html")
     png_path = export_png(summary, target_dir / f"{base_name}.png", poster_fetcher=poster_fetcher)

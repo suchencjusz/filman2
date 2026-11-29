@@ -1,4 +1,4 @@
-"""Unit tests for summary_service and summary_export."""
+"""Unit tests for N-user summary_service and summary_export."""
 
 import io
 import json
@@ -10,13 +10,17 @@ from pathlib import Path
 
 from PIL import Image
 
-from filman_crawler.summary_export import export_html, export_png, export_summary
+from filman_crawler.summary_export import export_summary
 from filman_crawler.summary_service import (
+    UserWatchEntry,
+    WatchedItem,
     WatchedPair,
     build_poster_url,
     compute_summary,
     filter_pairs,
+    group_from_exports,
     list_people,
+    load_watched_group,
     load_watched_pairs,
     pairs_from_exports,
 )
@@ -122,12 +126,14 @@ class TestSummaryService(unittest.TestCase):
         summary = compute_summary(
             [], person_a="ania", person_b="janek", period="last_year", reference_date=date(2026, 3, 1)
         )
+        self.assertEqual(summary["meta"]["participants"], ["ania", "janek"])
         self.assertEqual(summary["basics"]["total_count"], 0)
         self.assertIsNone(summary["basics"]["total_duration_minutes"])
         self.assertEqual(summary["ratings"]["agreement_pct"], 0.0)
         self.assertIsNone(summary["ratings"]["pearson_r"])
         self.assertEqual(summary["ratings"]["bias"]["harsher_by"], 0.0)
         self.assertEqual(summary["dynamics"]["longest_gap_days"], 0)
+        self.assertEqual(summary["dynamics"]["chapters"], [])
         self.assertEqual(summary["titles"], [])
 
     def test_pearson_bias_quadrants_and_dynamics(self):
@@ -149,8 +155,8 @@ class TestSummaryService(unittest.TestCase):
 
         ratings = summary["ratings"]
         # ania: [9, 2, 4, 6] mean=5.25; janek: [9, 3, 9, 7] mean=7.0
-        self.assertAlmostEqual(ratings["person_a"]["mean"], 5.25)
-        self.assertAlmostEqual(ratings["person_b"]["mean"], 7.0)
+        self.assertAlmostEqual(ratings["by_user"]["ania"]["mean"], 5.25)
+        self.assertAlmostEqual(ratings["by_user"]["janek"]["mean"], 7.0)
         self.assertEqual(ratings["bias"]["harsher_person"], "ania")
         self.assertAlmostEqual(ratings["bias"]["harsher_by"], 1.75)
         self.assertEqual(ratings["bias"]["wider_spread_person"], "ania")
@@ -167,9 +173,11 @@ class TestSummaryService(unittest.TestCase):
             summary["extremes"]["biggest_disagreements_3"][0]["title"], "Kontrowersyjny Serial"
         )
 
-        # Longest gap: 2026-01-20 -> 2026-02-15 = 26 days
+        # Longest gap: 2026-01-20 -> 2026-02-15 = 26 days (all within 30 days -> 1 chapter)
         self.assertEqual(summary["dynamics"]["longest_gap_days"], 26)
         self.assertEqual(len(summary["dynamics"]["monthly"]), 2)
+        self.assertEqual(len(summary["dynamics"]["chapters"]), 1)
+        self.assertEqual(summary["dynamics"]["chapters"][0]["count"], 4)
         self.assertEqual(summary["genres_and_eras"]["oldest_title"]["year"], 1999)
         self.assertEqual(summary["genres_and_eras"]["newest_title"]["year"], 2023)
 
@@ -209,8 +217,8 @@ class TestSummaryService(unittest.TestCase):
             pairs = load_watched_pairs("ania", "janek", db_url=db_url)
             self.assertEqual(len(pairs), 1)
             self.assertEqual(pairs[0].title, "Incepcja")
-            self.assertEqual(pairs[0].genres, ())
-            self.assertIsNone(pairs[0].duration_minutes)
+            self.assertEqual(pairs[0].by_user["ania"].rate, 9)
+            self.assertTrue(pairs[0].by_user["ania"].favorite)
 
     def test_build_poster_url(self):
         self.assertEqual(
@@ -233,14 +241,14 @@ class TestSummaryService(unittest.TestCase):
             WatchedPair(1, "Film A", "movie", 2020, date(2026, 1, 1), 0, 8),
             WatchedPair(2, "Film B", "movie", 2021, date(2026, 1, 2), 9, 9),
         ]
-        summary = compute_summary(pairs, period="all")
+        summary = compute_summary(pairs, person_a="ania", person_b="janek", period="all")
         self.assertEqual(summary["ratings"]["rated_count"], 1)
-        self.assertAlmostEqual(summary["ratings"]["person_a"]["mean"], 9.0)
-        self.assertAlmostEqual(summary["ratings"]["person_b"]["mean"], 9.0)
+        self.assertAlmostEqual(summary["ratings"]["by_user"]["ania"]["mean"], 9.0)
+        self.assertAlmostEqual(summary["ratings"]["by_user"]["janek"]["mean"], 9.0)
         by_id = {t["id"]: t for t in summary["titles"]}
-        self.assertIsNone(by_id[1]["rate_a"])
+        self.assertIsNone(by_id[1]["by_user"]["ania"]["rate"])
         self.assertIsNone(by_id[1]["avg_rate"])
-        self.assertIsNone(by_id[1]["diff"])
+        self.assertIsNone(by_id[1]["spread"])
 
     def test_crowd_critics_gems_favorites_and_recommendations_sqlite(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -291,49 +299,119 @@ class TestSummaryService(unittest.TestCase):
             pairs = load_watched_pairs("ania", "janek", db_url=db_url)
             summary = compute_summary(pairs, person_a="ania", person_b="janek", period="all")
 
-            # Posters normalized
+            # Posters normalized & by_user structure
             by_id = {t["id"]: t for t in summary["titles"]}
             self.assertEqual(
                 by_id[10]["poster_url"],
                 "https://fwcdn.pl/fpo/00/21/21/8021517_1.8.webp",
             )
-            self.assertEqual(by_id[10]["comment_a"], "Świetne!")
-            self.assertEqual(by_id[10]["comment_b"], "Zgoda")
+            self.assertEqual(by_id[10]["by_user"]["ania"]["comment"], "Świetne!")
+            self.assertEqual(by_id[10]["by_user"]["janek"]["comment"], "Zgoda")
+            self.assertEqual(by_id[10]["max_days_diff"], 0)
+            self.assertEqual(by_id[10]["spread"], 1)
 
             # Favorites
-            self.assertEqual(summary["favorites"]["person_a_count"], 1)
-            self.assertEqual(summary["favorites"]["person_b_count"], 2)
+            self.assertEqual(summary["favorites"]["by_user_count"]["ania"], 1)
+            self.assertEqual(summary["favorites"]["by_user_count"]["janek"], 2)
             self.assertEqual(summary["favorites"]["shared_count"], 1)
             self.assertEqual(summary["favorites"]["shared"][0]["title"], "Ukryta Perła")
+            self.assertEqual(summary["favorites"]["any_count"], 2)
 
             # Crowd & Critics
             mv = summary["crowd_and_critics"]["movies"]
-            self.assertAlmostEqual(mv["mean_a"], 6.5)
-            self.assertAlmostEqual(mv["mean_b"], 6.5)
+            self.assertAlmostEqual(mv["by_user"]["ania"]["mean"], 6.5)
+            self.assertAlmostEqual(mv["by_user"]["janek"]["mean"], 6.5)
             self.assertAlmostEqual(mv["mean_community"], 7.0)
             self.assertAlmostEqual(mv["mean_critics"], 7.35)
-            self.assertAlmostEqual(mv["hipster_a_vs_community"], -0.5)
+            self.assertAlmostEqual(mv["by_user"]["ania"]["vs_community"], -0.5)
 
             # Hidden gems & Overhyped
             self.assertEqual([g["title"] for g in summary["extremes"]["hidden_gems"]], ["Ukryta Perła"])
             self.assertEqual([o["title"] for o in summary["extremes"]["overhyped"]], ["Przehajp"])
 
             # Profiles & Recommendations
-            self.assertEqual(summary["profiles"]["person_a"]["total_count"], 5)
-            self.assertEqual(summary["profiles"]["person_b"]["total_count"], 4)
-            self.assertAlmostEqual(summary["profiles"]["person_a"]["coverage_pct"], 60.0)
-            self.assertAlmostEqual(summary["profiles"]["person_b"]["coverage_pct"], 75.0)
+            self.assertEqual(summary["profiles"]["ania"]["total_count"], 5)
+            self.assertEqual(summary["profiles"]["janek"]["total_count"], 4)
+            self.assertAlmostEqual(summary["profiles"]["ania"]["coverage_pct"], 60.0)
+            self.assertAlmostEqual(summary["profiles"]["janek"]["coverage_pct"], 75.0)
 
-            recs_for_a = summary["recommendations"]["for_a"]
+            recs_for_a = summary["recommendations"]["ania"]
             self.assertEqual([r["title"] for r in recs_for_a], ["Solo Janka Serial"])
             self.assertEqual(
                 recs_for_a[0]["poster_url"],
                 "https://fwcdn.pl/fpo/44/55/66/777_1.8.webp",
             )
-            recs_for_b = summary["recommendations"]["for_b"]
+            recs_for_b = summary["recommendations"]["janek"]
             self.assertEqual([r["title"] for r in recs_for_b], ["Solo Ani Hit"])
 
-    def test_pairs_from_exports(self):
+    def test_three_users_group_chapters_age_buckets_and_max_days_diff(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "test3.db"
+            conn = sqlite3.connect(db_path)
+            conn.executescript(
+                """
+                CREATE TABLE filmweb_user_mapping (id INTEGER PRIMARY KEY, user_id INTEGER, filmweb_id TEXT);
+                CREATE TABLE filmweb_movies (id INTEGER PRIMARY KEY, title TEXT, year INTEGER, poster_url TEXT, community_rate REAL, critics_rate REAL);
+                CREATE TABLE filmweb_series (id INTEGER PRIMARY KEY, other_year INTEGER, title TEXT, year INTEGER, poster_url TEXT, community_rate REAL, critics_rate REAL);
+                CREATE TABLE filmweb_user_watched_movies (id_media INTEGER, filmweb_id TEXT, date TEXT, rate INTEGER, comment TEXT, favorite INTEGER);
+                CREATE TABLE filmweb_user_watched_series (id_media INTEGER, filmweb_id TEXT, date TEXT, rate INTEGER, comment TEXT, favorite INTEGER);
+
+                INSERT INTO filmweb_user_mapping VALUES (1, 1, 'ania'), (2, 2, 'janek'), (3, 3, 'piotr');
+
+                -- Movie 1: watched by all 3 on same day (2025 -> 0-1 lat)
+                -- Movie 2: watched by all 3 with 10 days diff (> 30 days after Movie 1 -> Chapter 2; 2000 -> 16+ lat)
+                -- Movie 3: watched only by ania & janek (NOT piotr -> excluded from shared, recommended for piotr)
+                INSERT INTO filmweb_movies VALUES
+                    (1, 'Świeżynka', 2025, NULL, 7.2, 7.0),
+                    (2, 'Klasyk', 2000, NULL, 8.0, 8.1),
+                    (3, 'Dla Piotra', 2022, NULL, 7.8, 7.5);
+
+                INSERT INTO filmweb_user_watched_movies VALUES
+                    (1, 'ania',  '2026-01-01', 9, 'Super', 1),
+                    (1, 'janek', '2026-01-01', 8, NULL,    1),
+                    (1, 'piotr', '2026-01-01', 7, 'Ok',    1),
+                    (2, 'ania',  '2026-03-01', 6, NULL,    0),
+                    (2, 'janek', '2026-03-05', 8, NULL,    1),
+                    (2, 'piotr', '2026-03-11', 9, NULL,    0),
+                    (3, 'ania',  '2026-02-01', 9, NULL,    1),
+                    (3, 'janek', '2026-02-01', 8, NULL,    0);
+                """
+            )
+            conn.close()
+
+            db_url = f"sqlite:///{db_path}"
+            items = load_watched_group(["ania", "janek", "piotr"], db_url=db_url)
+            self.assertEqual(len(items), 2)
+            summary = compute_summary(items, period="all")
+
+            self.assertEqual(summary["meta"]["participants"], ["ania", "janek", "piotr"])
+            self.assertEqual(summary["basics"]["total_count"], 2)
+            self.assertEqual(len(summary["ratings"]["pairwise"]), 3)
+            self.assertIsNotNone(summary["ratings"]["pearson_r"])
+
+            by_id = {t["id"]: t for t in summary["titles"]}
+            self.assertEqual(by_id[1]["max_days_diff"], 0)
+            self.assertEqual(by_id[1]["spread"], 2)
+            self.assertEqual(by_id[2]["max_days_diff"], 10)
+            self.assertEqual(by_id[2]["spread"], 3)
+
+            # Favorites: Movie 1 is shared by all 3; Movie 2 has janek's heart (any_count=2)
+            self.assertEqual(summary["favorites"]["shared_count"], 1)
+            self.assertEqual(summary["favorites"]["any_count"], 2)
+
+            # Age buckets
+            buckets = {b["label"]: b["count"] for b in summary["genres_and_eras"]["age_buckets"]}
+            self.assertEqual(buckets["0–1 lat"], 1)
+            self.assertEqual(buckets["16+ lat"], 1)
+
+            # Chapters: 2026-01-01 and 2026-03-11 (> 30 days gap -> 2 chapters)
+            self.assertEqual(len(summary["dynamics"]["chapters"]), 2)
+            self.assertEqual(summary["dynamics"]["chapters"][0]["best_title"]["title"], "Świeżynka")
+
+            # Recommendations for piotr should include "Dla Piotra"
+            self.assertEqual([r["title"] for r in summary["recommendations"]["piotr"]], ["Dla Piotra"])
+
+    def test_pairs_from_exports_and_group_from_exports(self):
         exp_a = {
             "movies": [{"id": 1, "title": "Diuna", "year": 2021, "user_rate": 9, "date_watched": "2026-01-10"}],
             "series": [{"id": 2, "title": "Dark", "year": 2017, "user_rate": 10, "date_watched": "2026-02-01"}],
@@ -345,21 +423,41 @@ class TestSummaryService(unittest.TestCase):
         pairs = pairs_from_exports(exp_a, exp_b)
         self.assertEqual(len(pairs), 1)
         self.assertEqual(pairs[0].title, "Diuna")
-        self.assertEqual((pairs[0].rate_a, pairs[0].rate_b), (9, 8))
+        self.assertEqual(pairs[0].by_user["Osoba A"].rate, 9)
+        self.assertEqual(pairs[0].by_user["Osoba B"].rate, 8)
+
+        group = group_from_exports({"ania": exp_a, "janek": exp_b})
+        summary = compute_summary(group, period="all")
+        self.assertEqual(summary["meta"]["participants"], ["ania", "janek"])
+        self.assertEqual(summary["basics"]["total_count"], 1)
 
 
 class TestSummaryExport(unittest.TestCase):
-    def test_export_html_and_png_with_mocked_posters(self):
-        pairs = _make_sample_pairs()
+    def test_export_html_and_png_with_mocked_posters_and_3_users(self):
+        items = [
+            WatchedItem(
+                media_id=1,
+                title="Diuna",
+                media_type="movie",
+                year=2021,
+                watch_date=date(2026, 1, 10),
+                poster_url="https://example.com/1.jpg",
+                community_rate=8.2,
+                critics_rate=7.9,
+                by_user={
+                    "ania": UserWatchEntry(rate=9, watch_date=date(2026, 1, 10), comment="Świetne", favorite=True),
+                    "janek": UserWatchEntry(rate=8, watch_date=date(2026, 1, 10), comment=None, favorite=True),
+                    "piotr": UserWatchEntry(rate=6, watch_date=date(2026, 1, 15), comment="Ok", favorite=False),
+                },
+            )
+        ]
         summary = compute_summary(
-            pairs,
-            person_a="ania",
-            person_b="janek",
+            items,
+            participants=["ania", "janek", "piotr"],
             period="last_year",
             reference_date=date(2026, 3, 1),
         )
 
-        # Create dummy PNG bytes for one poster, return None for others to test fallback
         buf = io.BytesIO()
         Image.new("RGB", (100, 150), (40, 80, 120)).save(buf, format="PNG")
         poster_bytes = buf.getvalue()
@@ -374,17 +472,21 @@ class TestSummaryExport(unittest.TestCase):
             self.assertTrue(html_path.exists())
             html_content = html_path.read_text(encoding="utf-8")
             self.assertIn("https://cdn.jsdelivr.net/npm/chart.js", html_content)
-            self.assertIn("Werdykt Duetu", html_content)
+            self.assertIn("date-diff-group", html_content)
+            self.assertIn("grouped: false", html_content)
+            self.assertIn("barPercentage: 0.92", html_content)
+            self.assertIn("flex-wrap: nowrap", html_content)
             self.assertIn("Warte nadrobienia", html_content)
             self.assertIn('<script id="report-data" type="application/json">', html_content)
             self.assertIn("Diuna", html_content)
-            # Ensure JSON payload parses cleanly
+
             start_idx = html_content.index('<script id="report-data" type="application/json">') + len(
                 '<script id="report-data" type="application/json">'
             )
             end_idx = html_content.index("</script>", start_idx)
             parsed = json.loads(html_content[start_idx:end_idx])
-            self.assertEqual(parsed["basics"]["total_count"], 4)
+            self.assertEqual(parsed["meta"]["participants"], ["ania", "janek", "piotr"])
+            self.assertEqual(parsed["basics"]["total_count"], 1)
 
             self.assertTrue(png_path.exists())
             with Image.open(png_path) as im:
