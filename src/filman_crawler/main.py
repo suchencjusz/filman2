@@ -2,6 +2,7 @@ import datetime
 import logging
 import os
 import sys
+import threading
 import time
 
 import requests
@@ -83,6 +84,12 @@ if os.environ.get("SENTRY_ENABLED", "false") == "true":
 BASE_WAIT_SECONDS = 2
 MAX_BACKOFF_SECONDS = 30
 OUTAGE_ERROR_LOG_INTERVAL_SECONDS = 60
+TASK_POLL_INTERVAL_SECONDS = 5
+PERIODIC_SCHEDULER_INTERVAL_MINUTES = 5
+PERIODIC_TASK_PATHS = (
+    "/tasks/new/scrap/filmweb/users/movies",
+    "/tasks/new/scrap/filmweb/users/series",
+)
 
 _server_session = requests.Session()
 _filmweb_session = requests.Session()
@@ -207,8 +214,71 @@ def check_connection() -> bool:
         return False
 
 
+def seconds_until_next_periodic_run(now: datetime.datetime | None = None) -> float:
+    """Return seconds left until the next full 5-minute clock boundary (00, 05, ... 55)."""
+    now = now or datetime.datetime.now()
+    minutes_to_next = PERIODIC_SCHEDULER_INTERVAL_MINUTES - (
+        now.minute % PERIODIC_SCHEDULER_INTERVAL_MINUTES
+    )
+    next_run = (now + datetime.timedelta(minutes=minutes_to_next)).replace(
+        second=0, microsecond=0
+    )
+    return max(1.0, (next_run - now).total_seconds())
+
+
+def enqueue_periodic_tasks() -> None:
+    """Ask the server to bulk-create the periodic user watched movies/series tasks."""
+    for path in PERIODIC_TASK_PATHS:
+        try:
+            r = _server_session.get(
+                f"{CORE_ENDPOINT}{path}",
+                headers=SERVER_HEADERS,
+                timeout=DEFAULT_TIMEOUT,
+            )
+        except requests.RequestException as e:
+            _log_server_connection_error(f"Error enqueuing periodic tasks ({path}): {e}")
+            continue
+
+        if r.status_code != 200:
+            logging.warning(f"Unexpected status enqueuing periodic tasks ({path}): HTTP {r.status_code}")
+            continue
+
+        logging.info(f"Enqueued periodic tasks via {path}")
+
+
+def periodic_scheduler(stop_event: threading.Event | None = None) -> None:
+    """Background loop enqueuing periodic tasks on 5-minute clock boundaries."""
+    logging.info("Periodic task scheduler started")
+    while stop_event is None or not stop_event.is_set():
+        sleep_seconds = seconds_until_next_periodic_run()
+        logging.debug(f"Next periodic tasks in {sleep_seconds:.0f}s")
+
+        if stop_event is not None:
+            if stop_event.wait(sleep_seconds):
+                break
+        else:
+            time.sleep(sleep_seconds)
+
+        enqueue_periodic_tasks()
+    logging.info("Periodic task scheduler stopped")
+
+
+def start_periodic_scheduler(stop_event: threading.Event | None = None) -> threading.Thread:
+    """Start the periodic scheduler in a daemon thread so it never blocks the task loop."""
+    thread = threading.Thread(
+        target=periodic_scheduler,
+        kwargs={"stop_event": stop_event},
+        name="filman-periodic-scheduler",
+        daemon=True,
+    )
+    thread.start()
+    return thread
+
+
 def main():
     logging.info("Program started")
+
+    start_periodic_scheduler()
 
     wait_time = BASE_WAIT_SECONDS
 
@@ -224,17 +294,12 @@ def main():
 
         wait_time = BASE_WAIT_SECONDS
 
-        if task is not None:
-            do_task(task)
-        else:
-            logging.info("No tasks to do")
-            now = datetime.datetime.now()
-            minutes_to_next = 5 - (now.minute % 5)
-            next_run = (now + datetime.timedelta(minutes=minutes_to_next)).replace(
-                second=0, microsecond=0
-            )
-            sleep_seconds = max(1.0, (next_run - now).total_seconds())
-            time.sleep(sleep_seconds)
+        if task is None:
+            logging.debug("No tasks to do")
+            time.sleep(TASK_POLL_INTERVAL_SECONDS)
+            continue
+
+        do_task(task)
 
 
 if __name__ == "__main__":
