@@ -21,7 +21,7 @@ async def info_basic_command(ctx: lightbulb.SlashContext) -> None:
 
     embed.add_field(
         name="Wersja i ostatnia aktualizacja",
-        value="`1.1.10Bv` - `2026-11-29`",
+        value="`1.1.11` - `2026-11-29`",
     )
 
     embed.add_field(
@@ -35,13 +35,33 @@ async def info_basic_command(ctx: lightbulb.SlashContext) -> None:
     )
 
     embed.add_field(
-        name="Ostatnie zmiany",
-        value="w ostatniej aktualizacji dodano:\n"
+        name="Ostatnie zmiany (1.1.11)",
+        value="w ostatniej aktualizacji dodano/zmieniono:\n",
     )
 
     embed.add_field(
-        name="Fix dla nowego API Filmwebu",
-        value="teraz powinno smigac :D",
+        name="🧑‍🤝‍🧑 N-osobowy silnik podsumowań",
+        value="Raport `/summary` obsługuje teraz dowolną liczbę uczestników (min. 2). Dane tytułów mają strukturę `by_user: {nick: {rate, date, comment, favorite}}` zamiast sztywnych `_a`/`_b`.",
+    )
+
+    embed.add_field(
+        name="📊 Nowe wykresy i filtry (Chart.js)",
+        value="Pasek filtru różnicy dat seansów (ten sam wieczór / tydzień / różne czasy). Wykres Wy vs Społeczność i Krytycy z półprzezroczystym tłem. Dynamiczne kolory uczestników z palety.",
+    )
+
+    embed.add_field(
+        name="📅 Rozdziały historii i Świeżynki vs Wykopaliska",
+        value="Automatyczny podział wspólnej historii seansów przy przerwach > 30 dni. Podział tytułów na 4 koszyki wiekowe (0–1 / 2–5 / 6–15 / 16+ lat).",
+    )
+
+    embed.add_field(
+        name="💬 Komentarze, serduszka i rekomendacje",
+        value="Komentarze wszystkich uczestników widoczne w tabeli. Wspólne i indywidualne serduszka. Sekcja 'Warte nadrobienia' per uczestnik (top 6 tytułów).",
+    )
+
+    embed.add_field(
+        name="📐 Metryki w jednej linii",
+        value="Kafelki i wiersze tabeli używają `flex-wrap: nowrap` — wartości nigdy nie łamią się na dwa wiersze.",
     )
 
     embed.set_footer(
