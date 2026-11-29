@@ -186,8 +186,8 @@
     }
     .chart-box {
       position: relative;
-      height: 300px;
       width: 100%;
+      aspect-ratio: 1 / 1;
     }
     .chart-box-sm {
       position: relative;
@@ -804,7 +804,8 @@
           plugins: [diagonalPlugin],
           options: {
             responsive: true,
-            maintainAspectRatio: false,
+            maintainAspectRatio: true,
+            aspectRatio: 1,
             scales: {
               x: { min: 0.5, max: 10.5, ticks: { stepSize: 1 }, title: { display: true, text: pA, color: COLOR_A } },
               y: { min: 0.5, max: 10.5, ticks: { stepSize: 1 }, title: { display: true, text: pB, color: COLOR_B } },
@@ -852,7 +853,8 @@
           },
           options: {
             responsive: true,
-            maintainAspectRatio: false,
+            maintainAspectRatio: true,
+            aspectRatio: 1,
             scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
           },
         });
