@@ -1,11 +1,20 @@
 import datetime
+import json
 from unittest.mock import MagicMock
 
 import requests
 
 from filman_crawler.main import check_there_are_any_tasks, do_task, get_task_to_do
 from filman_crawler.tasks.scrap_movie import Scraper as MovieScraper
-from filman_crawler.tasks.utils import DEFAULT_TIMEOUT, SERVER_HEADERS, FilmWeb, Tasks
+from filman_crawler.tasks.utils import (
+    DEFAULT_TIMEOUT,
+    SERVER_HEADERS,
+    FilmWeb,
+    Tasks,
+    Updaters,
+    extract_watchlist_media_ids,
+    fetch_media_details,
+)
 from filman_server.database.schemas import (
     FilmWebMediaCreate,
     FilmWebUserWatchedCreate,
@@ -132,3 +141,86 @@ def test_filmweb_client_posts_unified_media_and_watched():
     )
     assert client.add_watched(watched) is True
     assert mock_session.request.call_args[0][:2] == ("POST", "http://filman_server:8000/filmweb/watched")
+
+
+def test_external_request_is_rate_limited_and_retries_429(monkeypatch):
+    sleep_calls = []
+    monkeypatch.setattr("filman_crawler.tasks.utils.time.sleep", lambda seconds: sleep_calls.append(seconds))
+
+    mock_session = MagicMock(spec=requests.Session)
+    mock_session.request.side_effect = [
+        MagicMock(status_code=429),
+        MagicMock(status_code=200),
+    ]
+
+    updater = Updaters(
+        headers={"User-Agent": "ua"},
+        endpoint_url="http://filman_server:8000",
+        session=mock_session,
+    )
+    response = updater._request("GET", "https://www.filmweb.pl/api/v1/title/628/info")
+
+    assert response.status_code == 200
+    assert mock_session.request.call_count == 2
+    assert len(sleep_calls) == 2
+    assert 0.8 <= sleep_calls[0] <= 1.4
+    assert sleep_calls[1] == 5
+
+
+def test_fetch_media_details_builds_full_metadata():
+    payloads = {
+        "https://www.filmweb.pl/api/v1/title/628/info": {
+            "title": "Matrix",
+            "originalTitle": "The Matrix",
+            "year": 1999,
+            "subType": "film",
+            "posterPath": "/poster.jpg",
+        },
+        "https://www.filmweb.pl/api/v1/film/628/rating": {
+            "rate": 8.1,
+            "count": 1000,
+            "countWantToSee": 20,
+            "countVote1": 1,
+            "countVote10": 500,
+        },
+        "https://www.filmweb.pl/api/v1/film/628/preview": {
+            "duration": 136,
+            "siteRecommends": True,
+            "plotOrDescriptionSynopsis": "Synopsis",
+            "internationalTitle": {"title": "The Matrix"},
+            "coverPhoto": {"photo": {"sourcePath": "/cover.jpg"}},
+            "directors": [{"id": 1, "name": "Lana Wachowski"}],
+            "mainCast": [{"id": 2, "name": "Keanu Reeves"}],
+            "genres": [{"id": 3, "name": {"text": "Sci-Fi"}}],
+            "countries": [{"id": 4, "code": "PL"}],
+        },
+        "https://www.filmweb.pl/api/v1/film/628/critics/rating": {
+            "rate": 7.5,
+            "count": 50,
+        },
+    }
+
+    fetcher = MagicMock()
+    fetcher.fetch.side_effect = lambda url: json.dumps(payloads[url]) if url in payloads else None
+
+    media = fetch_media_details(fetcher, 628, "film")
+
+    assert media is not None
+    assert media.title == "Matrix"
+    assert media.original_title == "The Matrix"
+    assert media.year == 1999
+    assert media.duration == 136
+    assert media.community_rate == 8.1
+    assert media.critics_rate == 7.5
+    assert media.votes_distribution == {"1": 1, "10": 500}
+    assert media.metadata_updated_at is not None
+    assert {(tag.type, tag.name) for tag in media.tags} == {
+        ("director", "Lana Wachowski"),
+        ("actor", "Keanu Reeves"),
+        ("genre", "Sci-Fi"),
+        ("country", "PL"),
+    }
+
+
+def test_extract_watchlist_media_ids_handles_nested_payloads():
+    assert extract_watchlist_media_ids({"want2see": [{"id": 1}, {"id": {"id": 2}}, 3]}) == [1, 2, 3]

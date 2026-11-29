@@ -1,3 +1,4 @@
+import datetime
 import logging
 import os
 import sys
@@ -57,6 +58,9 @@ HEADERS = {
     "Sec-GPC": "1",
     "TE": "trailers",
 }
+
+if os.environ.get("FILMWEB_COOKIE"):
+    HEADERS["Cookie"] = os.environ["FILMWEB_COOKIE"]
 
 ALLOWED_TASKS = [
     TaskTypes.SCRAP_FILMWEB_MOVIE,
@@ -224,7 +228,13 @@ def main():
             do_task(task)
         else:
             logging.info("No tasks to do")
-            time.sleep(wait_time)
+            now = datetime.datetime.now()
+            minutes_to_next = 5 - (now.minute % 5)
+            next_run = (now + datetime.timedelta(minutes=minutes_to_next)).replace(
+                second=0, microsecond=0
+            )
+            sleep_seconds = max(1.0, (next_run - now).total_seconds())
+            time.sleep(sleep_seconds)
 
 
 if __name__ == "__main__":

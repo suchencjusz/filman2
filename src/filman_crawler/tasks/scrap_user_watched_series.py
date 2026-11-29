@@ -14,6 +14,7 @@ from .utils import (
     TaskTypes,
     Updaters,
     extract_vote_media_ids,
+    extract_watchlist_media_ids,
     fetch_filmweb_user_id,
 )
 
@@ -137,14 +138,12 @@ class Scraper:
 
         logging.info(f"Found {len(new_series_watched_parsed)} new series watched")
 
-        if len(new_series_watched_parsed) == 0:
-            return tasks.update_task_status(task.task_id, TaskStatus.COMPLETED)
-
         logging.debug("Preparing to update data")
 
         try:
             update = self.update_data(
                 filmweb_id=task.task_job,
+                filmweb_user_id=filmweb_user_id,
                 series_watched=new_series_watched_parsed,
                 first_time_scrap=first_time_scrap,
                 task_id=task.task_id,
@@ -161,9 +160,25 @@ class Scraper:
             logging.error(e)
             return False
 
+    def _sync_watchlist(self, filmweb_id: str, filmweb_user_id: int) -> None:
+        try:
+            raw = self.fetch(
+                f"https://www.filmweb.pl/api/v1/user/{filmweb_user_id}/want2see/serial"
+            )
+            if raw is None:
+                logging.warning(f"Error fetching watchlist for {filmweb_id}")
+                return
+            media_ids = extract_watchlist_media_ids(ujson.loads(raw))
+            filmweb = FilmWeb(self.headers, self.endpoint_url, session=self.server_session)
+            if not filmweb.sync_watchlist(filmweb_id, "serial", media_ids):
+                logging.warning(f"Error syncing watchlist for {filmweb_id}")
+        except Exception as e:
+            logging.warning(f"Error syncing watchlist for {filmweb_id}: {e}")
+
     def update_data(
         self,
         filmweb_id: str,
+        filmweb_user_id: int,
         series_watched: list[FilmWebUserWatchedCreate],
         first_time_scrap: bool,
         task_id: int,
@@ -178,6 +193,15 @@ class Scraper:
 
             try:
                 if filmweb.add_watched(series):
+                    tasks.create_task(
+                        Task(
+                            task_id=0,
+                            task_status=TaskStatus.QUEUED,
+                            task_type=TaskTypes.SCRAP_FILMWEB_SERIES,
+                            task_job=str(series.id_media),
+                            task_created=datetime.datetime.now(),
+                        )
+                    )
                     if first_time_scrap is False:
                         if (
                             dc_notifications.send_notification(
@@ -195,19 +219,10 @@ class Scraper:
                     logging.error(f"Error adding watched series: {series.id_media}")
                     continue
 
-                tasks.create_task(
-                    Task(
-                        task_id=0,
-                        task_status=TaskStatus.QUEUED,
-                        task_type=TaskTypes.SCRAP_FILMWEB_SERIES,
-                        task_job=str(series.id_media),
-                        task_created=datetime.datetime.now(),
-                    )
-                )
-
             except Exception as e:
                 logging.error(f"Error updating series data for user: {filmweb_id}")
                 logging.error(e)
                 continue
 
+        self._sync_watchlist(filmweb_id, filmweb_user_id)
         return tasks.update_task_status(task_id, TaskStatus.COMPLETED)

@@ -318,7 +318,7 @@ def _ensure_base_media(
     db_media = models.FilmWebMedia(
         id=id_media,
         media_type=media_type,
-        title=title,
+        title=title or f"Media #{id_media}",
         year=year,
         end_year=end_year,
         poster_url=poster_url,

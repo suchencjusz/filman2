@@ -10,6 +10,7 @@ import hikari
 import lightbulb
 from lightbulb.ext import tasks
 
+from filman_discord.utils.notification_metadata import should_wait_for_metadata
 from filman_discord.utils.star_counter import star_emoji_counter
 
 LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO")
@@ -111,6 +112,7 @@ async def notifications_task(app: lightbulb.BotApp) -> None:
         filmweb_id: str,
         media_type: str,
         media_id: str,
+        task_created=None,
     ) -> None:
         final_status = "completed"
         try:
@@ -159,6 +161,13 @@ async def notifications_task(app: lightbulb.BotApp) -> None:
                 data = await resp2.json()
 
             media = data[media_key]
+            if should_wait_for_metadata(media, task_created):
+                logging.info(
+                    f"Metadata not ready for {filmweb_id}/{media_id}; requeueing notification"
+                )
+                final_status = "queued"
+                return
+
             filmweb_id = data["filmweb_id"]
             date_watched = datetime.datetime.fromisoformat(data["date"]).astimezone(tz=datetime.timezone.utc)
             rate = data["rate"]
@@ -272,6 +281,7 @@ async def notifications_task(app: lightbulb.BotApp) -> None:
             filmweb_id,
             media_type,
             media_id,
+            task.get("task_created"),
         )
 
 
