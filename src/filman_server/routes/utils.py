@@ -21,8 +21,8 @@ utils_router = APIRouter(prefix="/utils", tags=["utils"])
 )
 def get_database_info(db: Session = Depends(get_db)):
     users_count = len(crud.get_users(db))
-    filmweb_watched_movies = len(crud.get_filmweb_watched_movies_all(db))
-    filmweb_watched_series = len(crud.get_filmweb_watched_series_all(db))
+    filmweb_watched_movies = len(crud.get_watched_all(db, media_type="film"))
+    filmweb_watched_series = len(crud.get_watched_all(db, media_type="serial"))
     guilds_count = len(crud.get_guilds(db))
 
     return schemas.DatabaseInfo(

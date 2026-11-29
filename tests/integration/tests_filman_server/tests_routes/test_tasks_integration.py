@@ -348,9 +348,10 @@ def test_tasks_new_scrap_filmweb_movies(test_client: TestClient):
     ]
 
     for movie in test_movies_data:
-        response = test_client.post("/filmweb/movie/update", json=movie)
+        response = test_client.post("/filmweb/media", json={**movie, "media_type": "film"})
         assert response.status_code == 200
-        assert response.json() == movie
+        assert response.json()["id"] == movie["id"]
+        assert response.json()["title"] == movie["title"]
 
     response = test_client.get("/tasks/new/scrap/filmweb/movies")
     assert response.status_code == 200
@@ -393,13 +394,14 @@ def test_tasks_new_scrap_filmweb_movies(test_client: TestClient):
 def test_bulk_task_creation_skips_active_duplicates(test_client: TestClient):
     movie = {
         "id": 628,
+        "media_type": "film",
         "title": "Matrix",
         "year": 1999,
         "poster_url": "https://fwcdn.pl/fpo/06/28/628/7685907_1.10.webp",
         "community_rate": 7.6,
         "critics_rate": 8.0,
     }
-    assert test_client.post("/filmweb/movie/update", json=movie).status_code == 200
+    assert test_client.post("/filmweb/media", json=movie).status_code == 200
 
     assert test_client.get("/tasks/new/scrap/filmweb/movies").status_code == 200
     assert test_client.get("/tasks/new/scrap/filmweb/movies").status_code == 200

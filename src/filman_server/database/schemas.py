@@ -1,8 +1,8 @@
 from datetime import datetime
 from enum import Enum
-from typing import Optional
+from typing import Any, Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 #
 # USER
@@ -92,95 +92,100 @@ class LetterboxdUserMapping(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
-# MOVIES
+#
+# FILMWEB MEDIA, TAGS, WATCHED, WATCHLIST
+#
 
 
-class FilmWebMovie(BaseModel):
+class FilmWebTagBase(BaseModel):
+    type: str
+    external_id: int | None = None
+    name: str
+    model_config = ConfigDict(from_attributes=True)
+
+
+class FilmWebTag(FilmWebTagBase):
     id: int
-    title: str | None = None
-    year: int | None = None
-    poster_url: str | None = None
-    community_rate: float | None = None
-    critics_rate: float | None = None
-    model_config = ConfigDict(from_attributes=True)
 
 
-class FilmWebMovieCreate(BaseModel):
+class FilmWebMediaBase(BaseModel):
     id: int
+    media_type: str = "film"
+    sub_type: str | None = None
     title: str | None = None
+    original_title: str | None = None
+    international_title: str | None = None
     year: int | None = None
+    end_year: int | None = None
+    duration: int | None = None
+    episodes_count: int | None = None
+    seasons_count: int | None = None
     poster_url: str | None = None
+    cover_url: str | None = None
+    synopsis: str | None = None
+    site_recommends: bool = False
     community_rate: float | None = None
+    community_votes: int | None = None
+    want_to_see_count: int | None = None
+    votes_distribution: Any | None = None
     critics_rate: float | None = None
+    critics_votes: int | None = None
+    metadata_updated_at: datetime | None = None
     model_config = ConfigDict(from_attributes=True)
 
 
-class FilmWebUserWatchedMovie(BaseModel):
-    movie: FilmWebMovie
-    filmweb_id: str
-
-    date: datetime
-    rate: int | None = None
-    comment: str | None = None
-    favorite: bool
-    model_config = ConfigDict(from_attributes=True)
+class FilmWebMediaCreate(FilmWebMediaBase):
+    tags: list[FilmWebTagBase] = Field(default_factory=list)
 
 
-class FilmWebUserWatchedMovieCreate(BaseModel):
+class FilmWebMedia(FilmWebMediaBase):
+    tags: list[FilmWebTag] = Field(default_factory=list)
+
+
+class FilmWebUserWatchedCreate(BaseModel):
     id_media: int
     filmweb_id: str
-
-    date: datetime
-    rate: int | None = None
-    comment: str | None = None
-    favorite: bool
-    model_config = ConfigDict(from_attributes=True)
-
-
-# SERIES
-
-
-class FilmWebSeries(BaseModel):
-    id: int  # hell nah builtin python type...
+    media_type: str = "film"
     title: str | None = None
     year: int | None = None
-    other_year: int | None = None
+    end_year: int | None = None
     poster_url: str | None = None
-    community_rate: float | None = None
-    critics_rate: float | None = None
-    model_config = ConfigDict(from_attributes=True)
-
-
-class FilmWebSeriesCreate(BaseModel):
-    id: int
-    title: str | None = None
-    year: int | None = None
-    other_year: int | None = None
-    poster_url: str | None = None
-    community_rate: float | None = None
-    critics_rate: float | None = None
-    model_config = ConfigDict(from_attributes=True)
-
-
-class FilmWebUserWatchedSeries(BaseModel):
-    series: FilmWebSeries
-    filmweb_id: str
-
-    date: datetime
+    date: datetime | None = None
     rate: int | None = None
     comment: str | None = None
-    favorite: bool
+    favorite: bool | None = None
     model_config = ConfigDict(from_attributes=True)
 
 
-class FilmWebUserWatchedSeriesCreate(BaseModel):
+class FilmWebUserWatched(BaseModel):
+    media: FilmWebMedia
     id_media: int
     filmweb_id: str
-
-    date: datetime
+    date: datetime | None = None
     rate: int | None = None
     comment: str | None = None
-    favorite: bool
+    favorite: bool | None = None
+    model_config = ConfigDict(from_attributes=True)
+
+
+class FilmWebUserWatchlistCreate(BaseModel):
+    id_media: int
+    filmweb_id: str
+    media_type: str = "film"
+    title: str | None = None
+    year: int | None = None
+    poster_url: str | None = None
+    priority: int | None = None
+    date: datetime | None = None
+    model_config = ConfigDict(from_attributes=True)
+
+
+class FilmWebUserWatchlist(BaseModel):
+    media: FilmWebMedia
+    id_media: int
+    filmweb_id: str
+    priority: int | None = None
+    date: datetime | None = None
     model_config = ConfigDict(from_attributes=True)
 
 

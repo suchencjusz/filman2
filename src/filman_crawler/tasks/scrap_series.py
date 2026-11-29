@@ -2,7 +2,7 @@ import logging
 
 import ujson
 
-from .utils import FilmWeb, FilmWebSeries, Task, Tasks, TaskStatus, Updaters
+from .utils import FilmWeb, FilmWebMediaCreate, Task, Tasks, TaskStatus, Updaters
 
 
 class Scraper:
@@ -103,12 +103,13 @@ class Scraper:
             logging.debug(f"Updating series data for series: {series_id}")
 
             filmweb = FilmWeb(self.headers, self.endpoint_url, session=self.server_session)
-            updated = filmweb.update_series(
-                FilmWebSeries(
+            updated = filmweb.update_media(
+                FilmWebMediaCreate(
                     id=series_id,
+                    media_type="serial",
                     title=title,
                     year=year,
-                    other_year=other_year,
+                    end_year=other_year,
                     poster_url=poster_url,
                     community_rate=community_rate,
                     critics_rate=critics_rate,

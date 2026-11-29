@@ -5,10 +5,8 @@ from urllib.parse import quote
 import requests
 
 from filman_server.database.schemas import (
-    FilmWebMovie,
-    FilmWebSeries,
-    FilmWebUserWatchedMovieCreate,
-    FilmWebUserWatchedSeriesCreate,
+    FilmWebMediaCreate,
+    FilmWebUserWatchedCreate,
     Task,
     TaskStatus,
     TaskTypes,
@@ -117,50 +115,20 @@ class DiscordNotifications(Updaters):
 
 
 class FilmWeb(Updaters):
-    def update_series(self, series: FilmWebSeries) -> bool:
+    def update_media(self, media: FilmWebMediaCreate) -> bool:
         return self._call_server(
             "POST",
-            "/filmweb/series/update",
-            "Error updating series data",
-            json=series.model_dump(),
+            "/filmweb/media",
+            "Error updating media data",
+            json=media.model_dump(mode="json"),
         )
 
-    def add_watched_series(self, info: FilmWebUserWatchedSeriesCreate) -> bool:
+    def add_watched(self, info: FilmWebUserWatchedCreate) -> bool:
         return self._call_server(
             "POST",
-            "/filmweb/user/watched/series/add",
-            "Error adding watched series",
-            json={
-                "id_media": int(info.id_media),
-                "filmweb_id": str(info.filmweb_id),
-                "date": info.date.isoformat(),
-                "rate": int(info.rate),
-                "comment": info.comment,
-                "favorite": bool(info.favorite),
-            },
-        )
-
-    def update_movie(self, movie: FilmWebMovie) -> bool:
-        return self._call_server(
-            "POST",
-            "/filmweb/movie/update",
-            "Error updating movie data",
-            json=movie.model_dump(),
-        )
-
-    def add_watched_movie(self, info: FilmWebUserWatchedMovieCreate) -> bool:
-        return self._call_server(
-            "POST",
-            "/filmweb/user/watched/movies/add",
-            "Error adding watched movie",
-            json={
-                "id_media": int(info.id_media),
-                "filmweb_id": str(info.filmweb_id),
-                "date": info.date.isoformat(),
-                "rate": int(info.rate),
-                "comment": info.comment,
-                "favorite": bool(info.favorite),
-            },
+            "/filmweb/watched",
+            "Error adding watched media",
+            json=info.model_dump(mode="json"),
         )
 
 

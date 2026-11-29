@@ -114,26 +114,19 @@ async def notifications_task(app: lightbulb.BotApp) -> None:
     ) -> None:
         final_status = "completed"
         try:
-            if media_type == "movie":
-                watched_url = (
-                    f"http://filman_server:8000/filmweb/user/watched/movies/get"
-                    f"?filmweb_id={filmweb_id}&movie_id={media_id}"
-                )
-                media_key = "movie"
+            if media_type in ("movie", "film"):
                 url_kind = "film"
                 embed_colour = 0xFFC200
-            elif media_type == "series":
-                watched_url = (
-                    f"http://filman_server:8000/filmweb/user/watched/series/get"
-                    f"?filmweb_id={filmweb_id}&series_id={media_id}"
-                )
-                media_key = "series"
+            elif media_type in ("series", "serial"):
                 url_kind = "serial"
                 embed_colour = 0x00FFC3
             else:
                 logging.error(f"Unsupported notification media_type: {media_type}")
                 final_status = "error"
                 return
+
+            watched_url = f"http://filman_server:8000/filmweb/watched/{filmweb_id}/{media_id}"
+            media_key = "media"
 
             async with bot.d.client_session.get(watched_url) as resp2:
                 if not resp2.ok:
@@ -186,8 +179,8 @@ async def notifications_task(app: lightbulb.BotApp) -> None:
             social_rate_parsed_star = parse_media_rate(media.get("community_rate"), "społeczności")
             critics_rate_parsed_star = parse_media_rate(media.get("critics_rate"), "krytyków")
 
-            if media_type == "series" and media.get("other_year") is not None:
-                embed_title = f"{media_title} ({media_year} - {media['other_year']})"
+            if url_kind == "serial" and media.get("end_year") is not None:
+                embed_title = f"{media_title} ({media_year} - {media['end_year']})"
             elif media_year is not None:
                 embed_title = f"{media_title} ({media_year})"
             else:

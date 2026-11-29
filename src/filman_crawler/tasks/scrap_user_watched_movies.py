@@ -3,7 +3,7 @@ import logging
 
 import ujson
 
-from filman_server.database.schemas import FilmWebUserWatchedMovieCreate
+from filman_server.database.schemas import FilmWebUserWatchedCreate
 
 from .utils import (
     DiscordNotifications,
@@ -50,18 +50,21 @@ class Scraper:
             return False
 
         last_100_watched = f"https://www.filmweb.pl/api/v1/users/{filmweb_user_id}/votes/film"
-        user_already_watched = f"{self.endpoint_url}/filmweb/user/watched/movies/get_all"
+        user_already_watched = f"{self.endpoint_url}/filmweb/watched"
 
         try:
             logging.debug(f"Fetching user already watched movies from: {user_already_watched}")
-            user_already_watched_raw = self.server_fetch(user_already_watched, params={"filmweb_id": task.task_job})
+            user_already_watched_raw = self.server_fetch(
+                user_already_watched,
+                params={"filmweb_id": task.task_job, "media_type": "film"},
+            )
             if user_already_watched_raw is None:
                 logging.error(f"Error fetching user already watched movies for {task.task_job}")
                 return False
 
             user_already_watched_data = ujson.loads(user_already_watched_raw)
             if user_already_watched_data:
-                user_already_watched_ids = [movie["movie"]["id"] for movie in user_already_watched_data]
+                user_already_watched_ids = [item["media"]["id"] for item in user_already_watched_data]
             else:
                 user_already_watched_ids = []
 
@@ -116,9 +119,10 @@ class Scraper:
                     logging.error(f"Invalid movie rate payload for movie: {movie_id}")
                     continue
 
-                watched_movie_info = FilmWebUserWatchedMovieCreate(
+                watched_movie_info = FilmWebUserWatchedCreate(
                     id_media=movie_id,
                     filmweb_id=task.task_job,
+                    media_type="film",
                     date=datetime.datetime.fromtimestamp(movie_rate_data["timestamp"] / 1000),
                     rate=movie_rate_data.get("rate", 0),
                     comment=movie_rate_data.get("comment", None),
@@ -158,7 +162,7 @@ class Scraper:
     def update_data(
         self,
         filmweb_id: str,
-        movies_watched: list[FilmWebUserWatchedMovieCreate],
+        movies_watched: list[FilmWebUserWatchedCreate],
         first_time_scrap: bool,
         task_id: int,
     ) -> bool:
@@ -171,7 +175,7 @@ class Scraper:
         for movie in movies_watched:
 
             try:
-                if filmweb.add_watched_movie(movie):
+                if filmweb.add_watched(movie):
                     if first_time_scrap is False:
                         if (
                             dc_notifications.send_notification(

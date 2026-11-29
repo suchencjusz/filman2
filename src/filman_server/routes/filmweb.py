@@ -44,77 +44,51 @@ def _fetch_filmweb_user_id(filmweb_id: str) -> int | None:
 
 
 #
-# MOVIES
+# MEDIA
 #
 
 
 @filmweb_router.get(
-    "/movie/get",
-    response_model=schemas.FilmWebMovie,
-    summary="Get movie",
-    description="Get movie by id",
+    "/media",
+    response_model=List[schemas.FilmWebMedia],
+    summary="Get all media",
+    description="Get all media items, optionally filtered by media_type ('film' or 'serial')",
 )
-def get_movie(
-    id: int,
+def get_all_media(
+    media_type: str | None = None,
     db: Session = Depends(get_db),
 ):
-    movie = crud.get_movie_filmweb_id(db, id)
-    if movie is None:
-        raise HTTPException(status_code=404, detail="Movie not found")
-    return movie
-
-
-@filmweb_router.post(
-    "/movie/update",
-    response_model=schemas.FilmWebMovie,
-    summary="Update/insert movie to database",
-    description="Updates movie in database if it exists, otherwise inserts it",
-)
-def update_movie(
-    movie: schemas.FilmWebMovie,
-    db: Session = Depends(get_db),
-):
-    try:
-        db_movie = crud.update_filmweb_movie(db, movie)
-        return db_movie
-    except IntegrityError:
-        raise HTTPException(status_code=400, detail="Integrity error")
-
-
-#
-# SERIES
-#
+    return crud.get_all_media(db, media_type=media_type)
 
 
 @filmweb_router.get(
-    "/series/get",
-    response_model=schemas.FilmWebSeries,
-    summary="Get series",
-    description="Get series by id",
+    "/media/{id}",
+    response_model=schemas.FilmWebMedia,
+    summary="Get media",
+    description="Get media by id",
 )
-def get_series(
+def get_media(
     id: int,
     db: Session = Depends(get_db),
 ):
-    series = crud.get_series_filmweb_id(db, id)
-    if series is None:
-        raise HTTPException(status_code=404, detail="Series not found")
-    return series
+    media = crud.get_media_by_id(db, id)
+    if media is None:
+        raise HTTPException(status_code=404, detail="Media not found")
+    return media
 
 
 @filmweb_router.post(
-    "/series/update",
-    response_model=schemas.FilmWebSeries,
-    summary="Update/insert series to database",
-    description="Updates series in database if it exists, otherwise inserts it",
+    "/media",
+    response_model=schemas.FilmWebMedia,
+    summary="Create or update media",
+    description="Updates media in database if it exists, otherwise inserts it",
 )
-def update_series(
-    series: schemas.FilmWebSeries,
+def upsert_media(
+    media: schemas.FilmWebMediaCreate,
     db: Session = Depends(get_db),
 ):
     try:
-        db_series = crud.update_filmweb_series(db, series)
-        return db_series
+        return crud.create_or_update_media(db, media)
     except IntegrityError:
         raise HTTPException(status_code=400, detail="Integrity error")
 
@@ -199,62 +173,37 @@ def delete_user_mapping(
 
 
 #
-# MOVIES WATCHED
+# WATCHED
 #
 
 
 @filmweb_router.post(
-    "/user/watched/movies/add",
-    response_model=schemas.FilmWebUserWatchedMovieCreate,
-    summary="Add watched movie by user",
-    description="Add watched movie by user, if movie does not exist in database it will be added with default values",
+    "/watched",
+    response_model=schemas.FilmWebUserWatched,
+    summary="Add or update watched media by user",
+    description="Add or update watched media by user; creates base FilmWebMedia record if missing",
 )
-def add_watched_movie(
-    user_watched_movie: schemas.FilmWebUserWatchedMovieCreate,
+def upsert_watched(
+    user_watched: schemas.FilmWebUserWatchedCreate,
     db: Session = Depends(get_db),
 ):
     try:
-        db_movie = crud.create_filmweb_user_watched_movie(db, user_watched_movie)
-
-        if db_movie is None or db_movie is IntegrityError:
-            raise HTTPException(status_code=404, detail="Movie not found")
-
-        return db_movie
+        return crud.create_or_update_user_watched(db, user_watched)
     except IntegrityError:
-        raise HTTPException(status_code=400, detail="Movie is already in user watched")
+        raise HTTPException(status_code=400, detail="Integrity error")
 
 
 @filmweb_router.get(
-    "/user/watched/movies/get_all",
-    response_model=List[schemas.FilmWebUserWatchedMovie],
-    summary="Get watched movies by user",
-    description="Get watched movies by user, with movie details",
+    "/watched",
+    response_model=List[schemas.FilmWebUserWatched],
+    summary="Get watched media by user",
+    description="Get watched media by user_id, filmweb_id or discord_id, optionally filtered by media_type",
 )
-def get_watched_movies(
+def get_watched(
     user_id: int | None = None,
     filmweb_id: str | None = None,
     discord_id: int | None = None,
-    db: Session = Depends(get_db),
-):
-    watched_movies = crud.get_filmweb_user_watched_movies(db, user_id, filmweb_id, discord_id)
-
-    if watched_movies is None:
-        raise HTTPException(status_code=404, detail="User has no watched movies")
-
-    return watched_movies
-
-
-@filmweb_router.get(
-    "/user/watched/movies/get",
-    response_model=schemas.FilmWebUserWatchedMovie,
-    summary="Get watched movie by user",
-    description="Get watched movie by user, with movie details",
-)
-def get_watched_movie(
-    user_id: int | None = None,
-    filmweb_id: str | None = None,
-    discord_id: int | None = None,
-    movie_id: int = None,
+    media_type: str | None = None,
     db: Session = Depends(get_db),
 ):
     if user_id is None and filmweb_id is None and discord_id is None:
@@ -263,89 +212,139 @@ def get_watched_movie(
             detail="At least one of user_id, filmweb_id or discord_id must be provided",
         )
 
-    watched_movie = crud.get_filmweb_user_watched_movie(db, user_id, filmweb_id, discord_id, movie_id)
+    watched = crud.get_user_watched(db, user_id=user_id, filmweb_id=filmweb_id, discord_id=discord_id, media_type=media_type)
+    if watched is None:
+        raise HTTPException(status_code=404, detail="User has no watched media")
+    return watched
 
-    if watched_movie is None:
-        raise HTTPException(status_code=404, detail="User has no watched movies")
 
-    return watched_movie
+@filmweb_router.get(
+    "/watched/{filmweb_id}",
+    response_model=List[schemas.FilmWebUserWatched],
+    summary="Get watched media by filmweb_id",
+    description="Get watched media for a given filmweb_id, optionally filtered by media_type",
+)
+def get_watched_by_filmweb_id(
+    filmweb_id: str,
+    media_type: str | None = None,
+    db: Session = Depends(get_db),
+):
+    watched = crud.get_user_watched(db, filmweb_id=filmweb_id, media_type=media_type)
+    if watched is None:
+        raise HTTPException(status_code=404, detail="User has no watched media")
+    return watched
+
+
+@filmweb_router.get(
+    "/watched/{filmweb_id}/{id_media}",
+    response_model=schemas.FilmWebUserWatched,
+    summary="Get single watched media item",
+    description="Get a single watched media item for a user by filmweb_id and id_media",
+)
+def get_watched_item(
+    filmweb_id: str,
+    id_media: int,
+    db: Session = Depends(get_db),
+):
+    watched_item = crud.get_user_watched_item(db, filmweb_id=filmweb_id, id_media=id_media)
+    if watched_item is None:
+        raise HTTPException(status_code=404, detail="Watched media item not found")
+    return watched_item
+
+
+@filmweb_router.delete(
+    "/watched/{filmweb_id}/{id_media}",
+    response_model=bool,
+    summary="Delete watched media item",
+    description="Delete a single watched media item for a user",
+)
+def delete_watched_item(
+    filmweb_id: str,
+    id_media: int,
+    db: Session = Depends(get_db),
+):
+    deleted = crud.delete_user_watched_by_id(db, filmweb_id=filmweb_id, id_media=id_media)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Watched media item not found")
+    return True
+
+
+@filmweb_router.delete(
+    "/watched/{filmweb_id}",
+    response_model=bool,
+    summary="Delete all watched media for user",
+    description="Delete all watched media for a user, optionally filtered by media_type",
+)
+def delete_watched_all(
+    filmweb_id: str,
+    media_type: str | None = None,
+    db: Session = Depends(get_db),
+):
+    deleted = crud.delete_user_watched_all(db, filmweb_id=filmweb_id, media_type=media_type)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="User mapping not found")
+    return True
 
 
 #
-# SERIES WATCHED
+# WATCHLIST
 #
 
 
 @filmweb_router.post(
-    "/user/watched/series/add",
-    response_model=schemas.FilmWebUserWatchedSeriesCreate,
-    summary="Add watched series by user",
-    description="Add watched series by user, if series does not exist in database it will be added with default values",
+    "/watchlist",
+    response_model=schemas.FilmWebUserWatchlist,
+    summary="Add or update watchlist item",
+    description="Add or update a watchlist item for a user; creates base FilmWebMedia record if missing",
 )
-def add_watched_series(
-    user_watched_series: schemas.FilmWebUserWatchedSeriesCreate,
+def upsert_watchlist(
+    item: schemas.FilmWebUserWatchlistCreate,
     db: Session = Depends(get_db),
 ):
     try:
-        db_series = crud.create_filmweb_user_watched_series(db, user_watched_series)
-
-        if db_series is None or db_series is IntegrityError:
-            raise HTTPException(status_code=404, detail="Series not found")
-
-        return db_series
+        return crud.upsert_user_watchlist(db, item)
     except IntegrityError:
-        raise HTTPException(status_code=400, detail="Series is already in user watched")
+        raise HTTPException(status_code=400, detail="Integrity error")
 
 
 @filmweb_router.get(
-    "/user/watched/series/get_all",
-    response_model=List[schemas.FilmWebUserWatchedSeries],
-    summary="Get watched series by user",
-    description="Get watched series by user, with series details",
+    "/watchlist/{filmweb_id}",
+    response_model=List[schemas.FilmWebUserWatchlist],
+    summary="Get user watchlist",
+    description="Get watchlist items for a user by filmweb_id, optionally filtered by media_type",
 )
-def get_watched_series_all(
-    user_id: int | None = None,
-    filmweb_id: str | None = None,
-    discord_id: int | None = None,
+def get_watchlist(
+    filmweb_id: str,
+    media_type: str | None = None,
     db: Session = Depends(get_db),
 ):
-    watched_series = crud.get_filmweb_user_watched_series_all(db, user_id, filmweb_id, discord_id)
-
-    if watched_series is None:
-        raise HTTPException(status_code=404, detail="User has no watched series")
-
-    return watched_series
+    watchlist = crud.get_user_watchlist(db, filmweb_id=filmweb_id, media_type=media_type)
+    if watchlist is None:
+        raise HTTPException(status_code=404, detail="User watchlist not found")
+    return watchlist
 
 
-@filmweb_router.get(
-    "/user/watched/series/get",
-    response_model=schemas.FilmWebUserWatchedSeries,
-    summary="Get watched series by user",
-    description="Get watched series by user, with series details",
+@filmweb_router.delete(
+    "/watchlist/{filmweb_id}/{id_media}",
+    response_model=bool,
+    summary="Delete watchlist item",
+    description="Delete a single watchlist item for a user",
 )
-def get_watched_series(
-    user_id: int | None = None,
-    filmweb_id: str | None = None,
-    discord_id: int | None = None,
-    series_id: int = None,
+def delete_watchlist_item(
+    filmweb_id: str,
+    id_media: int,
     db: Session = Depends(get_db),
 ):
-    if user_id is None and filmweb_id is None and discord_id is None:
-        raise HTTPException(
-            status_code=400,
-            detail="At least one of user_id, filmweb_id or discord_id must be provided",
-        )
+    deleted = crud.delete_user_watchlist_item(db, filmweb_id=filmweb_id, id_media=id_media)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Watchlist item not found")
+    return True
 
-    watched_series = crud.get_filmweb_user_watched_series(db, user_id, filmweb_id, discord_id, series_id)
-
-    if watched_series is None:
-        raise HTTPException(status_code=404, detail="User has no watched series")
-
-    return watched_series
 
 #
 # WATCHED EXPORT
 #
+
 
 @filmweb_router.get(
     "/user/watched/export",
@@ -358,21 +357,23 @@ def export_user_watched(
     discord_id: int | None = None,
     db: Session = Depends(get_db),
 ):
-    movies = crud.get_filmweb_user_watched_movies(db, user_id, filmweb_id, discord_id)
-    series = crud.get_filmweb_user_watched_series_all(db, user_id, filmweb_id, discord_id)
+    watched = crud.get_user_watched(db, user_id=user_id, filmweb_id=filmweb_id, discord_id=discord_id)
 
-    if not movies and not series:
+    if not watched:
         raise HTTPException(status_code=404, detail="No watched media found for user")
+
+    movies = [w for w in watched if w.media.media_type == "film"]
+    series = [w for w in watched if w.media.media_type == "serial"]
 
     def serialize_movie(m):
         return {
             "type": "movie",
-            "id": m.movie.id,
-            "title": m.movie.title,
-            "year": m.movie.year,
-            "poster_url": m.movie.poster_url,
-            "community_rate": m.movie.community_rate,
-            "critics_rate": m.movie.critics_rate,
+            "id": m.media.id,
+            "title": m.media.title,
+            "year": m.media.year,
+            "poster_url": m.media.poster_url,
+            "community_rate": m.media.community_rate,
+            "critics_rate": m.media.critics_rate,
             "user_rate": m.rate,
             "user_comment": m.comment,
             "favorite": m.favorite,
@@ -382,24 +383,24 @@ def export_user_watched(
     def serialize_series(s):
         return {
             "type": "series",
-            "id": s.series.id,
-            "title": s.series.title,
-            "year": s.series.year,
-            "other_year": s.series.other_year,
-            "poster_url": s.series.poster_url,
-            "community_rate": s.series.community_rate,
-            "critics_rate": s.series.critics_rate,
+            "id": s.media.id,
+            "title": s.media.title,
+            "year": s.media.year,
+            "other_year": s.media.end_year,
+            "poster_url": s.media.poster_url,
+            "community_rate": s.media.community_rate,
+            "critics_rate": s.media.critics_rate,
             "user_rate": s.rate,
             "user_comment": s.comment,
             "favorite": s.favorite,
             "date_watched": s.date.isoformat() if s.date else None,
         }
-    
+
     data = {
-        "movies": [serialize_movie(m) for m in movies] if movies else [],
-        "series": [serialize_series(s) for s in series] if series else [],
-        "total_movies": len(movies) if movies else 0,
-        "total_series": len(series) if series else 0,
+        "movies": [serialize_movie(m) for m in movies],
+        "series": [serialize_series(s) for s in series],
+        "total_movies": len(movies),
+        "total_series": len(series),
     }
 
     return JSONResponse(

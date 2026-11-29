@@ -165,12 +165,12 @@ async def last10_subcommand(
         )
         return await ctx.respond(embed)
 
-    typ = "movies" if typ == "film" else "series"
+    media_type = "film" if typ == "film" else "serial"
     last10_parsed = ""
-    
+
     async with ctx.bot.d.client_session.get(
-        f"http://filman_server:8000/filmweb/user/watched/{typ}/get_all",
-        params={"discord_id": user.id},
+        "http://filman_server:8000/filmweb/watched",
+        params={"discord_id": user.id, "media_type": media_type},
     ) as resp:
         if not resp.ok:
             await ctx.respond(
@@ -181,11 +181,12 @@ async def last10_subcommand(
 
         media = await resp.json()
 
-        last10_parsed = last10(media, typ)
+        last10_parsed = last10(media, media_type)
 
     if len(last10_parsed) == 0:
+        typ_empty = "filmów" if media_type == "film" else "seriali"
         embed = hikari.Embed(
-            title=f"Nie znaleziono żadnych ocenionych {typ}!",
+            title=f"Nie znaleziono żadnych ocenionych {typ_empty}!",
             colour=0xFF4400,
             timestamp=datetime.now().astimezone(),
         )
@@ -196,7 +197,7 @@ async def last10_subcommand(
         await ctx.respond(embed, flags=hikari.MessageFlag.EPHEMERAL)
         return
 
-    typ = "filmy" if typ == "movies" else "seriale"
+    typ = "filmy" if media_type == "film" else "seriale"
 
     embed = hikari.Embed(
         title=f"Ostatnio ocenione {typ} {user.username}:",

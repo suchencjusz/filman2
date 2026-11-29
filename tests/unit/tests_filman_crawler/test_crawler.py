@@ -5,8 +5,14 @@ import requests
 
 from filman_crawler.main import check_there_are_any_tasks, do_task, get_task_to_do
 from filman_crawler.tasks.scrap_movie import Scraper as MovieScraper
-from filman_crawler.tasks.utils import DEFAULT_TIMEOUT, SERVER_HEADERS, Tasks
-from filman_server.database.schemas import Task, TaskStatus, TaskTypes
+from filman_crawler.tasks.utils import DEFAULT_TIMEOUT, SERVER_HEADERS, FilmWeb, Tasks
+from filman_server.database.schemas import (
+    FilmWebMediaCreate,
+    FilmWebUserWatchedCreate,
+    Task,
+    TaskStatus,
+    TaskTypes,
+)
 
 
 def test_tasks_client_uses_timeout_and_server_headers():
@@ -100,3 +106,29 @@ def test_movie_scraper_returns_false_on_invalid_json(monkeypatch):
     )
 
     assert scraper.scrap(task) is False
+
+
+def test_filmweb_client_posts_unified_media_and_watched():
+    mock_session = MagicMock(spec=requests.Session)
+    mock_session.request.return_value = MagicMock(status_code=200)
+
+    client = FilmWeb(
+        headers={"User-Agent": "ua"},
+        endpoint_url="http://filman_server:8000",
+        session=mock_session,
+    )
+
+    media = FilmWebMediaCreate(id=628, media_type="film", title="Matrix", year=1999)
+    assert client.update_media(media) is True
+    assert mock_session.request.call_args[0][:2] == ("POST", "http://filman_server:8000/filmweb/media")
+
+    watched = FilmWebUserWatchedCreate(
+        id_media=628,
+        filmweb_id="user1",
+        media_type="film",
+        date=datetime.datetime(2024, 1, 1, 12, 0, 0),
+        rate=8,
+        favorite=True,
+    )
+    assert client.add_watched(watched) is True
+    assert mock_session.request.call_args[0][:2] == ("POST", "http://filman_server:8000/filmweb/watched")
