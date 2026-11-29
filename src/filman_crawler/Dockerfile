@@ -6,7 +6,10 @@ RUN apk update && apk add --no-cache \
     libffi-dev \
     openssl-dev \
     mariadb-dev \
-    build-base
+    build-base \
+    zlib-dev \
+    jpeg-dev \
+    ttf-dejavu
 
 WORKDIR /src
 
