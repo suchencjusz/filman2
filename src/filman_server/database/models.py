@@ -13,6 +13,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import relationship
 
@@ -149,6 +150,7 @@ class FilmWebUserWatched(Base):
     rate = Column(SmallInteger, nullable=True)
     comment = Column(String(1024), nullable=True)
     favorite = Column(Boolean, nullable=True)
+    seen_in_cinema = Column(Boolean, nullable=False, default=False, server_default=text("0"))
 
     media = relationship("FilmWebMedia", back_populates="watched_by")
     filmweb_user_mapping = relationship("FilmWebUserMapping", back_populates="watched")

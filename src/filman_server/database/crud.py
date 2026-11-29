@@ -436,6 +436,7 @@ def create_or_update_user_watched(
             rate=user_watched.rate,
             comment=user_watched.comment,
             favorite=user_watched.favorite,
+            seen_in_cinema=user_watched.seen_in_cinema,
         )
         db.add(db_watched)
     else:
@@ -443,7 +444,32 @@ def create_or_update_user_watched(
         db_watched.rate = user_watched.rate
         db_watched.comment = user_watched.comment
         db_watched.favorite = user_watched.favorite
+        db_watched.seen_in_cinema = user_watched.seen_in_cinema
 
+    db.commit()
+    db.refresh(db_watched)
+    return db_watched
+
+
+def update_user_watched_cinema(
+    db: Session,
+    filmweb_id: str,
+    id_media: int,
+    seen_in_cinema: bool,
+) -> models.FilmWebUserWatched | None:
+    """Update seen_in_cinema flag on a watched media item."""
+    db_watched = (
+        db.query(models.FilmWebUserWatched)
+        .filter(
+            models.FilmWebUserWatched.filmweb_id == filmweb_id,
+            models.FilmWebUserWatched.id_media == id_media,
+        )
+        .first()
+    )
+    if db_watched is None:
+        return None
+
+    db_watched.seen_in_cinema = seen_in_cinema
     db.commit()
     db.refresh(db_watched)
     return db_watched

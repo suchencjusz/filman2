@@ -252,6 +252,29 @@ def get_watched_item(
     return watched_item
 
 
+@filmweb_router.patch(
+    "/watched/{filmweb_id}/{id_media}",
+    response_model=schemas.FilmWebUserWatched,
+    summary="Update seen_in_cinema for watched media item",
+    description="Update the seen_in_cinema flag for a single watched media item",
+)
+def update_watched_cinema(
+    filmweb_id: str,
+    id_media: int,
+    payload: schemas.FilmWebUserWatchedCinemaUpdate,
+    db: Session = Depends(get_db),
+):
+    watched_item = crud.update_user_watched_cinema(
+        db,
+        filmweb_id=filmweb_id,
+        id_media=id_media,
+        seen_in_cinema=payload.seen_in_cinema,
+    )
+    if watched_item is None:
+        raise HTTPException(status_code=404, detail="Watched item not found")
+    return watched_item
+
+
 @filmweb_router.delete(
     "/watched/{filmweb_id}/{id_media}",
     response_model=bool,

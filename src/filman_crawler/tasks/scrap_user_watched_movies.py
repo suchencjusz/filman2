@@ -127,6 +127,7 @@ class Scraper:
                     rate=movie_rate_data.get("rate", 0),
                     comment=movie_rate_data.get("comment", None),
                     favorite=bool(movie_rate_data.get("favorite", False)),
+                    seen_in_cinema=bool(movie_rate_data.get("seenInCinema", False)),
                 )
 
                 new_movies_watched_parsed.append(watched_movie_info)

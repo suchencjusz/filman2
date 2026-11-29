@@ -156,6 +156,13 @@ def test_watched_endpoints(test_client: TestClient):
     single = test_client.get("/filmweb/watched/user_fw_1/628")
     assert single.status_code == 200
     assert single.json()["rate"] == 9
+    assert single.json()["seen_in_cinema"] is False
+
+    # Patch seen_in_cinema
+    patch_resp = test_client.patch("/filmweb/watched/user_fw_1/628", json={"seen_in_cinema": True})
+    assert patch_resp.status_code == 200
+    assert patch_resp.json()["seen_in_cinema"] is True
+    assert test_client.patch("/filmweb/watched/user_fw_1/999999", json={"seen_in_cinema": True}).status_code == 404
 
     # Export
     export = test_client.get("/filmweb/user/watched/export", params={"filmweb_id": "user_fw_1"})

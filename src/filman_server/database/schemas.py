@@ -154,6 +154,7 @@ class FilmWebUserWatchedCreate(BaseModel):
     rate: int | None = None
     comment: str | None = None
     favorite: bool | None = None
+    seen_in_cinema: bool = False
     model_config = ConfigDict(from_attributes=True)
 
 
@@ -165,7 +166,12 @@ class FilmWebUserWatched(BaseModel):
     rate: int | None = None
     comment: str | None = None
     favorite: bool | None = None
+    seen_in_cinema: bool = False
     model_config = ConfigDict(from_attributes=True)
+
+
+class FilmWebUserWatchedCinemaUpdate(BaseModel):
+    seen_in_cinema: bool
 
 
 class FilmWebUserWatchlistCreate(BaseModel):
