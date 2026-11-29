@@ -16,7 +16,7 @@ class Scraper:
         logging.debug(f"Scraping movie data for movie: {task.task_job}")
 
         try:
-            media = fetch_media_details(self.fetch, int(task.task_job), "film")
+            media = fetch_media_details(self, int(task.task_job), "film")
         except (TypeError, ValueError):
             logging.error(f"Invalid movie id: {task.task_job}")
             return False

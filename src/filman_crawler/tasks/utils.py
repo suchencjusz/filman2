@@ -252,7 +252,7 @@ def extract_watchlist_media_ids(items: list | dict | None) -> list[int]:
 
 
 def _fetch_json(fetcher, url: str):
-    raw = fetcher.fetch(url)
+    raw = fetcher.fetch(url) if hasattr(fetcher, "fetch") else fetcher(url)
     if raw is None:
         return None
     try:

@@ -16,7 +16,7 @@ class Scraper:
         logging.debug(f"Scraping series data for series: {task.task_job}")
 
         try:
-            media = fetch_media_details(self.fetch, int(task.task_job), "serial")
+            media = fetch_media_details(self, int(task.task_job), "serial")
         except (TypeError, ValueError):
             logging.error(f"Invalid series id: {task.task_job}")
             return False
