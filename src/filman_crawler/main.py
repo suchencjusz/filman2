@@ -374,8 +374,8 @@ def _pick_person_interactive(people: list[dict]) -> str:
 
 def run_summary_cli(argv: list[str] | None = None) -> int:
     import argparse
-    from filman_crawler.summary_export import export_summary
-    from filman_crawler.summary_service import compute_summary, list_people, load_watched_pairs
+    from filman_reports.summary_export import export_summary
+    from filman_reports.summary_service import compute_summary, list_people, load_watched_pairs
 
     parser = argparse.ArgumentParser(prog="filman summary", description="Generator raportu wspólnego oglądania")
     parser.add_argument("--person", help="filmweb_id drugiej osoby")

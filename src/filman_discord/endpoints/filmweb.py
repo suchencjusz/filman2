@@ -1,6 +1,7 @@
 import logging
 from datetime import datetime
 
+import asyncio
 import io
 import json
 import csv
@@ -780,8 +781,8 @@ async def summary_subcommand(
 
     from pathlib import Path
     import tempfile
-    from filman_crawler.summary_export import export_summary
-    from filman_crawler.summary_service import compute_summary, pairs_from_exports
+    from filman_reports.summary_export import export_summary
+    from filman_reports.summary_service import compute_summary, pairs_from_exports
 
     async def _fetch_export(discord_id: int) -> tuple[int, dict | None]:
         async with ctx.bot.d.client_session.get(
@@ -799,8 +800,14 @@ async def summary_subcommand(
             content=f"Nie udało się pobrać danych obu osób (statusy: {status_a}, {status_b})."
         )
 
-    pairs = pairs_from_exports(data_a, data_b)
-    summary = compute_summary(
+    pairs = pairs_from_exports(
+        data_a,
+        data_b,
+        person_a=ctx.author.username,
+        person_b=user.username,
+    )
+    summary = await asyncio.to_thread(
+        compute_summary,
         pairs,
         person_a=ctx.author.username,
         person_b=user.username,
@@ -810,7 +817,9 @@ async def summary_subcommand(
     )
 
     with tempfile.TemporaryDirectory() as tmp:
-        html_path, png_path = export_summary(summary, out_dir=Path(tmp))
+        # Poster downloads from fwcdn.pl and Pillow rendering are blocking, so keep
+        # them off the Discord event loop.
+        html_path, png_path = await asyncio.to_thread(export_summary, summary, out_dir=Path(tmp))
         png_bytes = io.BytesIO(png_path.read_bytes())
         html_bytes = io.BytesIO(html_path.read_bytes())
         png_name = png_path.name
@@ -818,19 +827,41 @@ async def summary_subcommand(
 
     basics = summary["basics"]
     ratings = summary["ratings"]
+    cinema = summary.get("cinema", {})
+    people = summary.get("people", {}).get("group", {})
+    genres = summary.get("genres", {}).get("most_watched", [])
+    watchlist = summary.get("watchlist", {})
     pearson = ratings["pearson_r"]
     pearson_txt = f"{pearson:.2f}" if pearson is not None else "—"
     range_txt = f"{date_from or 'początek'} → {date_to or 'dziś'}" if (date_from or date_to) else period
+    minutes = basics.get("total_duration_minutes")
+    screen_time = (
+        f"{minutes / 60:.1f} h ({minutes / 1440:.1f} dni)" if minutes else "brak danych o czasie"
+    )
+    top_genre = genres[0]["name"] if genres else "—"
+    top_actors = people.get("actors", {}).get("most_watched", [])
+    top_actor = top_actors[0]["name"] if top_actors else "—"
 
     embed = hikari.Embed(
         title=f"Podsumowanie: {ctx.author.username} × {user.username}",
         description=(
             f"Zakres: **{range_txt}**\n"
             f"Wspólne tytuły: **{basics['total_count']}** ({basics['movies_count']} filmów, {basics['series_count']} seriali)\n"
-            f"Zgodność gustu: **{ratings['agreement_pct']:.1f}%** · Korelacja: **{pearson_txt}**"
+            f"Zgodność gustu: **{ratings['agreement_pct']:.1f}%** · Korelacja: **{pearson_txt}**\n"
+            f"Czas filmów: **{screen_time}** · Wspólne wyjścia do kina: **{cinema.get('shared_outing_count', 0)}**\n"
+            f"Top gatunek: **{top_genre}** · Top aktor: **{top_actor}**\n"
+            f"Wspólna watchlista: **{watchlist.get('shared_count', 0)}** tytułów"
         ),
         colour=0x38BDF8,
         timestamp=datetime.now().astimezone(),
+    )
+    embed.add_field(
+        name="Interaktywny raport HTML",
+        value=(
+            "W pobranym pliku HTML klikaj pigułki uczestników u góry, aby porównywać "
+            "dowolne pary lub całą ekipę — wszystkie KPI i wykresy przeliczą się na żywo."
+        ),
+        inline=False,
     )
     embed.set_footer(text=f"Requested by {ctx.author}", icon=ctx.author.display_avatar_url)
 

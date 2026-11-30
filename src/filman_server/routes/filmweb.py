@@ -398,10 +398,70 @@ def get_stale_watched_media_ids(
 #
 
 
+def _grouped_export_tags(media) -> dict:
+    """Group FilmWebMedia tags into the export payload buckets."""
+    groups = {"actors": [], "directors": [], "genres": [], "countries": [], "awards": [], "by_type": {}}
+    mapping = {
+        "actor": "actors",
+        "actors": "actors",
+        "director": "directors",
+        "directors": "directors",
+        "creator": "directors",
+        "creators": "directors",
+        "genre": "genres",
+        "genres": "genres",
+        "country": "countries",
+        "countries": "countries",
+        "award": "awards",
+        "awards": "awards",
+    }
+    for tag in getattr(media, "tags", None) or []:
+        tag_type = str(getattr(tag, "type", "") or "").lower()
+        name = getattr(tag, "name", None)
+        if not name:
+            continue
+        groups["by_type"].setdefault(tag_type, [])
+        if name not in groups["by_type"][tag_type]:
+            groups["by_type"][tag_type].append(name)
+        bucket = mapping.get(tag_type)
+        if bucket and name not in groups[bucket]:
+            groups[bucket].append(name)
+    return groups
+
+
+def _base_media_export(media) -> dict:
+    return {
+        "id": media.id,
+        "media_type": media.media_type,
+        "sub_type": media.sub_type,
+        "title": media.title,
+        "original_title": media.original_title,
+        "international_title": media.international_title,
+        "year": media.year,
+        "end_year": media.end_year,
+        "other_year": media.end_year,
+        "duration": media.duration,
+        "episodes_count": media.episodes_count,
+        "seasons_count": media.seasons_count,
+        "poster_url": media.poster_url,
+        "cover_url": media.cover_url,
+        "site_recommends": bool(media.site_recommends),
+        "community_rate": media.community_rate,
+        "community_votes": media.community_votes,
+        "want_to_see_count": media.want_to_see_count,
+        "critics_rate": media.critics_rate,
+        "critics_votes": media.critics_votes,
+        "tags": _grouped_export_tags(media),
+    }
+
+
 @filmweb_router.get(
     "/user/watched/export",
     summary="Export user watched movies and series",
-    description="Export all watched movies and series for a user as JSON",
+    description=(
+        "Export all watched movies and series for a user as JSON, including full media "
+        "metadata, grouped tags and the user's watchlist"
+    ),
 )
 def export_user_watched(
     user_id: int | None = None,
@@ -409,50 +469,52 @@ def export_user_watched(
     discord_id: int | None = None,
     db: Session = Depends(get_db),
 ):
-    watched = crud.get_user_watched(db, user_id=user_id, filmweb_id=filmweb_id, discord_id=discord_id)
+    watched = crud.get_user_watched_with_media(
+        db, user_id=user_id, filmweb_id=filmweb_id, discord_id=discord_id
+    )
 
     if not watched:
         raise HTTPException(status_code=404, detail="No watched media found for user")
 
-    movies = [w for w in watched if w.media.media_type == "film"]
-    series = [w for w in watched if w.media.media_type == "serial"]
+    watchlist = crud.get_user_watchlist_with_media(
+        db, user_id=user_id, filmweb_id=filmweb_id, discord_id=discord_id
+    ) or []
 
-    def serialize_movie(m):
+    movies = [w for w in watched if w.media is not None and w.media.media_type == "film"]
+    series = [w for w in watched if w.media is not None and w.media.media_type == "serial"]
+
+    def serialize_watched(m, item_type: str):
         return {
-            "type": "movie",
-            "id": m.media.id,
-            "title": m.media.title,
-            "year": m.media.year,
-            "poster_url": m.media.poster_url,
-            "community_rate": m.media.community_rate,
-            "critics_rate": m.media.critics_rate,
+            **_base_media_export(m.media),
+            "type": item_type,
             "user_rate": m.rate,
             "user_comment": m.comment,
+            "comment": m.comment,
             "favorite": m.favorite,
+            "seen_in_cinema": bool(m.seen_in_cinema),
             "date_watched": m.date.isoformat() if m.date else None,
         }
 
-    def serialize_series(s):
+    def serialize_watchlist(item):
         return {
-            "type": "series",
-            "id": s.media.id,
-            "title": s.media.title,
-            "year": s.media.year,
-            "other_year": s.media.end_year,
-            "poster_url": s.media.poster_url,
-            "community_rate": s.media.community_rate,
-            "critics_rate": s.media.critics_rate,
-            "user_rate": s.rate,
-            "user_comment": s.comment,
-            "favorite": s.favorite,
-            "date_watched": s.date.isoformat() if s.date else None,
+            **_base_media_export(item.media),
+            "type": "series" if item.media.media_type == "serial" else "movie",
+            "priority": item.priority,
+            "date": item.date.isoformat() if item.date else None,
         }
 
+    serialized_movies = [serialize_watched(m, "movie") for m in movies]
+    serialized_series = [serialize_watched(s, "series") for s in series]
+    serialized_watchlist = [serialize_watchlist(item) for item in watchlist if item.media is not None]
+
     data = {
-        "movies": [serialize_movie(m) for m in movies],
-        "series": [serialize_series(s) for s in series],
+        "movies": serialized_movies,
+        "series": serialized_series,
+        "items": serialized_movies + serialized_series,
+        "watchlist": serialized_watchlist,
         "total_movies": len(movies),
         "total_series": len(series),
+        "total_watchlist": len(serialized_watchlist),
     }
 
     return JSONResponse(

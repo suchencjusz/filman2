@@ -149,7 +149,9 @@ class TestSummaryService(unittest.TestCase):
         self.assertEqual(basics["total_count"], 4)
         self.assertEqual(basics["movies_count"], 3)
         self.assertEqual(basics["series_count"], 1)
-        self.assertEqual(basics["total_duration_minutes"], 660)
+        # Only movies contribute to screen time; the series is counted separately.
+        self.assertEqual(basics["total_duration_minutes"], 360)
+        self.assertEqual(basics["series_duration_minutes"], 300)
         self.assertEqual(basics["first_watch_date"], "2026-01-10")
         self.assertEqual(basics["last_watch_date"], "2026-02-18")
 
@@ -432,6 +434,222 @@ class TestSummaryService(unittest.TestCase):
         self.assertEqual(summary["basics"]["total_count"], 1)
 
 
+
+    def test_full_metadata_people_cinema_and_watchlist(self):
+        shared_movie = {
+            "id": 1,
+            "title": "Wspólny Film",
+            "original_title": "Shared Movie",
+            "year": 2024,
+            "duration": 120,
+            "poster_url": "/00/01/02/3_1.$.jpg",
+            "community_rate": 6.0,
+            "critics_rate": 5.5,
+            "user_rate": 9,
+            "user_comment": "Świetne",
+            "favorite": True,
+            "seen_in_cinema": True,
+            "date_watched": "2026-01-10",
+            "tags": [
+                {"type": "actor", "name": "Aktor A"},
+                {"type": "director", "name": "Reżyser X"},
+                {"type": "genre", "name": "Dramat"},
+                {"type": "country", "name": "Polska"},
+                {"type": "award", "name": "Oscar"},
+            ],
+        }
+        shared_series = {
+            "id": 2,
+            "title": "Wspólny Serial",
+            "year": 2023,
+            "duration": 600,
+            "episodes_count": 10,
+            "seasons_count": 1,
+            "community_rate": 7.5,
+            "critics_rate": 7.0,
+            "user_rate": 8,
+            "favorite": False,
+            "seen_in_cinema": False,
+            "date_watched": "2026-02-01",
+            "tags": [
+                {"type": "actor", "name": "Aktor A"},
+                {"type": "genre", "name": "Thriller"},
+                {"type": "award", "name": "Festiwal"},
+            ],
+        }
+        solo_movie = {
+            "id": 4,
+            "title": "Solo Ani",
+            "year": 2020,
+            "duration": 90,
+            "user_rate": 8,
+            "date_watched": "2026-03-01",
+            "tags": [{"type": "actor", "name": "Aktor B"}, {"type": "genre", "name": "Komedia"}],
+        }
+        other_solo = {
+            "id": 5,
+            "title": "Solo Janka",
+            "year": 2019,
+            "duration": 100,
+            "user_rate": 7,
+            "date_watched": "2026-03-02",
+            "tags": [{"type": "director", "name": "Reżyser Y"}, {"type": "country", "name": "USA"}],
+        }
+        exp_a = {
+            "movies": [dict(shared_movie), solo_movie],
+            "series": [dict(shared_series)],
+            "watchlist": [
+                {"id": 3, "media_type": "film", "title": "Wspólna Watchlista", "year": 2025},
+                {"id": 6, "media_type": "film", "title": "Tylko Ania", "year": 2025},
+            ],
+        }
+        exp_b = {
+            "movies": [dict(shared_movie, user_rate=7, seen_in_cinema=True), other_solo],
+            "series": [dict(shared_series, user_rate=9)],
+            "watchlist": [{"id": 3, "media_type": "film", "title": "Wspólna Watchlista", "year": 2025}],
+        }
+
+        summary = compute_summary(
+            group_from_exports({"ania": exp_a, "janek": exp_b}),
+            period="all",
+        )
+
+        self.assertEqual(summary["meta"]["participants"], ["ania", "janek"])
+        self.assertEqual(summary["basics"]["total_count"], 2)
+        self.assertEqual(summary["basics"]["movies_count"], 1)
+        self.assertEqual(summary["basics"]["series_count"], 1)
+        self.assertEqual(summary["basics"]["total_duration_minutes"], 120)
+        self.assertEqual(summary["basics"]["series_duration_minutes"], 600)
+
+
+        actors_most = [entry["name"] for entry in summary["people"]["group"]["actors"]["most_watched"]]
+        directors_most = [entry["name"] for entry in summary["people"]["group"]["directors"]["most_watched"]]
+        self.assertIn("Aktor A", actors_most)
+        self.assertIn("Reżyser X", directors_most)
+        self.assertIn("Aktor A", [entry["name"] for entry in summary["people"]["by_user"]["ania"]["actors"]["most_watched"]])
+
+        self.assertIn("Dramat", [entry["name"] for entry in summary["genres"]["most_watched"]])
+        self.assertIn("Polska", [entry["name"] for entry in summary["countries"]["most_watched"]])
+        self.assertEqual(summary["awards"]["count"], 2)
+        self.assertIn("Oscar", [entry["name"] for entry in summary["awards"]["most_watched"]])
+
+        self.assertEqual(summary["cinema"]["shared_outing_count"], 1)
+        self.assertEqual(summary["cinema"]["by_user"]["ania"], 1)
+        self.assertEqual(summary["cinema"]["by_user"]["janek"], 1)
+        self.assertEqual(summary["cinema"]["shared_outings"][0]["title"], "Wspólny Film")
+
+        self.assertEqual(summary["watchlist"]["shared_count"], 1)
+        self.assertEqual(summary["watchlist"]["shared"][0]["title"], "Wspólna Watchlista")
+        self.assertEqual(summary["watchlist"]["by_user"], {"ania": 2, "janek": 1})
+
+        dataset = summary["dataset"]
+        self.assertEqual(dataset["users"], ["ania", "janek"])
+        dataset_ids = {item["id"] for item in dataset["items"]}
+        self.assertEqual(dataset_ids, {1, 2, 4, 5})
+        shared = next(item for item in dataset["items"] if item["id"] == 1)
+        self.assertEqual(shared["tags"]["actors"], ["Aktor A"])
+        self.assertTrue(shared["by_user"]["ania"]["seen_in_cinema"])
+        self.assertEqual(shared["by_user"]["ania"]["comment"], "Świetne")
+        self.assertEqual({item["id"] for item in dataset["watchlist"]}, {3, 6})
+
+
+    def test_missing_fields_and_none_values_are_safe(self):
+        exp_a = {
+            "movies": [{"id": 1, "title": "Bez Metadanych", "user_rate": None, "date_watched": None}],
+            "series": [{"id": 2, "title": "Serial Bez Danych", "duration": None}],
+        }
+        exp_b = {
+            "movies": [{"id": 1, "title": "Bez Metadanych", "user_rate": None, "date_watched": None}],
+            "series": [{"id": 2, "title": "Serial Bez Danych", "duration": None}],
+        }
+        summary = compute_summary(group_from_exports({"a": exp_a, "b": exp_b}), period="all")
+        self.assertEqual(summary["basics"]["total_count"], 2)
+        self.assertIsNone(summary["basics"]["total_duration_minutes"])
+        self.assertEqual(summary["people"]["group"]["actors"]["most_watched"], [])
+        self.assertEqual(summary["genres"]["most_watched"], [])
+        self.assertEqual(summary["cinema"]["shared_outing_count"], 0)
+        self.assertEqual(summary["watchlist"]["shared_count"], 0)
+        first = summary["dataset"]["items"][0]
+        self.assertEqual(first["tags"]["actors"], [])
+        self.assertIsNone(first["community_rate"])
+
+
+    def test_sqlalchemy_loader_reads_unified_schema_with_tags(self):
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+
+        from filman_server.database import models
+
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "unified.db"
+            engine = create_engine(f"sqlite:///{db_path}")
+            models.Base.metadata.create_all(engine)
+            Session = sessionmaker(bind=engine)
+            session = Session()
+            try:
+                users = [models.User(discord_id=1), models.User(discord_id=2)]
+                session.add_all(users)
+                session.flush()
+                session.add_all(
+                    [
+                        models.FilmWebUserMapping(user_id=users[0].id, filmweb_id="ania"),
+                        models.FilmWebUserMapping(user_id=users[1].id, filmweb_id="janek"),
+                    ]
+                )
+                media = models.FilmWebMedia(
+                    id=10,
+                    media_type="film",
+                    title="Metadane",
+                    original_title="Metadata",
+                    year=2022,
+                    duration=101,
+                    poster_url="/00/01/02/3_1.$.jpg",
+                    community_rate=7.5,
+                    critics_rate=8.0,
+                )
+                media.tags = [
+                    models.FilmWebTag(type="actor", external_id=1, name="Aktor"),
+                    models.FilmWebTag(type="director", external_id=2, name="Reżyser"),
+                    models.FilmWebTag(type="genre", external_id=3, name="Dramat"),
+                    models.FilmWebTag(type="country", external_id=4, name="Polska"),
+                    models.FilmWebTag(type="award", external_id=5, name="Oscar"),
+                ]
+                session.add(media)
+                session.flush()
+                for index, filmweb_id in enumerate(("ania", "janek")):
+                    session.add(
+                        models.FilmWebUserWatched(
+                            id_media=10,
+                            filmweb_id=filmweb_id,
+                            date=date(2026, 1, 10),
+                            rate=9 - index,
+                            favorite=True,
+                            seen_in_cinema=True,
+                        )
+                    )
+                session.add_all(
+                    [
+                        models.FilmWebUserWatchlist(id_media=10, filmweb_id="ania", priority=1),
+                        models.FilmWebUserWatchlist(id_media=10, filmweb_id="janek", priority=1),
+                    ]
+                )
+                session.commit()
+            finally:
+                session.close()
+                engine.dispose()
+
+            db_url = f"sqlite:///{db_path}"
+            result = load_watched_group(["ania", "janek"], db_url=db_url)
+            self.assertEqual(len(result), 1)
+            item = result[0]
+            self.assertEqual(item.original_title, "Metadata")
+            self.assertEqual(item.duration_minutes, 101)
+            self.assertEqual(item.tags["actors"], ["Aktor"])
+            self.assertEqual(item.tags["directors"], ["Reżyser"])
+            self.assertEqual(item.tags["awards"], ["Oscar"])
+            self.assertTrue(item.by_user["ania"].seen_in_cinema)
+            self.assertEqual(result.context["watchlist_by_user"]["ania"][0]["title"], "Metadane")
+
 class TestSummaryExport(unittest.TestCase):
     def test_export_html_and_png_with_mocked_posters_and_3_users(self):
         items = [
@@ -477,6 +695,13 @@ class TestSummaryExport(unittest.TestCase):
             self.assertIn("barPercentage: 0.92", html_content)
             self.assertIn("flex-wrap: nowrap", html_content)
             self.assertIn("Warte nadrobienia", html_content)
+            self.assertIn("team-bar", html_content)
+            self.assertIn("user-pills", html_content)
+            self.assertIn("data-pair", html_content)
+            self.assertIn("genres-chart", html_content)
+            self.assertIn("country-chart", html_content)
+            self.assertIn("watchlist-list", html_content)
+            self.assertIn("cinema-outings-list", html_content)
             self.assertIn('<script id="report-data" type="application/json">', html_content)
             self.assertIn("Diuna", html_content)
 
@@ -487,6 +712,9 @@ class TestSummaryExport(unittest.TestCase):
             parsed = json.loads(html_content[start_idx:end_idx])
             self.assertEqual(parsed["meta"]["participants"], ["ania", "janek", "piotr"])
             self.assertEqual(parsed["basics"]["total_count"], 1)
+            self.assertEqual(parsed["dataset"]["users"], ["ania", "janek", "piotr"])
+            self.assertEqual(len(parsed["dataset"]["items"]), 1)
+            self.assertEqual(len(parsed["dataset"]["items"][0]["by_user"]), 3)
 
             self.assertTrue(png_path.exists())
             with Image.open(png_path) as im:

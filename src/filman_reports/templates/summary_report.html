@@ -1,0 +1,2044 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Podsumowanie wspólnego oglądania</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #09090b;
+      --surface: #111113;
+      --surface-2: #18181b;
+      --border: #27272a;
+      --text: #e4e4e7;
+      --muted: #a1a1aa;
+      --dim: #71717a;
+      --accent: #38bdf8;
+      --color-comm: #a78bfa;
+      --color-crit: #34d399;
+      --bad: #f87171;
+      --heart: #fb7185;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
+    }
+    .container { max-width: 1280px; margin: 0 auto; padding: 28px 20px 72px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
+      gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 16px;
+    }
+    h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .meta-tags { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tag {
+      background: var(--surface-2); border: 1px solid var(--border); padding: 4px 10px;
+      border-radius: 6px; font-size: 12px; color: var(--muted);
+    }
+    .info-banner {
+      background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.28);
+      color: #bae6fd; padding: 10px 14px; border-radius: 8px; font-size: 13px;
+      margin-bottom: 14px; display: flex; align-items: center; gap: 10px;
+    }
+    .team-bar {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 14px 16px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .team-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .team-label {
+      font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.05em; margin-right: 4px;
+    }
+    .pill {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+    }
+    .pill:hover { color: var(--text); border-color: var(--dim); }
+    .pill.active { color: var(--text); border-color: var(--accent); background: rgba(56, 189, 248, 0.14); }
+    .pill.user-pill { font-weight: 600; }
+    .date-diff-bar {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 14px; margin-bottom: 16px; display: flex; flex-wrap: wrap;
+      align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .date-diff-label {
+      font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .verdict-card {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.07), rgba(251, 191, 36, 0.06));
+      border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; margin-bottom: 20px;
+    }
+    .verdict-title {
+      font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent);
+      font-weight: 600; margin-bottom: 6px;
+    }
+    .verdict-text { font-size: 15px; color: var(--text); line-height: 1.6; }
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 12px; margin-bottom: 24px;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px;
+    }
+    .kpi-card { cursor: help; transition: border-color 0.15s ease, transform 0.15s ease; }
+    .kpi-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .kpi-label {
+      font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .kpi-label::after {
+      content: "?"; display: inline-flex; align-items: center; justify-content: center;
+      width: 15px; height: 15px; border-radius: 50%; border: 1px solid var(--border);
+      font-size: 10px; color: var(--dim);
+    }
+    .kpi-value { font-size: 25px; font-weight: 700; margin-top: 6px; letter-spacing: -0.02em; }
+    .kpi-sub { font-size: 12px; color: var(--dim); margin-top: 4px; }
+    .grid-2 {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px; margin-bottom: 24px;
+    }
+    .grid-3 {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px; margin-bottom: 24px;
+    }
+    .grid-auto {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px; margin-bottom: 0;
+    }
+    @media (max-width: 960px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    .section-title {
+      font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 12px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+
+    .section-title span.hint { font-size: 12px; font-weight: 400; color: var(--dim); }
+    .chart-box { position: relative; width: 100%; aspect-ratio: 1 / 1; }
+    .chart-box-sm { position: relative; height: 250px; width: 100%; }
+    .chart-box-md { position: relative; height: 300px; width: 100%; }
+    .quad-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
+    @media (max-width: 640px) { .quad-grid { grid-template-columns: repeat(2, 1fr); } }
+    .quad-item {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px;
+    }
+    .quad-item .q-num { font-size: 18px; font-weight: 700; }
+    .quad-item .q-lbl { font-size: 11px; color: var(--muted); }
+    .stat-pills {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-top: 14px;
+    }
+    .stat-pill {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px 12px; font-size: 12px;
+    }
+    .stat-pill strong { display: block; font-size: 13px; margin-bottom: 2px; }
+    .poster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 12px; }
+    .poster-card {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
+      overflow: hidden; display: flex; flex-direction: column;
+    }
+    .poster-img {
+      width: 100%; aspect-ratio: 2 / 3; object-fit: cover; background: #0f0f12; display: block;
+    }
+    .poster-body { padding: 10px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+    .poster-title {
+      font-size: 13px; font-weight: 600; line-height: 1.3; display: -webkit-box;
+      -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .poster-meta { font-size: 11px; color: var(--muted); }
+
+    .metrics-line {
+      display: flex; flex-wrap: nowrap; white-space: nowrap; font-variant-numeric: tabular-nums;
+      gap: 6px; font-size: 0.78rem; align-items: center; overflow-x: auto;
+      scrollbar-width: none; margin-top: auto; padding-top: 4px;
+    }
+    .metrics-line::-webkit-scrollbar { display: none; }
+    .metric-sep { color: var(--dim); }
+    .pill-comm { color: var(--color-comm); }
+    .pill-crit { color: var(--color-crit); }
+    .pill-heart { color: var(--heart); }
+    .mini-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+    .mini-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 8px 10px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px;
+    }
+    .mini-item-title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mini-item-meta {
+      display: flex; flex-wrap: nowrap; white-space: nowrap; font-variant-numeric: tabular-nums;
+      gap: 6px; font-size: 0.78rem; color: var(--muted); align-items: center;
+    }
+    .controls {
+      display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between;
+      align-items: center; margin-bottom: 12px;
+    }
+    .search-input {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+      padding: 8px 12px; border-radius: 6px; font-size: 13px; min-width: 260px; outline: none;
+    }
+    .search-input:focus { border-color: var(--accent); }
+    .filter-group { display: flex; gap: 6px; flex-wrap: wrap; }
+    .btn {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+      padding: 6px 12px; border-radius: 6px; font-size: 12px; cursor: pointer;
+    }
+    .btn.active { color: var(--text); border-color: var(--accent); background: rgba(56, 189, 248, 0.14); }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th {
+      background: var(--surface-2); color: var(--muted); font-weight: 600; font-size: 12px;
+      cursor: pointer; user-select: none; white-space: nowrap;
+    }
+    th:hover { color: var(--text); }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #141418; }
+    .num { text-align: right; white-space: nowrap; }
+    .td-metrics {
+      display: flex; flex-wrap: nowrap; white-space: nowrap; font-variant-numeric: tabular-nums;
+      gap: 6px; font-size: 0.78rem; align-items: center;
+    }
+    .badge {
+      display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 11px;
+      border: 1px solid var(--border); color: var(--muted);
+    }
+    .diff-high { color: var(--bad); font-weight: 700; }
+    .comment-line { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.4; }
+    .empty { color: var(--dim); font-size: 13px; padding: 10px 0; }
+    .person-block { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+    .person-block h3 { font-size: 13px; margin-bottom: 8px; }
+    .watchlist-item { display: flex; gap: 10px; align-items: center; }
+    .watchlist-thumb { width: 42px; height: 60px; object-fit: cover; border-radius: 4px; background: #0f0f12; }
+    #floating-tooltip {
+      position: fixed; z-index: 9999; pointer-events: none; background: #18181b; color: var(--text);
+      border: 1px solid #3f3f46; border-radius: 8px; padding: 10px 12px; font-size: 12px;
+      line-height: 1.45; max-width: 320px; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.55);
+      opacity: 0; transition: opacity 0.12s ease;
+    }
+    #floating-tooltip.visible { opacity: 1; }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1 id="report-title">Podsumowanie wspólnego oglądania</h1>
+        <div class="subtitle" id="report-subtitle"></div>
+      </div>
+      <div class="meta-tags" id="meta-tags"></div>
+    </header>
+
+    <div class="team-bar" id="team-bar">
+      <div class="team-row">
+        <span class="team-label">Ekipa kina</span>
+        <div class="team-row" id="user-pills"></div>
+      </div>
+      <div class="team-row">
+        <span class="team-label">Szybkie pary</span>
+        <div class="team-row" id="pair-pills"></div>
+      </div>
+      <div class="team-row" id="shared-mode-row" style="display:none;">
+        <span class="team-label">Tryb części wspólnej</span>
+        <button class="pill" data-mode="all">Obejrzane przez wszystkich zaznaczonych</button>
+        <button class="pill" data-mode="any2">Obejrzane przez min. 2 z zaznaczonych</button>
+      </div>
+    </div>
+
+    <div class="info-banner">
+      <span>💡</span>
+      <span><strong>Wskazówka:</strong> Klikaj pigułki u góry, aby przełączać osoby i pary — każda zmiana natychmiast przelicza KPI, wykresy i tabele. Najedź na kafelek lub punkt wykresu, aby zobaczyć szczegóły.</span>
+    </div>
+
+    <div class="date-diff-bar">
+      <span class="date-diff-label">Filtr różnicy dat seansów:</span>
+      <div class="filter-group" id="date-diff-group">
+        <button class="btn active" data-diff="all">Wszystkie wspólne</button>
+        <button class="btn" data-diff="same_evening">Ten sam wieczór (≤ 1 dzień)</button>
+        <button class="btn" data-diff="same_week">Ten sam tydzień (≤ 7 dni)</button>
+        <button class="btn" data-diff="different_times">Różne czasy (&gt; 7 dni)</button>
+      </div>
+    </div>
+
+    <div class="verdict-card">
+      <div class="verdict-title" id="verdict-title">Werdykt Duetu</div>
+      <div class="verdict-text" id="verdict-text"></div>
+    </div>
+
+    <section class="kpi-grid" id="kpi-grid"></section>
+
+    <section class="card" style="margin-bottom: 24px;">
+      <div class="section-title">
+        <span>Ludzie kina — aktorzy i reżyserzy</span>
+        <span class="hint">ranking najczęściej oglądanych i najwyżej ocenianych (min. 2 tytuły)</span>
+      </div>
+      <div class="grid-auto" id="people-grid"></div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <div class="section-title">
+          <span id="scatter-title">Wykres bąbelkowy ocen (10×10)</span>
+          <span class="hint" id="scatter-hint">linia y = x oznacza idealną zgodność</span>
+        </div>
+        <div class="chart-box"><canvas id="bubble-chart"></canvas></div>
+        <div class="quad-grid" id="quad-grid"></div>
+      </div>
+      <div class="card">
+        <div class="section-title">
+          <span>Rozkład ocen 1–10</span>
+          <span class="hint" id="dist-hint"></span>
+        </div>
+        <div class="chart-box"><canvas id="dist-chart"></canvas></div>
+        <div class="stat-pills" id="profile-pills"></div>
+      </div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <div class="section-title">
+          <span>Wy vs Społeczność i Krytycy</span>
+          <span class="hint" id="crowd-hint">tło: Społeczność i Krytycy · przód: uczestnicy</span>
+        </div>
+        <div class="chart-box-sm"><canvas id="crowd-chart"></canvas></div>
+        <div class="stat-pills" id="hipster-pills"></div>
+      </div>
+      <div class="card">
+        <div class="section-title">
+          <span>Aktywność miesięczna</span>
+          <span class="hint" id="record-month-hint"></span>
+        </div>
+        <div class="chart-box-sm"><canvas id="monthly-chart"></canvas></div>
+        <div class="stat-pills" id="era-pills"></div>
+      </div>
+    </section>
+
+
+    <section class="grid-2">
+      <div class="card">
+        <div class="section-title">
+          <span>Gatunki — popularność i średnia ocena</span>
+          <span class="hint">słupki: liczba tytułów · linia: średnia ocen</span>
+        </div>
+        <div class="chart-box-md"><canvas id="genres-chart"></canvas></div>
+        <div class="stat-pills" id="genre-pills"></div>
+      </div>
+      <div class="card">
+        <div class="section-title">
+          <span>Kraje produkcji</span>
+          <span class="hint" id="countries-hint"></span>
+        </div>
+        <div class="chart-box-md"><canvas id="country-chart"></canvas></div>
+        <div class="stat-pills" id="country-pills"></div>
+      </div>
+    </section>
+
+    <section class="card" style="margin-bottom: 24px;">
+      <div class="section-title">
+        <span>Nagrody i festiwale</span>
+        <span class="hint" id="awards-hint">na podstawie tagów nagród zapisanych w bazie</span>
+      </div>
+      <div class="stat-pills" id="awards-pills"></div>
+      <ul class="mini-list" id="awards-list" style="margin-top: 12px;"></ul>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <div class="section-title">
+          <span>Świeżynki vs Wykopaliska</span>
+          <span class="hint">wiek tytułu w momencie seansu</span>
+        </div>
+        <ul class="mini-list" id="age-buckets-list"></ul>
+      </div>
+      <div class="card">
+        <div class="section-title">
+          <span>Rozdziały historii</span>
+          <span class="hint">podział przy przerwach &gt; 30 dni</span>
+        </div>
+        <ul class="mini-list" id="chapters-list"></ul>
+      </div>
+    </section>
+
+    <section class="card" style="margin-bottom: 24px;">
+      <div class="section-title">
+        <span>Dekady i lata premiery</span>
+        <span class="hint" id="decade-hint">rozkład wspólnie obejrzanych tytułów</span>
+      </div>
+      <div class="chart-box-sm"><canvas id="decade-chart"></canvas></div>
+    </section>
+
+    <section class="card" id="pairwise-section" style="margin-bottom: 24px; display: none;">
+      <div class="section-title">
+        <span>Macierz zgodności par</span>
+        <span class="hint">kto z kim zgadza się najbardziej</span>
+      </div>
+      <ul class="mini-list" id="pairwise-list"></ul>
+    </section>
+
+
+    <section class="card" style="margin-bottom: 24px;">
+      <div class="section-title">
+        <span>Top Wspólnych Hitów</span>
+        <span class="hint">najwyżej ocenione wspólnie tytuły</span>
+      </div>
+      <div class="poster-grid" id="top-hits-grid"></div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <div class="section-title">
+          <span>Największe Rozjazdy</span>
+          <span class="hint">z oceną Społeczności i Krytyków</span>
+        </div>
+        <div class="poster-grid" id="disagreements-grid"></div>
+      </div>
+      <div class="card">
+        <div class="section-title">
+          <span>Wspólne Serduszka ♥</span>
+          <span class="hint" id="hearts-hint"></span>
+        </div>
+        <div class="poster-grid" id="shared-hearts-grid"></div>
+      </div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <div class="section-title">
+          <span>Ukryte perełki</span>
+          <span class="hint">Wasza śr. ≥ 8.0, tłum &lt; 6.5</span>
+        </div>
+        <ul class="mini-list" id="hidden-gems-list"></ul>
+      </div>
+      <div class="card">
+        <div class="section-title">
+          <span>Przehajpowane</span>
+          <span class="hint">Wasza śr. ≤ 5.0, tłum ≥ 7.5</span>
+        </div>
+        <ul class="mini-list" id="overhyped-list"></ul>
+      </div>
+    </section>
+
+    <section class="card" style="margin-bottom: 24px;">
+      <div class="section-title">
+        <span>Warte nadrobienia</span>
+        <span class="hint">najwyżej ocenione tytuły obejrzane przez innych, których dany uczestnik jeszcze nie widział</span>
+      </div>
+      <div class="grid-auto" id="recommendations-grid"></div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <div class="section-title">
+          <span>Czas ekranowy i wspólne kino</span>
+          <span class="hint" id="cinema-hint"></span>
+        </div>
+        <div class="stat-pills" id="cinema-pills"></div>
+        <ul class="mini-list" id="cinema-outings-list" style="margin-top: 12px;"></ul>
+      </div>
+      <div class="card">
+        <div class="section-title">
+          <span>Pojedynek opinii</span>
+          <span class="hint">komentarze i serduszka przy wspólnych tytułach</span>
+        </div>
+        <ul class="mini-list" id="opinions-list"></ul>
+      </div>
+    </section>
+
+    <section class="card" style="margin-bottom: 24px;">
+      <div class="section-title">
+        <span>Wspólne „Chcę zobaczyć”</span>
+        <span class="hint" id="watchlist-hint">tytuły obecne na watchliście wszystkich zaznaczonych osób</span>
+      </div>
+      <ul class="mini-list" id="watchlist-list"></ul>
+    </section>
+
+    <section class="card">
+      <div class="section-title">
+        <span>Pełna lista wspólnych tytułów</span>
+        <span class="hint" id="table-count"></span>
+      </div>
+      <div class="controls">
+        <input id="search-input" class="search-input" type="search" placeholder="Szukaj tytułu, aktora lub komentarza..." />
+        <div class="filter-group" id="filter-group">
+          <button class="btn active" data-filter="all">Wszystko</button>
+          <button class="btn" data-filter="movie">Filmy</button>
+          <button class="btn" data-filter="series">Seriale</button>
+          <button class="btn" data-filter="controversy">Rozjazdy ≥ 3</button>
+          <button class="btn" data-filter="comment">Z komentarzem</button>
+          <button class="btn" data-filter="favorite">Serduszka</button>
+          <button class="btn" data-filter="cinema">Kino</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead id="titles-thead"></thead>
+          <tbody id="titles-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div id="floating-tooltip" role="tooltip"></div>
+
+  <script id="report-data" type="application/json">__REPORT_DATA__</script>
+
+
+  <script>
+    (function () {
+      const data = JSON.parse(document.getElementById("report-data").textContent);
+      const meta = data.meta || {};
+      const dataset = data.dataset || {};
+      const participants = Array.isArray(meta.participants) && meta.participants.length >= 2
+        ? meta.participants.slice()
+        : ["Osoba A", "Osoba B"];
+      const datasetItems = Array.isArray(dataset.items) ? dataset.items : [];
+      const datasetWatchlist = Array.isArray(dataset.watchlist) ? dataset.watchlist : [];
+
+      const PALETTE = ["#38bdf8", "#fbbf24", "#34d399", "#f472b6", "#a78bfa"];
+      const COLOR_COMM = "#a78bfa";
+      const COLOR_CRIT = "#34d399";
+      const FALLBACK_POSTER =
+        "data:image/svg+xml;utf8," +
+        encodeURIComponent(
+          `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300">` +
+          `<rect width="200" height="300" fill="#18181b"/>` +
+          `<rect x="12" y="12" width="176" height="276" rx="8" fill="none" stroke="#27272a" stroke-width="2"/>` +
+          `<text x="100" y="148" fill="#71717a" font-family="sans-serif" font-size="14" text-anchor="middle">Brak plakatu</text>` +
+          `</svg>`
+        );
+
+      const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[char]));
+      const fmtRate = (value, digits = 1) => (value != null ? Number(value).toFixed(digits) : "—");
+      const fmtSigned = (value) => (value == null ? "—" : (value >= 0 ? `+${value.toFixed(2)}` : value.toFixed(2)));
+      const mean = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
+      const std = (arr) => {
+        if (arr.length < 2) return 0;
+        const m = mean(arr);
+        return Math.sqrt(arr.reduce((acc, v) => acc + (v - m) ** 2, 0) / arr.length);
+      };
+      const pearson = (xs, ys) => {
+        if (xs.length < 2 || xs.length !== ys.length) return null;
+        const mx = mean(xs), my = mean(ys);
+        let num = 0, dx = 0, dy = 0;
+        for (let i = 0; i < xs.length; i++) {
+          const ax = xs[i] - mx, ay = ys[i] - my;
+          num += ax * ay; dx += ax * ax; dy += ay * ay;
+        }
+        if (dx === 0 || dy === 0) return null;
+        return Math.round((num / Math.sqrt(dx * dy)) * 10000) / 10000;
+      };
+      const pluralPl = (count, one, few, many) => {
+        const n = Math.abs(Number(count) || 0);
+        if (n === 1) return one;
+        if (n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14)) return few;
+        return many;
+      };
+      const userColor = (user) => {
+        const idx = participants.indexOf(user);
+        return PALETTE[(idx >= 0 ? idx : 0) % PALETTE.length];
+      };
+      const hexToRgba = (hex, alpha) => {
+        const clean = hex.replace("#", "");
+        const r = parseInt(clean.slice(0, 2), 16);
+        const g = parseInt(clean.slice(2, 4), 16);
+        const b = parseInt(clean.slice(4, 6), 16);
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      };
+      const thumbs = (user) => `<span style="color:${userColor(user)};font-weight:600">${esc(user)}</span>`;
+      const tagsOf = (item, bucket) => {
+        const tags = item && item.tags ? item.tags : {};
+        const values = Array.isArray(tags[bucket]) ? tags[bucket] : [];
+        return values.filter(Boolean);
+      };
+      const itemType = (item) => item.type || item.media_type || "movie";
+
+      const charts = {};
+      function destroyChart(key) {
+        if (charts[key]) {
+          charts[key].destroy();
+          delete charts[key];
+        }
+      }
+
+      const state = {
+        selected: new Set(participants),
+        sharedMode: "all",
+        dateDiffFilter: "all",
+        activeFilter: "all",
+        searchQuery: "",
+        sortKey: "date",
+        sortDir: -1,
+      };
+
+      function selectedUsers() {
+        return participants.filter((user) => state.selected.has(user));
+      }
+
+      function minSharedCount(users) {
+        return state.sharedMode === "any2" && users.length >= 3 ? 2 : users.length;
+      }
+
+      function sharedItems(users) {
+        const need = minSharedCount(users);
+        if (need === 0) return [];
+        return datasetItems.filter((item) => {
+          const watched = users.filter((user) => item.by_user && item.by_user[user]);
+          return watched.length >= need;
+        });
+      }
+
+      function userItems(user) {
+        return datasetItems.filter((item) => item.by_user && item.by_user[user]);
+      }
+
+      function itemMaxDaysDiff(item, users) {
+        const dates = users
+          .map((user) => (item.by_user && item.by_user[user] ? item.by_user[user].date : null))
+          .filter(Boolean)
+          .sort();
+        if (dates.length < 2) return dates.length === 1 ? 0 : null;
+        return Math.round((new Date(dates[dates.length - 1]) - new Date(dates[0])) / 86400000);
+      }
+
+      function filterByDateDiff(items, users) {
+        if (state.dateDiffFilter === "all") return items;
+        return items.filter((item) => {
+          const diff = itemMaxDaysDiff(item, users);
+          if (diff == null) return false;
+          if (state.dateDiffFilter === "same_evening") return diff <= 1;
+          if (state.dateDiffFilter === "same_week") return diff <= 7;
+          if (state.dateDiffFilter === "different_times") return diff > 7;
+          return true;
+        });
+      }
+
+
+      // Tooltip manager (delegated so dynamically updated KPI cards work seamlessly)
+      const tipEl = document.getElementById("floating-tooltip");
+      function positionTip(event) {
+        const pad = 14;
+        const rect = tipEl.getBoundingClientRect();
+        let x = event.clientX + 14;
+        let y = event.clientY + 14;
+        if (x + rect.width + pad > window.innerWidth) x = Math.max(pad, event.clientX - rect.width - 14);
+        if (y + rect.height + pad > window.innerHeight) y = Math.max(pad, event.clientY - rect.height - 14);
+        tipEl.style.left = `${x}px`;
+        tipEl.style.top = `${y}px`;
+      }
+      document.addEventListener("mouseover", (event) => {
+        const target = event.target.closest("[data-tooltip]");
+        if (!target) return;
+        tipEl.textContent = target.dataset.tooltip || "";
+        tipEl.classList.add("visible");
+        positionTip(event);
+      });
+      document.addEventListener("mousemove", (event) => {
+        if (tipEl.classList.contains("visible")) positionTip(event);
+      });
+      document.addEventListener("mouseout", (event) => {
+        const target = event.target.closest("[data-tooltip]");
+        if (target && !target.contains(event.relatedTarget)) tipEl.classList.remove("visible");
+      });
+
+      function renderTeamControls() {
+        const users = selectedUsers();
+        const userPills = document.getElementById("user-pills");
+        userPills.innerHTML = participants.map((user) => `
+          <button class="pill user-pill ${state.selected.has(user) ? "active" : ""}" data-user="${esc(user)}">
+            ${esc(user)}
+          </button>
+        `).join("");
+
+        const allActive = users.length === participants.length;
+        const pairButtons = [`<button class="pill ${allActive ? "active" : ""}" data-pair="all">Wszyscy</button>`];
+        const combos = [];
+        for (let i = 0; i < participants.length; i++) {
+          for (let j = i + 1; j < participants.length; j++) {
+            combos.push([participants[i], participants[j]]);
+          }
+        }
+        const visibleCombos = participants.length <= 6 ? combos : combos.slice(0, 12);
+        visibleCombos.forEach(([a, b]) => {
+          const key = `${a}|${b}`;
+          const exact = users.length === 2 && users[0] === a && users[1] === b;
+          pairButtons.push(`<button class="pill ${exact ? "active" : ""}" data-pair="${esc(key)}">${esc(a)} vs ${esc(b)}</button>`);
+        });
+        document.getElementById("pair-pills").innerHTML = pairButtons.join("");
+
+        const modeRow = document.getElementById("shared-mode-row");
+        modeRow.style.display = users.length >= 3 ? "flex" : "none";
+        modeRow.querySelectorAll("button[data-mode]").forEach((button) => {
+          button.classList.toggle("active", button.dataset.mode === state.sharedMode);
+        });
+      }
+
+      function renderHeader() {
+        document.getElementById("report-title").textContent =
+          `${selectedUsers().join(" × ")} — analiza wspólnych seansów`;
+        document.getElementById("verdict-title").textContent =
+          selectedUsers().length === 2 ? "Werdykt Duetu" : "Werdykt Grupy";
+        const rangeText = meta.date_from || meta.date_to
+          ? `${meta.date_from || "początek"} → ${meta.date_to || "dziś"}`
+          : "Cały okres";
+        document.getElementById("report-subtitle").textContent = `Okres: ${rangeText}`;
+        document.getElementById("meta-tags").innerHTML = [
+          `Uczestnicy: ${selectedUsers().length}`,
+          `Tryb: ${meta.period || "all"}`,
+          `Wygenerowano: ${String(meta.generated_at || "").slice(0, 10)}`,
+        ].map((text) => `<span class="tag">${esc(text)}</span>`).join("");
+      }
+
+      document.getElementById("team-bar").addEventListener("click", (event) => {
+        const userButton = event.target.closest("button[data-user]");
+        if (userButton) {
+          const user = userButton.dataset.user;
+          const next = new Set(state.selected);
+          if (next.has(user)) {
+            if (next.size <= 2) return;
+            next.delete(user);
+          } else {
+            next.add(user);
+          }
+          state.selected = next;
+          renderAll();
+          return;
+        }
+
+        const pairButton = event.target.closest("button[data-pair]");
+        if (pairButton) {
+          if (pairButton.dataset.pair === "all") {
+            state.selected = new Set(participants);
+          } else {
+            const [a, b] = pairButton.dataset.pair.split("|");
+            state.selected = new Set([a, b]);
+          }
+          renderAll();
+          return;
+        }
+
+        const modeButton = event.target.closest("button[data-mode]");
+        if (modeButton) {
+          state.sharedMode = modeButton.dataset.mode;
+          renderAll();
+        }
+      });
+
+
+      function tagRank(items, bucket, rateFn, minTitles = 1) {
+        const acc = new Map();
+        items.forEach((item) => {
+          const names = tagsOf(item, bucket);
+          if (!names.length) return;
+          const rate = rateFn ? rateFn(item) : null;
+          names.forEach((name) => {
+            if (!acc.has(name)) acc.set(name, { name, count: 0, rates: [] });
+            const entry = acc.get(name);
+            entry.count += 1;
+            if (rate != null) entry.rates.push(rate);
+          });
+        });
+        const ranked = Array.from(acc.values()).map((entry) => ({
+          name: entry.name,
+          count: entry.count,
+          avg_rate: entry.rates.length ? Math.round(mean(entry.rates) * 100) / 100 : null,
+        }));
+        const most = ranked
+          .filter((entry) => entry.count >= minTitles)
+          .sort((a, b) => (b.count - a.count) || ((b.avg_rate || 0) - (a.avg_rate || 0)) || a.name.localeCompare(b.name, "pl"));
+        const best = ranked
+          .filter((entry) => entry.count >= Math.max(2, minTitles) && entry.avg_rate != null)
+          .sort((a, b) => ((b.avg_rate || 0) - (a.avg_rate || 0)) || (b.count - a.count) || a.name.localeCompare(b.name, "pl"));
+        return { most, best };
+      }
+
+      function sharedItemRate(item, users) {
+        const rates = users.map((user) => (item.by_user && item.by_user[user] ? item.by_user[user].rate : null));
+        if (!rates.length || rates.some((rate) => rate == null || rate < 1)) return null;
+        return mean(rates);
+      }
+
+      function userItemRate(item, user) {
+        const rate = item.by_user && item.by_user[user] ? item.by_user[user].rate : null;
+        return rate != null && rate >= 1 ? rate : null;
+      }
+
+      function computePeople(shared, users) {
+        const group = {};
+        ["actors", "directors"].forEach((bucket) => {
+          const ranked = tagRank(shared, bucket, (item) => sharedItemRate(item, users));
+          group[bucket] = { most_watched: ranked.most.slice(0, 10), best_rated: ranked.best.slice(0, 10) };
+        });
+
+        const byUser = {};
+        users.forEach((user) => {
+          const items = userItems(user);
+          byUser[user] = {};
+          ["actors", "directors"].forEach((bucket) => {
+            const ranked = tagRank(items, bucket, (item) => userItemRate(item, user));
+            byUser[user][bucket] = { most_watched: ranked.most.slice(0, 5), best_rated: ranked.best.slice(0, 5) };
+          });
+        });
+        return { group, byUser };
+      }
+
+      function computeCinema(items, users) {
+        const byUser = {};
+        users.forEach((user) => { byUser[user] = 0; });
+        let titlesWithCinema = 0;
+        const outings = [];
+        items.forEach((item) => {
+          const seenUsers = [];
+          const dates = [];
+          users.forEach((user) => {
+            const entry = item.by_user && item.by_user[user] ? item.by_user[user] : {};
+            if (entry.seen_in_cinema) {
+              byUser[user] += 1;
+              seenUsers.push(user);
+              if (entry.date) dates.push(entry.date);
+            }
+          });
+          if (seenUsers.length) titlesWithCinema += 1;
+          if (seenUsers.length >= 2 && dates.length && new Set(dates).size === 1) {
+            outings.push({ ...item, date: dates[0], users: seenUsers });
+          }
+        });
+        outings.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(a.title).localeCompare(String(b.title), "pl"));
+        return {
+          by_user: byUser,
+          titles_with_cinema: titlesWithCinema,
+          pct: items.length ? Math.round((titlesWithCinema / items.length) * 1000) / 10 : 0,
+          shared_outings: outings,
+          shared_outing_count: outings.length,
+        };
+      }
+
+      function computeWatchlist(users) {
+        const merged = new Map();
+        users.forEach((user) => {
+          datasetWatchlist.forEach((item) => {
+            if (!Array.isArray(item.users) || !item.users.includes(user)) return;
+            const key = `${itemType(item)}:${item.id}`;
+            if (!merged.has(key)) merged.set(key, { ...item, users: [] });
+            const entry = merged.get(key);
+            if (!entry.users.includes(user)) entry.users.push(user);
+          });
+        });
+        const all = Array.from(merged.values());
+        const shared = all.filter((item) => users.length > 0 && users.every((user) => item.users.includes(user)));
+        shared.sort((a, b) => String(a.title).localeCompare(String(b.title), "pl"));
+        return {
+          by_user: Object.fromEntries(users.map((user) => [user, datasetWatchlist.filter((item) => Array.isArray(item.users) && item.users.includes(user)).length])),
+          total: all.length,
+          shared_count: shared.length,
+          shared,
+          any_count: all.filter((item) => item.users.length >= 2).length,
+        };
+      }
+
+
+      function computeStats(items, users) {
+        const moviesCount = items.filter((item) => itemType(item) === "movie").length;
+        const seriesCount = items.filter((item) => itemType(item) === "series").length;
+        const itemLastDate = (item) => users.map((user) => item.by_user?.[user]?.date || "").sort().pop() || "";
+        const dated = items
+          .filter((item) => users.some((user) => item.by_user?.[user]?.date))
+          .slice()
+          .sort((a, b) => itemLastDate(a).localeCompare(itemLastDate(b)));
+
+        const rated = items.filter((item) => users.every((user) =>
+          item.by_user && item.by_user[user] && item.by_user[user].rate != null && item.by_user[user].rate >= 1
+        ));
+        const spreads = rated.map((item) => {
+          const values = users.map((user) => item.by_user[user].rate);
+          return Math.max(...values) - Math.min(...values);
+        });
+        const agreementPct = spreads.length
+          ? Math.round(mean(spreads.map((spread) => Math.max(0, 1 - spread / 9) * 100)) * 10) / 10
+          : 0;
+
+        const byUserRatings = {};
+        users.forEach((user) => {
+          const values = rated.map((item) => item.by_user[user].rate);
+          const distribution = {};
+          for (let i = 1; i <= 10; i++) distribution[String(i)] = 0;
+          values.forEach((value) => { if (value >= 1 && value <= 10) distribution[String(value)] += 1; });
+          byUserRatings[user] = {
+            mean: values.length ? Math.round(mean(values) * 100) / 100 : 0,
+            std: Math.round(std(values) * 100) / 100,
+            distribution,
+          };
+        });
+
+        const pairwise = [];
+        for (let i = 0; i < users.length; i++) {
+          for (let j = i + 1; j < users.length; j++) {
+            const u1 = users[i], u2 = users[j];
+            const r1 = rated.map((item) => item.by_user[u1].rate);
+            const r2 = rated.map((item) => item.by_user[u2].rate);
+            const pairSpreads = r1.map((value, index) => Math.abs(value - r2[index]));
+            pairwise.push({
+              user_a: u1,
+              user_b: u2,
+              rated_count: r1.length,
+              spread_sum: pairSpreads.reduce((a, b) => a + b, 0),
+              mean_diff: r1.length ? Math.round((mean(r1) - mean(r2)) * 100) / 100 : 0,
+              agreement_pct: pairSpreads.length
+                ? Math.round(mean(pairSpreads.map((spread) => Math.max(0, 1 - spread / 9) * 100)) * 10) / 10
+                : 0,
+              pearson_r: pearson(r1, r2),
+            });
+          }
+        }
+        pairwise.sort((a, b) => (b.agreement_pct - a.agreement_pct) || a.user_a.localeCompare(b.user_a, "pl"));
+
+        let pearsonR = null;
+        if (users.length === 2) {
+          pearsonR = pairwise[0]?.pearson_r ?? null;
+        } else {
+          const valid = pairwise.map((pair) => pair.pearson_r).filter((value) => value != null);
+          pearsonR = valid.length ? Math.round(mean(valid) * 10000) / 10000 : null;
+        }
+
+        let harsherPerson = null, harsherBy = 0;
+        if (rated.length) {
+          const sortedMeans = users.map((user) => [user, byUserRatings[user].mean]).sort((a, b) => a[1] - b[1]);
+          const minUser = sortedMeans[0], maxUser = sortedMeans[sortedMeans.length - 1];
+          if (maxUser[1] > minUser[1]) {
+            harsherPerson = minUser[0];
+            harsherBy = Math.round((maxUser[1] - minUser[1]) * 100) / 100;
+          }
+        }
+
+        const quadrants = { shared_hits: 0, shared_flops: 0, controversies: 0, middle: 0 };
+        rated.forEach((item, index) => {
+          const values = users.map((user) => item.by_user[user].rate);
+          if (spreads[index] >= 3) quadrants.controversies += 1;
+          else if (values.every((value) => value >= 8)) quadrants.shared_hits += 1;
+          else if (values.every((value) => value <= 4)) quadrants.shared_flops += 1;
+          else quadrants.middle += 1;
+        });
+
+
+        const crowdGroup = (subset) => {
+          const community = subset.map((item) => item.community_rate).filter((value) => value != null && value > 0);
+          const critics = subset.map((item) => item.critics_rate).filter((value) => value != null && value > 0);
+          const meanCommunity = community.length ? Math.round(mean(community) * 100) / 100 : null;
+          const meanCritics = critics.length ? Math.round(mean(critics) * 100) / 100 : null;
+          const byUser = {};
+          users.forEach((user) => {
+            const values = subset.map((item) => item.by_user?.[user]?.rate).filter((value) => value != null && value >= 1);
+            const userMean = values.length ? Math.round(mean(values) * 100) / 100 : null;
+            byUser[user] = {
+              mean: userMean,
+              vs_community: (userMean != null && meanCommunity != null) ? Math.round((userMean - meanCommunity) * 100) / 100 : null,
+              vs_critics: (userMean != null && meanCritics != null) ? Math.round((userMean - meanCritics) * 100) / 100 : null,
+            };
+          });
+          return { by_user: byUser, mean_community: meanCommunity, mean_critics: meanCritics };
+        };
+
+        const ratedMovies = rated.filter((item) => itemType(item) === "movie");
+        const ratedSeries = rated.filter((item) => itemType(item) === "series");
+        const crowd = {
+          overall: crowdGroup(rated),
+          movies: crowdGroup(ratedMovies),
+          series: crowdGroup(ratedSeries),
+        };
+
+        const sharedFavs = items
+          .filter((item) => users.every((user) => item.by_user?.[user]?.favorite))
+          .sort((a, b) => ((sharedItemRate(b, users) || 0) - (sharedItemRate(a, users) || 0)));
+        const favCounts = {};
+        users.forEach((user) => {
+          favCounts[user] = items.filter((item) => item.by_user?.[user]?.favorite).length;
+        });
+        const anyFavs = items.filter((item) => users.some((user) => item.by_user?.[user]?.favorite));
+
+        const monthMap = new Map();
+        dated.forEach((item) => {
+          const date = itemLastDate(item);
+          if (!date) return;
+          const month = date.slice(0, 7);
+          monthMap.set(month, (monthMap.get(month) || 0) + 1);
+        });
+        const monthly = Array.from(monthMap.entries())
+          .sort((a, b) => a[0].localeCompare(b[0]))
+          .map(([month, count]) => ({ month, count }));
+        const recordMonth = monthly.length ? monthly.reduce((a, b) => (b.count > a.count ? b : a)) : null;
+
+        let longestGapDays = 0;
+        const uniqueDates = Array.from(new Set(dated.map((item) => itemLastDate(item)).filter(Boolean))).sort();
+        for (let i = 1; i < uniqueDates.length; i++) {
+          const diff = Math.round((new Date(uniqueDates[i]) - new Date(uniqueDates[i - 1])) / 86400000);
+          if (diff > longestGapDays) longestGapDays = diff;
+        }
+
+        const ageDefs = [
+          { label: "0–1 lat", test: (age) => age <= 1 },
+          { label: "2–5 lat", test: (age) => age >= 2 && age <= 5 },
+          { label: "6–15 lat", test: (age) => age >= 6 && age <= 15 },
+          { label: "16+ lat", test: (age) => age >= 16 },
+        ];
+        const ageBuckets = ageDefs.map((definition) => {
+          const subset = items.filter((item) => {
+            const date = itemLastDate(item);
+            return date && item.year != null && definition.test(Math.max(0, Number(date.slice(0, 4)) - item.year));
+          });
+          const rates = subset.map((item) => sharedItemRate(item, users)).filter((value) => value != null);
+          return { label: definition.label, count: subset.length, avg_rate: rates.length ? Math.round(mean(rates) * 100) / 100 : null };
+        });
+
+        const chapters = [];
+        if (dated.length) {
+          let current = [dated[0]];
+          for (let i = 1; i < dated.length; i++) {
+            const previous = itemLastDate(current[current.length - 1]);
+            const next = itemLastDate(dated[i]);
+            if (previous && next && Math.round((new Date(next) - new Date(previous)) / 86400000) > 30) {
+              chapters.push(current);
+              current = [dated[i]];
+            } else {
+              current.push(dated[i]);
+            }
+          }
+          chapters.push(current);
+        }
+        const chapterSummaries = chapters.map((chapter, index) => {
+          const chapterRated = chapter.map((item) => sharedItemRate(item, users)).filter((value) => value != null);
+          const avg = chapterRated.length ? Math.round(mean(chapterRated) * 100) / 100 : null;
+          const best = chapterRated.length
+            ? chapter.reduce((bestItem, item) => {
+                const rate = sharedItemRate(item, users);
+                return rate != null && (!bestItem || rate > bestItem.rate) ? { item, rate } : bestItem;
+              }, null)
+            : null;
+          return {
+            index: index + 1,
+            date_from: itemLastDate(chapter[0]),
+            date_to: itemLastDate(chapter[chapter.length - 1]),
+            count: chapter.length,
+            avg_rate: avg,
+            best_title: best ? { title: best.item.title, year: best.item.year, avg_rate: best.rate } : null,
+          };
+        });
+
+
+        const itemAvg = (item) => sharedItemRate(item, users);
+        const itemSpread = (item) => {
+          const values = users.map((user) => item.by_user?.[user]?.rate).filter((value) => value != null && value >= 1);
+          return values.length === users.length ? Math.max(...values) - Math.min(...values) : null;
+        };
+        const top3 = rated.slice().sort((a, b) =>
+          ((itemAvg(b) || 0) - (itemAvg(a) || 0)) || ((itemSpread(a) ?? 0) - (itemSpread(b) ?? 0)) || String(a.title).localeCompare(String(b.title), "pl")
+        ).slice(0, 3);
+        const disagreements3 = rated.slice().sort((a, b) =>
+          ((itemSpread(b) ?? 0) - (itemSpread(a) ?? 0)) || ((itemAvg(b) || 0) - (itemAvg(a) || 0)) || String(a.title).localeCompare(String(b.title), "pl")
+        ).slice(0, 3);
+        const hiddenGems = rated.filter((item) => (itemAvg(item) || 0) >= 8 && item.community_rate != null && item.community_rate < 6.5)
+          .sort((a, b) => ((itemAvg(b) - b.community_rate) - (itemAvg(a) - a.community_rate)));
+        const overhyped = rated.filter((item) => (itemAvg(item) || 11) <= 5 && item.community_rate != null && item.community_rate >= 7.5)
+          .sort((a, b) => ((b.community_rate - itemAvg(b)) - (a.community_rate - itemAvg(a))));
+
+        const years = items.map((item) => item.year).filter((year) => year != null);
+        const avgYear = years.length ? Math.round(mean(years) * 10) / 10 : null;
+        const withYear = items.filter((item) => item.year != null);
+        const oldest = withYear.length ? withYear.reduce((a, b) => (b.year < a.year ? b : a)) : null;
+        const newest = withYear.length ? withYear.reduce((a, b) => (b.year > a.year ? b : a)) : null;
+
+        const decadeMap = new Map();
+        items.forEach((item) => {
+          if (item.year == null) return;
+          const decade = Math.floor(item.year / 10) * 10;
+          if (!decadeMap.has(decade)) decadeMap.set(decade, []);
+          decadeMap.get(decade).push(item);
+        });
+        const decades = Array.from(decadeMap.entries()).sort((a, b) => a[0] - b[0]).map(([decade, subset]) => {
+          const rates = subset.map((item) => itemAvg(item)).filter((value) => value != null);
+          return {
+            decade: `${decade}s`,
+            year_start: decade,
+            count: subset.length,
+            avg_rate: rates.length ? Math.round(mean(rates) * 100) / 100 : null,
+          };
+        });
+
+        const people = computePeople(items, users);
+        const genreRank = tagRank(items, "genres", (item) => itemAvg(item));
+        const countryRank = tagRank(items, "countries", (item) => itemAvg(item));
+        const awardRank = tagRank(items, "awards", (item) => itemAvg(item));
+        const awardTitles = items.filter((item) => tagsOf(item, "awards").length);
+        const awards = {
+          count: awardTitles.length,
+          pct: items.length ? Math.round((awardTitles.length / items.length) * 1000) / 10 : 0,
+          titles: awardTitles,
+          most_watched: awardRank.most.slice(0, 10),
+          best_rated: awardRank.best.slice(0, 10),
+        };
+
+        const movieMinutes = items
+          .filter((item) => itemType(item) === "movie")
+          .map((item) => item.duration_minutes)
+          .filter((value) => value != null)
+          .reduce((sum, value) => sum + value, 0);
+        const cinema = computeCinema(items, users);
+        const watchlist = computeWatchlist(users);
+
+        return {
+          totalCount: items.length,
+          moviesCount,
+          seriesCount,
+          movieMinutes,
+          firstDate: dated.length ? itemLastDate(dated[0]) : null,
+          lastDate: dated.length ? itemLastDate(dated[dated.length - 1]) : null,
+          rated,
+          ratedCount: rated.length,
+          agreementPct,
+          pearsonR,
+          byUserRatings,
+          pairwise,
+          harsherPerson,
+          harsherBy,
+          quadrants,
+          crowd,
+          monthly,
+          recordMonth,
+          longestGapDays,
+          sharedFavs,
+          anyFavs,
+          favCounts,
+          ageBuckets,
+          chapters: chapterSummaries,
+          top3,
+          disagreements3,
+          hiddenGems,
+          overhyped,
+          avgYear,
+          oldest,
+          newest,
+          decades,
+          people,
+          genres: genreRank,
+          countries: countryRank,
+          awards,
+          cinema,
+          watchlist,
+          itemAvg,
+          itemSpread,
+        };
+      }
+
+
+      function renderInlineUserMetrics(item, users, includeCrowd = false) {
+        const parts = users.map((user) => {
+          const record = (item.by_user && item.by_user[user]) || {};
+          const heart = record.favorite ? ` <span class="pill-heart">♥</span>` : "";
+          return `<span style="color:${userColor(user)};font-weight:600">${esc(user)}: ${record.rate ?? "—"}${heart}</span>`;
+        });
+        if (includeCrowd) {
+          parts.push(`<span class="pill-comm">Społ: ${fmtRate(item.community_rate, 1)}</span>`);
+          parts.push(`<span class="pill-crit">Kryt: ${fmtRate(item.critics_rate, 1)}</span>`);
+        }
+        return parts.join(`<span class="metric-sep">·</span>`);
+      }
+
+      function renderPosterCards(containerId, items, mode, users) {
+        const element = document.getElementById(containerId);
+        if (!element) return;
+        if (!items || !items.length) {
+          element.innerHTML = `<div class="empty">Brak danych w tej kategorii.</div>`;
+          return;
+        }
+        element.innerHTML = items.map((item) => {
+          const source = item.poster_url || FALLBACK_POSTER;
+          const typeLabel = itemType(item) === "series" ? "Serial" : "Film";
+          let ratesHtml = "";
+          if (mode === "rec") {
+            const recommendedBy = Array.isArray(item.recommended_by) && item.recommended_by.length
+              ? item.recommended_by.join(", ")
+              : "Polecane";
+            ratesHtml = `
+              <span style="color:var(--accent);font-weight:600">${esc(recommendedBy)}: ${item.rate ?? "—"}${item.favorite ? " ♥" : ""}</span>
+              <span class="metric-sep">·</span>
+              <span class="pill-comm">Społ: ${fmtRate(item.community_rate, 1)}</span>
+              <span class="metric-sep">·</span>
+              <span class="pill-crit">Kryt: ${fmtRate(item.critics_rate, 1)}</span>
+            `;
+          } else {
+            ratesHtml = renderInlineUserMetrics(item, users, mode === "disagreement");
+          }
+          return `
+            <div class="poster-card">
+              <img class="poster-img" src="${esc(source)}" alt="${esc(item.title)}" loading="lazy" onerror="this.onerror=null;this.src='${FALLBACK_POSTER}';" />
+              <div class="poster-body">
+                <div class="poster-title" title="${esc(item.title)}">${esc(item.title)}</div>
+                <div class="poster-meta">${typeLabel}${item.year ? ` · ${item.year}` : ""}</div>
+                <div class="metrics-line">${ratesHtml}</div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      function renderMiniList(elementId, items, formatter) {
+        const element = document.getElementById(elementId);
+        if (!element) return;
+        if (!items || !items.length) {
+          element.innerHTML = `<li class="empty">Brak tytułów spełniających kryterium.</li>`;
+          return;
+        }
+        element.innerHTML = items.slice(0, 8).map((item) => `
+          <li class="mini-item">
+            <span class="mini-item-title" title="${esc(item.title || item.label || "")}">${esc(item.title || item.label || "")}${item.year ? ` (${item.year})` : ""}</span>
+            <span class="mini-item-meta">${formatter(item)}</span>
+          </li>
+        `).join("");
+      }
+
+      function renderTagMiniList(elementId, entries, formatter) {
+        const element = document.getElementById(elementId);
+        if (!element) return;
+        if (!entries || !entries.length) {
+          element.innerHTML = `<div class="empty">Brak danych.</div>`;
+          return;
+        }
+        element.innerHTML = entries.slice(0, 8).map((entry) => `
+          <div class="stat-pill">
+            <strong>${esc(entry.name)}</strong>
+            ${formatter(entry)}
+          </div>
+        `).join("");
+      }
+
+
+      function peopleColumn(title, ranked, color) {
+        const renderEntries = (entries, formatter) => entries.length
+          ? `<ul class="mini-list">${entries.slice(0, 6).map((entry) => `
+              <li class="mini-item">
+                <span class="mini-item-title">${esc(entry.name)}</span>
+                <span class="mini-item-meta">${formatter(entry)}</span>
+              </li>
+            `).join("")}</ul>`
+          : `<div class="empty">Brak danych.</div>`;
+        return `
+          <div class="person-block">
+            <h3 style="color:${color}">${esc(title)}</h3>
+            <div class="mini-item-meta" style="margin-bottom:6px;">Najczęściej oglądani</div>
+            ${renderEntries(ranked.most_watched || [], (entry) => `${entry.count} tyt. · śr. ${fmtRate(entry.avg_rate, 2)}`)}
+            <div class="mini-item-meta" style="margin:10px 0 6px;">Najwyżej oceniani</div>
+            ${renderEntries(ranked.best_rated || [], (entry) => `śr. ${fmtRate(entry.avg_rate, 2)} · ${entry.count} tyt.`)}
+          </div>
+        `;
+      }
+
+      function renderPeople(stats, users) {
+        const container = document.getElementById("people-grid");
+        const blocks = [];
+        ["actors", "directors"].forEach((bucket) => {
+          const label = bucket === "actors" ? "Aktorzy — cała grupa" : "Reżyserzy — cała grupa";
+          blocks.push(peopleColumn(label, stats.people.group[bucket] || {}, "var(--accent)"));
+        });
+        users.forEach((user) => {
+          const userBucket = stats.people.byUser[user] || {};
+          const actorBlock = userBucket.actors || {};
+          const directorBlock = userBucket.directors || {};
+          blocks.push(`
+            <div class="person-block">
+              <h3 style="color:${userColor(user)}">${esc(user)} — aktorzy</h3>
+              ${(actorBlock.most_watched || []).slice(0, 4).map((entry) => `
+                <div class="mini-item-meta" style="justify-content:space-between;margin-bottom:4px;">
+                  <span>${esc(entry.name)}</span><span>${entry.count} tyt. · ${fmtRate(entry.avg_rate, 2)}</span>
+                </div>
+              `).join("") || `<div class="empty">Brak danych.</div>`}
+              <h3 style="color:${userColor(user)};margin-top:10px;">${esc(user)} — reżyserzy</h3>
+              ${(directorBlock.most_watched || []).slice(0, 4).map((entry) => `
+                <div class="mini-item-meta" style="justify-content:space-between;margin-bottom:4px;">
+                  <span>${esc(entry.name)}</span><span>${entry.count} tyt. · ${fmtRate(entry.avg_rate, 2)}</span>
+                </div>
+              `).join("") || `<div class="empty">Brak danych.</div>`}
+            </div>
+          `);
+        });
+        container.innerHTML = blocks.join("");
+      }
+
+      function computeRecommendations(users) {
+        const result = {};
+        users.forEach((target) => {
+          const seen = new Set(userItems(target).map((item) => `${itemType(item)}:${item.id}`));
+          const candidates = new Map();
+          users.forEach((other) => {
+            if (other === target) return;
+            userItems(other).forEach((item) => {
+              const key = `${itemType(item)}:${item.id}`;
+              if (seen.has(key)) return;
+              const record = item.by_user[other] || {};
+              const strong = (record.rate != null && record.rate >= 8) || record.favorite;
+              if (!strong) return;
+              if (!candidates.has(key)) {
+                candidates.set(key, {
+                  ...item,
+                  rate: record.rate,
+                  favorite: !!record.favorite,
+                  recommended_by: [other],
+                });
+              } else {
+                const entry = candidates.get(key);
+                entry.recommended_by.push(other);
+                entry.favorite = entry.favorite || !!record.favorite;
+                if (record.rate != null && (entry.rate == null || record.rate > entry.rate)) entry.rate = record.rate;
+              }
+            });
+          });
+          const list = Array.from(candidates.values()).sort((a, b) =>
+            ((b.favorite ? 1 : 0) - (a.favorite ? 1 : 0)) ||
+            (b.recommended_by.length - a.recommended_by.length) ||
+            ((b.rate || 0) - (a.rate || 0)) ||
+            String(a.title).localeCompare(String(b.title), "pl")
+          );
+          result[target] = list.slice(0, 6);
+        });
+        return result;
+      }
+
+      function renderRecommendations(users) {
+        const container = document.getElementById("recommendations-grid");
+        const recommendations = computeRecommendations(users);
+        container.innerHTML = users.map((user, index) => `
+          <div>
+            <div class="section-title" style="font-size: 13px;">
+              <span style="color:${userColor(user)}">Dla ${esc(user)}</span>
+            </div>
+            <div class="poster-grid" id="rec-grid-${index}"></div>
+          </div>
+        `).join("");
+        users.forEach((user, index) => {
+          renderPosterCards(`rec-grid-${index}`, recommendations[user] || [], "rec", users);
+        });
+      }
+
+
+      function itemLastDateFor(item, users) {
+        return users
+          .map((user) => (item.by_user && item.by_user[user] ? item.by_user[user].date : null))
+          .filter(Boolean)
+          .sort()
+          .pop() || null;
+      }
+
+      function renderTable(activeTitles, users) {
+        const thead = document.getElementById("titles-thead");
+        thead.innerHTML = `
+          <tr>
+            <th data-sort="title">Tytuł</th>
+            <th data-sort="type">Typ</th>
+            <th data-sort="year" class="num">Rok</th>
+            <th data-sort="date">Data</th>
+            ${users.map((user) => `<th data-sort="user:${esc(user)}" class="num" style="color:${userColor(user)}">${esc(user)}</th>`).join("")}
+            <th data-sort="avg_rate" class="num">Śr.</th>
+            <th data-sort="community_rate" class="num">Społ.</th>
+            <th data-sort="critics_rate" class="num">Kryt.</th>
+            <th data-sort="spread" class="num">Rozrzut</th>
+          </tr>
+        `;
+        thead.querySelectorAll("th[data-sort]").forEach((th) => {
+          th.addEventListener("click", () => {
+            const key = th.dataset.sort;
+            if (state.sortKey === key) state.sortDir *= -1;
+            else { state.sortKey = key; state.sortDir = key === "title" ? 1 : -1; }
+            renderTable(activeTitles, users);
+          });
+        });
+
+        const query = state.searchQuery.trim().toLowerCase();
+        const rows = activeTitles.filter((item) => {
+          const type = itemType(item);
+          if (state.activeFilter === "movie" && type !== "movie") return false;
+          if (state.activeFilter === "series" && type !== "series") return false;
+          const spread = itemSpread(item, users);
+          if (state.activeFilter === "controversy" && !(spread != null && spread >= 3)) return false;
+          const entries = Object.values(item.by_user || {});
+          if (state.activeFilter === "comment" && !entries.some((entry) => entry && entry.comment)) return false;
+          if (state.activeFilter === "favorite" && !entries.some((entry) => entry && entry.favorite)) return false;
+          if (state.activeFilter === "cinema" && !entries.some((entry) => entry && entry.seen_in_cinema)) return false;
+          if (query) {
+            const nameHaystack = ["actors", "directors", "genres", "countries", "awards"]
+              .flatMap((bucket) => tagsOf(item, bucket)).join(" ");
+            const comments = entries.map((entry) => entry?.comment || "").join(" ");
+            const haystack = `${item.title} ${item.original_title || ""} ${nameHaystack} ${comments}`.toLowerCase();
+            if (!haystack.includes(query)) return false;
+          }
+          return true;
+        });
+
+        const getValue = (row, key) => {
+          if (key.startsWith("user:")) return row.by_user?.[key.slice(5)]?.rate ?? null;
+          if (key === "type") return itemType(row);
+          if (key === "date") return itemLastDateFor(row, users);
+          if (key === "avg_rate") return sharedItemRate(row, users);
+          if (key === "spread") return itemSpread(row, users);
+          return row[key];
+        };
+
+        rows.sort((a, b) => {
+          const va = getValue(a, state.sortKey);
+          const vb = getValue(b, state.sortKey);
+          if (va == null && vb == null) return 0;
+          if (va == null) return 1;
+          if (vb == null) return -1;
+          if (typeof va === "number" && typeof vb === "number") return (va - vb) * state.sortDir;
+          return String(va).localeCompare(String(vb), "pl") * state.sortDir;
+        });
+
+        document.getElementById("table-count").textContent = `${rows.length} z ${activeTitles.length} tytułów`;
+        const tbody = document.getElementById("titles-tbody");
+        const columnCount = 8 + users.length;
+        if (!rows.length) {
+          tbody.innerHTML = `<tr><td colspan="${columnCount}" class="empty">Brak wyników spełniających kryteria.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = rows.map((item) => {
+          const comments = users
+            .map((user) => {
+              const comment = item.by_user?.[user]?.comment;
+              return comment ? `<span style="color:${userColor(user)}">${esc(user)}:</span> "${esc(comment)}"` : null;
+            })
+            .filter(Boolean);
+          const commentHtml = comments.length ? `<div class="comment-line">${comments.join(" · ")}</div>` : "";
+          const userCells = users.map((user) => {
+            const record = item.by_user?.[user] || {};
+            const heart = record.favorite ? ` <span class="pill-heart">♥</span>` : "";
+            const cinema = record.seen_in_cinema ? ` <span title="kino">🎟</span>` : "";
+            return `<td class="num">${record.rate != null ? record.rate : "—"}${heart}${cinema}</td>`;
+          }).join("");
+          const avg = sharedItemRate(item, users);
+          const spread = itemSpread(item, users);
+          return `
+            <tr>
+              <td>${esc(item.title)}${commentHtml}</td>
+              <td><span class="badge">${itemType(item) === "movie" ? "Film" : "Serial"}</span></td>
+              <td class="num">${item.year ?? "—"}</td>
+              <td>${itemLastDateFor(item, users) ?? "—"}</td>
+              ${userCells}
+              <td class="num">${avg != null ? avg.toFixed(1) : "—"}</td>
+              <td class="num">${item.community_rate != null ? Number(item.community_rate).toFixed(1) : "—"}</td>
+              <td class="num">${item.critics_rate != null ? Number(item.critics_rate).toFixed(1) : "—"}</td>
+              <td class="num ${spread != null && spread >= 3 ? "diff-high" : ""}">${spread ?? "—"}</td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+
+      function renderCharts(stats, users) {
+        if (typeof Chart === "undefined") return;
+        Chart.defaults.color = "#a1a1aa";
+        Chart.defaults.borderColor = "#27272a";
+        Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
+
+        // 1. Bubble 10x10 (2 users) or spread/rating scatter (>2 users)
+        destroyChart("bubble");
+        const bubbleCanvas = document.getElementById("bubble-chart");
+        if (users.length === 2) {
+          const [personA, personB] = users;
+          document.getElementById("scatter-title").textContent = "Wykres bąbelkowy ocen (10×10)";
+          document.getElementById("scatter-hint").textContent = "linia y = x oznacza idealną zgodność";
+          const pointGroups = new Map();
+          stats.rated.forEach((item) => {
+            const ra = item.by_user[personA].rate, rb = item.by_user[personB].rate;
+            const key = `${ra},${rb}`;
+            if (!pointGroups.has(key)) pointGroups.set(key, []);
+            pointGroups.get(key).push(item);
+          });
+          const bubbleData = [], bubbleColors = [];
+          pointGroups.forEach((groupItems, key) => {
+            const [ra, rb] = key.split(",").map(Number);
+            const diff = Math.abs(ra - rb);
+            bubbleData.push({ x: ra, y: rb, r: Math.min(22, 5 + Math.sqrt(groupItems.length) * 3.8), items: groupItems });
+            bubbleColors.push(diff >= 3 ? "rgba(248, 113, 113, 0.78)" : (ra >= 8 && rb >= 8 ? "rgba(52, 211, 153, 0.78)" : "rgba(56, 189, 248, 0.75)"));
+          });
+          const diagonalPlugin = {
+            id: "diagonalLine",
+            beforeDatasetsDraw(chart) {
+              const { ctx, scales: { x, y } } = chart;
+              if (!x || !y) return;
+              ctx.save();
+              ctx.beginPath();
+              ctx.setLineDash([5, 5]);
+              ctx.strokeStyle = "#52525b";
+              ctx.lineWidth = 1.5;
+              ctx.moveTo(x.getPixelForValue(1), y.getPixelForValue(1));
+              ctx.lineTo(x.getPixelForValue(10), y.getPixelForValue(10));
+              ctx.stroke();
+              ctx.restore();
+            },
+          };
+          charts.bubble = new Chart(bubbleCanvas, {
+            type: "bubble",
+            data: { datasets: [{ label: "Wspólne oceny", data: bubbleData, backgroundColor: bubbleColors, borderColor: "#09090b", borderWidth: 1 }] },
+            plugins: [diagonalPlugin],
+            options: {
+              responsive: true,
+              maintainAspectRatio: true,
+              aspectRatio: 1,
+              scales: {
+                x: { min: 0.5, max: 10.5, ticks: { stepSize: 1 }, title: { display: true, text: personA, color: userColor(personA) } },
+                y: { min: 0.5, max: 10.5, ticks: { stepSize: 1 }, title: { display: true, text: personB, color: userColor(personB) } },
+              },
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  callbacks: {
+                    title: (context) => `${personA}: ${context[0].raw.x} | ${personB}: ${context[0].raw.y} (${context[0].raw.items.length} tyt.)`,
+                    label: (context) => context.raw.items.slice(0, 8).map((item) => `• ${item.title}${item.year ? ` (${item.year})` : ""}`),
+                  },
+                },
+              },
+            },
+          });
+        } else {
+          document.getElementById("scatter-title").textContent = "Rozrzut ocen grupy (Średnia vs Rozrzut)";
+          document.getElementById("scatter-hint").textContent = "oś X: średnia grupy · oś Y: rozrzut (max - min)";
+          const scatterData = stats.rated.map((item) => ({ x: stats.itemAvg(item), y: stats.itemSpread(item), item }));
+          charts.bubble = new Chart(bubbleCanvas, {
+            type: "scatter",
+            data: {
+              datasets: [{
+                label: "Tytuły",
+                data: scatterData,
+                backgroundColor: scatterData.map((point) => point.y >= 3 ? "rgba(248, 113, 113, 0.8)" : (point.x >= 8 ? "rgba(52, 211, 153, 0.8)" : "rgba(56, 189, 248, 0.8)")),
+                pointRadius: 6,
+              }],
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: true,
+              aspectRatio: 1,
+              scales: {
+                x: { min: 1, max: 10, title: { display: true, text: "Średnia ocen uczestników" } },
+                y: { min: 0, max: 9, ticks: { stepSize: 1 }, title: { display: true, text: "Rozrzut (spread)" } },
+              },
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  callbacks: {
+                    title: (context) => context[0].raw.item.title,
+                    label: (context) => users.map((user) => `${user}: ${context.raw.item.by_user[user]?.rate ?? "—"}`),
+                  },
+                },
+              },
+            },
+          });
+        }
+
+        // 2. Distribution 1-10
+        destroyChart("dist");
+        const labels10 = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"];
+        charts.dist = new Chart(document.getElementById("dist-chart"), {
+          type: "bar",
+          data: {
+            labels: labels10,
+            datasets: users.map((user) => ({
+              label: user,
+              data: labels10.map((key) => stats.byUserRatings[user].distribution[key] || 0),
+              backgroundColor: userColor(user),
+              borderRadius: 3,
+            })),
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            aspectRatio: 1,
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+          },
+        });
+
+
+        // 3. You vs community & critics
+        destroyChart("crowd");
+        const movieCrowd = stats.crowd.movies, seriesCrowd = stats.crowd.series;
+        const crowdDatasets = [
+          {
+            label: "Społeczność",
+            data: [movieCrowd.mean_community, seriesCrowd.mean_community],
+            backgroundColor: hexToRgba(COLOR_COMM, 0.22),
+            borderColor: hexToRgba(COLOR_COMM, 0.7),
+            borderWidth: 1,
+            grouped: false,
+            order: 2,
+            barPercentage: 0.92,
+            categoryPercentage: 0.85,
+            borderRadius: 4,
+          },
+          {
+            label: "Krytycy",
+            data: [movieCrowd.mean_critics, seriesCrowd.mean_critics],
+            backgroundColor: hexToRgba(COLOR_CRIT, 0.22),
+            borderColor: hexToRgba(COLOR_CRIT, 0.7),
+            borderWidth: 1,
+            grouped: false,
+            order: 2,
+            barPercentage: 0.92,
+            categoryPercentage: 0.85,
+            borderRadius: 4,
+          },
+          ...users.map((user) => ({
+            label: user,
+            data: [movieCrowd.by_user[user]?.mean, seriesCrowd.by_user[user]?.mean],
+            backgroundColor: userColor(user),
+            grouped: true,
+            order: 1,
+            barPercentage: 0.55,
+            borderRadius: 4,
+          })),
+        ];
+        charts.crowd = new Chart(document.getElementById("crowd-chart"), {
+          type: "bar",
+          data: { labels: ["Filmy", "Seriale"], datasets: crowdDatasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { y: { min: 0, max: 10 } },
+          },
+        });
+
+        // 4. Monthly activity
+        destroyChart("monthly");
+        charts.monthly = new Chart(document.getElementById("monthly-chart"), {
+          type: "bar",
+          data: {
+            labels: stats.monthly.map((month) => month.month),
+            datasets: [{
+              label: "Wspólne seanse",
+              data: stats.monthly.map((month) => month.count),
+              backgroundColor: COLOR_COMM,
+              borderRadius: 4,
+            }],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+          },
+        });
+
+        // 5. Genres: bars + average rating line
+        destroyChart("genres");
+        const genreEntries = (stats.genres.most || []).slice(0, 10);
+        charts.genres = new Chart(document.getElementById("genres-chart"), {
+          type: "bar",
+          data: {
+            labels: genreEntries.map((entry) => entry.name),
+            datasets: [
+              {
+                label: "Liczba tytułów",
+                data: genreEntries.map((entry) => entry.count),
+                backgroundColor: hexToRgba("#38bdf8", 0.65),
+                borderRadius: 4,
+                yAxisID: "y",
+              },
+              {
+                label: "Średnia ocena",
+                data: genreEntries.map((entry) => entry.avg_rate),
+                type: "line",
+                borderColor: "#fbbf24",
+                backgroundColor: "#fbbf24",
+                tension: 0.3,
+                yAxisID: "y1",
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: "Tytuły" } },
+              y1: { beginAtZero: true, max: 10, position: "right", grid: { drawOnChartArea: false } },
+            },
+          },
+        });
+
+        // 6. Countries doughnut
+        destroyChart("country");
+        const countryEntries = (stats.countries.most || []).slice(0, 8);
+        charts.country = new Chart(document.getElementById("country-chart"), {
+          type: "doughnut",
+          data: {
+            labels: countryEntries.map((entry) => entry.name),
+            datasets: [{
+              data: countryEntries.map((entry) => entry.count),
+              backgroundColor: countryEntries.map((entry, index) => PALETTE[index % PALETTE.length]),
+              borderColor: "#111113",
+              borderWidth: 2,
+            }],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: "right" } },
+          },
+        });
+
+        // 7. Release decades
+        destroyChart("decade");
+        charts.decade = new Chart(document.getElementById("decade-chart"), {
+          type: "bar",
+          data: {
+            labels: stats.decades.map((decade) => decade.decade),
+            datasets: [{
+              label: "Liczba tytułów",
+              data: stats.decades.map((decade) => decade.count),
+              backgroundColor: hexToRgba("#a78bfa", 0.72),
+              borderRadius: 4,
+            }],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+          },
+        });
+      }
+
+
+      function renderDashboard() {
+        const users = selectedUsers();
+        const allShared = sharedItems(users);
+        const activeTitles = filterByDateDiff(allShared, users);
+        const stats = computeStats(activeTitles, users);
+
+        const coverage = users.map((user) => {
+          const total = userItems(user).length;
+          return {
+            user,
+            total,
+            shared: allShared.length,
+            pct: total ? Math.round((allShared.length / total) * 1000) / 10 : 0,
+          };
+        });
+        const coverageByUser = Object.fromEntries(coverage.map((row) => [row.user, row]));
+
+        const rangeText = meta.date_from || meta.date_to
+          ? `${meta.date_from || "początek"} → ${meta.date_to || "dziś"}`
+          : "Cały okres";
+        document.getElementById("report-subtitle").textContent =
+          `Okres: ${rangeText} · Pierwszy seans: ${stats.firstDate || "—"} · Ostatni: ${stats.lastDate || "—"}`;
+
+        const agreementDescription = stats.agreementPct >= 85
+          ? "niemal bliźniaczy gust"
+          : (stats.agreementPct >= 72 ? "bardzo zgrany gust" : (stats.agreementPct >= 60 ? "umiarkowaną zgodność" : "wyraźnie różne spojrzenia"));
+        const harsherDescription = stats.harsherPerson
+          ? `${stats.harsherPerson} ocenia najsurowiej (rozpiętość średnich ${stats.harsherBy.toFixed(2)} pkt).`
+          : "Wszyscy oceniacie z identyczną średnią.";
+        const coverageDescription = coverage.length
+          ? `Pokrycie bibliotek: ${coverage.map((row) => `${row.user}: ${row.pct.toFixed(1)}%`).join(", ")}.`
+          : "";
+        document.getElementById("verdict-text").textContent =
+          `Wspólnie obejrzeliście ${stats.totalCount} tytułów (${stats.moviesCount} filmów, ${stats.seriesCount} seriali), `
+          + `osiągając ${stats.agreementPct.toFixed(1)}% zgodności — co oznacza ${agreementDescription}. `
+          + `${harsherDescription} ${coverageDescription}`.trim();
+
+        const hours = stats.movieMinutes / 60;
+        const days = hours / 24;
+        const movieTimeText = stats.movieMinutes ? `${hours.toFixed(1)} h` : "—";
+        const movieTimeSub = stats.movieMinutes
+          ? `${days.toFixed(1)} dnia · ${stats.seriesCount} ${pluralPl(stats.seriesCount, "serial", "seriale", "seriali")}`
+          : "Brak danych o czasie trwania";
+        const pearsonText = stats.pearsonR != null ? stats.pearsonR.toFixed(2) : "—";
+        const sigmaSub = users.map((user) => `${user}: σ=${stats.byUserRatings[user].std.toFixed(2)}`).join(" · ");
+        const biasText = stats.harsherPerson ? `${stats.harsherPerson} (-${stats.harsherBy.toFixed(2)})` : "Remis (0.00)";
+        const coverageValue = coverage.map((row) => `${row.pct.toFixed(0)}%`).join(" / ");
+        const coverageSub = coverage.map((row) => `${row.total} (${row.user})`).join(" · ");
+        const favTip = users.map((user) => `${user}: ${stats.favCounts[user] ?? 0}`).join(", ");
+
+        const kpis = [
+          {
+            label: "Wspólne tytuły",
+            value: stats.totalCount,
+            sub: `${stats.moviesCount} filmów · ${stats.seriesCount} seriali`,
+            tooltip: "Łączna liczba filmów i seriali obejrzanych przez wszystkich zaznaczonych uczestników w wybranym filtrze.",
+          },
+          {
+            label: "Zgodność gustu",
+            value: `${stats.agreementPct.toFixed(1)}%`,
+            sub: `na bazie ${stats.ratedCount} ocenionych tytułów`,
+            tooltip: "Średnia bliskość ocen na podstawie rozrzutu (spread) w skali 1–10.",
+          },
+          {
+            label: users.length === 2 ? "Korelacja Pearsona" : "Śr. korelacja par",
+            value: pearsonText,
+            sub: sigmaSub,
+            tooltip: "Mierzy liniową zbieżność ocen (od -1 do +1). Dla >2 osób to średnia korelacja wszystkich par.",
+          },
+          {
+            label: "Surowszy krytyk (bias)",
+            value: `${stats.harsherBy.toFixed(2)} pkt`,
+            sub: biasText,
+            tooltip: "Różnica między najwyższą a najniższą średnią oceną na wspólnych tytułach.",
+          },
+          {
+            label: "Czas filmów",
+            value: movieTimeText,
+            sub: movieTimeSub,
+            tooltip: "Łączny czas trwania obejrzanych filmów. Seriale liczone są osobno jako liczba produkcji.",
+          },
+          {
+            label: "Wspólne wyjścia do kina",
+            value: stats.cinema.shared_outing_count,
+            sub: `${stats.cinema.pct.toFixed(1)}% seansów oznaczonych jako kinowe`,
+            tooltip: "Ten sam tytuł oznaczony jako obejrzany w kinie przez min. 2 osoby tego samego dnia.",
+          },
+          {
+            label: "Wspólna watchlista",
+            value: stats.watchlist.shared_count,
+            sub: `razem ${stats.watchlist.total} unikalnych propozycji`,
+            tooltip: "Tytuły obecne jednocześnie na liście „Chcę zobaczyć” wszystkich zaznaczonych osób.",
+          },
+          {
+            label: "Serduszka i pokrycie",
+            value: `${stats.sharedFavs.length} ♥`,
+            sub: `Pokrycie: ${coverageValue} · Max przerwa: ${stats.longestGapDays} dni`,
+            tooltip: `Ulubione u wszystkich (${favTip}). Pokrycie = udział wspólnych seansów w bibliotece osoby (${coverageSub}).`,
+          },
+        ];
+        document.getElementById("kpi-grid").innerHTML = kpis.map((kpi) => `
+          <div class="card kpi-card" data-tooltip="${esc(kpi.tooltip)}">
+            <div class="kpi-label">${esc(kpi.label)}</div>
+            <div class="kpi-value">${esc(kpi.value)}</div>
+            <div class="kpi-sub">${esc(kpi.sub)}</div>
+          </div>
+        `).join("");
+
+
+        const quadrant = stats.quadrants;
+        document.getElementById("quad-grid").innerHTML = [
+          ["Hity (≥8)", quadrant.shared_hits],
+          ["Gnioty (≤4)", quadrant.shared_flops],
+          ["Rozjazdy (≥3)", quadrant.controversies],
+          ["Środek", quadrant.middle],
+        ].map(([label, number]) => `<div class="quad-item"><div class="q-num">${number}</div><div class="q-lbl">${label}</div></div>`).join("");
+
+        document.getElementById("dist-hint").textContent = users
+          .map((user) => `${user}: ${stats.byUserRatings[user].mean.toFixed(2)} (σ=${stats.byUserRatings[user].std.toFixed(2)})`)
+          .join(" · ");
+
+        document.getElementById("profile-pills").innerHTML = users.map((user) => {
+          const coverageRow = coverageByUser[user] || { total: 0, pct: 0 };
+          return `
+            <div class="stat-pill">
+              <strong style="color:${userColor(user)}">${esc(user)}: Razem vs Solo</strong>
+              Wspólne: ${coverageRow.pct.toFixed(1)}% (${stats.totalCount}) · Biblioteka: ${coverageRow.total}
+            </div>
+          `;
+        }).join("");
+
+        document.getElementById("hipster-pills").innerHTML = users.map((user) => {
+          const overall = stats.crowd.overall.by_user[user] || {};
+          return `
+            <div class="stat-pill">
+              <strong style="color:${userColor(user)}">Indeks Hipstera — ${esc(user)}</strong>
+              vs Tłum: ${fmtSigned(overall.vs_community)} · vs Krytycy: ${fmtSigned(overall.vs_critics)}
+            </div>
+          `;
+        }).join("");
+
+        document.getElementById("record-month-hint").textContent =
+          stats.recordMonth ? `Rekord: ${stats.recordMonth.month} (${stats.recordMonth.count})` : "";
+        document.getElementById("era-pills").innerHTML = `
+          <div class="stat-pill">
+            <strong>Średni rok produkcji</strong>
+            ${stats.avgYear ?? "—"} (${stats.oldest?.year ?? "?"} – ${stats.newest?.year ?? "?"})
+          </div>
+          <div class="stat-pill">
+            <strong>Najstarszy / Najnowszy</strong>
+            ${esc(stats.oldest?.title ?? "—")} / ${esc(stats.newest?.title ?? "—")}
+          </div>
+        `;
+
+        renderMiniList("age-buckets-list", stats.ageBuckets.map((bucket) => ({ title: bucket.label, ...bucket })), (bucket) =>
+          `${bucket.count} tyt. · śr. ${fmtRate(bucket.avg_rate, 2)}`
+        );
+        renderMiniList("chapters-list", stats.chapters.map((chapter) => ({
+          title: `Rozdział ${chapter.index}: ${chapter.date_from} → ${chapter.date_to}`,
+          ...chapter,
+        })), (chapter) =>
+          `${chapter.count} tyt. · śr. ${fmtRate(chapter.avg_rate, 2)}${chapter.best_title ? ` · hit: ${chapter.best_title.title}` : ""}`
+        );
+
+        const pairwiseSection = document.getElementById("pairwise-section");
+        if (users.length > 2) {
+          pairwiseSection.style.display = "block";
+          renderMiniList("pairwise-list", stats.pairwise.map((pair) => ({
+            title: `${pair.user_a} × ${pair.user_b}`,
+            ...pair,
+          })), (pair) => `Zgodność: ${pair.agreement_pct.toFixed(1)}% · r=${pair.pearson_r != null ? pair.pearson_r.toFixed(2) : "—"} (${pair.rated_count} tyt.)`);
+        } else {
+          pairwiseSection.style.display = "none";
+        }
+
+        renderPeople(stats, users);
+
+        // Posters & recommendation sections
+        renderPosterCards("top-hits-grid", stats.top3, "hit", users);
+        renderPosterCards("disagreements-grid", stats.disagreements3, "disagreement", users);
+        document.getElementById("hearts-hint").textContent = `${stats.sharedFavs.length} wspólnych`;
+        renderPosterCards("shared-hearts-grid", stats.sharedFavs.slice(0, 6), "hit", users);
+        renderMiniList("hidden-gems-list", stats.hiddenGems, (item) =>
+          `Wy: ${fmtRate(stats.itemAvg(item), 1)} · Społ: ${fmtRate(item.community_rate, 1)}`
+        );
+        renderMiniList("overhyped-list", stats.overhyped, (item) =>
+          `Wy: ${fmtRate(stats.itemAvg(item), 1)} · Społ: ${fmtRate(item.community_rate, 1)}`
+        );
+        renderRecommendations(users);
+
+
+        // Screen time, cinema and watchlist
+        document.getElementById("cinema-hint").textContent =
+          `${stats.movieMinutes} min filmów · ${stats.seriesCount} seriali osobno`;
+        document.getElementById("cinema-pills").innerHTML = `
+          <div class="stat-pill">
+            <strong>Łączny czas filmów</strong>
+            ${stats.movieMinutes ? `${(stats.movieMinutes / 60).toFixed(1)} h (${(stats.movieMinutes / 1440).toFixed(1)} dnia)` : "—"}
+          </div>
+          <div class="stat-pill">
+            <strong>Seanse kinowe</strong>
+            ${stats.cinema.titles_with_cinema} z ${stats.totalCount} tytułów (${stats.cinema.pct.toFixed(1)}%)
+          </div>
+          ${users.map((user) => `
+            <div class="stat-pill">
+              <strong style="color:${userColor(user)}">${esc(user)} w kinie</strong>
+              ${stats.cinema.by_user[user] || 0} ${pluralPl(stats.cinema.by_user[user] || 0, "seans", "seanse", "seansów")}
+            </div>
+          `).join("")}
+        `;
+        renderMiniList("cinema-outings-list", stats.cinema.shared_outings, (outing) =>
+          `${esc((outing.users || []).join(" + "))} · ${outing.date || "—"}`
+        );
+
+        const opinionItems = activeTitles
+          .filter((item) => users.some((user) => item.by_user?.[user]?.comment || item.by_user?.[user]?.favorite))
+          .sort((a, b) => ((stats.itemSpread(b) ?? 0) - (stats.itemSpread(a) ?? 0)) || String(a.title).localeCompare(String(b.title), "pl"));
+        const opinionsElement = document.getElementById("opinions-list");
+        if (!opinionItems.length) {
+          opinionsElement.innerHTML = `<li class="empty">Brak komentarzy lub serduszek przy wspólnych tytułach.</li>`;
+        } else {
+          opinionsElement.innerHTML = opinionItems.slice(0, 8).map((item) => {
+            const details = users.map((user) => {
+              const record = item.by_user?.[user] || {};
+              const heart = record.favorite ? " ♥" : "";
+              const comment = record.comment ? ` — „${esc(record.comment)}”` : "";
+              return `<span style="color:${userColor(user)}">${esc(user)}${heart}:</span> ${record.rate ?? "—"}${comment}`;
+            }).join("<br>");
+            return `
+              <li class="mini-item" style="align-items:flex-start;">
+                <span class="mini-item-title" title="${esc(item.title)}">${esc(item.title)}${item.year ? ` (${item.year})` : ""}</span>
+                <span class="mini-item-meta" style="white-space:normal;text-align:right;">${details}</span>
+              </li>
+            `;
+          }).join("");
+        }
+
+        document.getElementById("watchlist-hint").textContent =
+          `tytuły obecne na watchliście wszystkich zaznaczonych osób (${stats.watchlist.shared_count})`;
+        const watchlistElement = document.getElementById("watchlist-list");
+        if (!stats.watchlist.shared.length) {
+          watchlistElement.innerHTML = `<li class="empty">Brak wspólnych tytułów na watchliście zaznaczonych osób.</li>`;
+        } else {
+          watchlistElement.innerHTML = stats.watchlist.shared.slice(0, 12).map((item) => `
+            <li class="mini-item">
+              <span class="watchlist-item">
+                <img class="watchlist-thumb" src="${esc(item.poster_url || FALLBACK_POSTER)}" alt="${esc(item.title)}" loading="lazy" onerror="this.onerror=null;this.src='${FALLBACK_POSTER}';" />
+                <span class="mini-item-title" title="${esc(item.title)}">${esc(item.title)}${item.year ? ` (${item.year})` : ""}</span>
+              </span>
+              <span class="mini-item-meta">
+                <span class="badge">${itemType(item) === "movie" ? "Film" : "Serial"}</span>
+                <span class="pill-comm">Społ: ${fmtRate(item.community_rate, 1)}</span>
+              </span>
+            </li>
+          `).join("");
+        }
+
+        renderTagMiniList("genre-pills", stats.genres.most, (entry) =>
+          `${entry.count} tyt. · śr. ${fmtRate(entry.avg_rate, 2)}`
+        );
+        renderTagMiniList("country-pills", stats.countries.most, (entry) =>
+          `${entry.count} tyt. · śr. ${fmtRate(entry.avg_rate, 2)}`
+        );
+        document.getElementById("countries-hint").textContent =
+          stats.countries.most.length ? `najczęściej: ${stats.countries.most[0].name}` : "brak danych";
+        document.getElementById("awards-hint").textContent =
+          `${stats.awards.count} nagrodzonych/festiwalowych tytułów (${stats.awards.pct.toFixed(1)}%)`;
+        const awardsPills = [
+          `<div class="stat-pill"><strong>Nagrodzone tytuły</strong>${stats.awards.count} z ${stats.totalCount}</div>`,
+          `<div class="stat-pill"><strong>Udział</strong>${stats.awards.pct.toFixed(1)}% wspólnych seansów</div>`,
+        ];
+        if (stats.awards.most_watched.length) {
+          awardsPills.push(`<div class="stat-pill"><strong>Top nagroda</strong>${esc(stats.awards.most_watched[0].name)} (${stats.awards.most_watched[0].count})</div>`);
+        }
+        document.getElementById("awards-pills").innerHTML = awardsPills.join("");
+        renderMiniList("awards-list", stats.awards.titles.map((item) => ({
+          title: item.title,
+          ...item,
+        })), (item) => `${tagsOf(item, "awards").slice(0, 2).map(esc).join(", ") || "—"}`);
+
+
+        document.getElementById("decade-hint").textContent =
+          stats.decades.length ? `${stats.decades[0].decade} – ${stats.decades[stats.decades.length - 1].decade}` : "brak danych";
+
+        renderCharts(stats, users);
+        renderTable(activeTitles, users);
+      }
+
+      function renderAll() {
+        renderHeader();
+        renderTeamControls();
+        renderDashboard();
+      }
+
+      // Controls
+      document.getElementById("date-diff-group").addEventListener("click", (event) => {
+        const button = event.target.closest("button[data-diff]");
+        if (!button) return;
+        state.dateDiffFilter = button.dataset.diff;
+        document.querySelectorAll("#date-diff-group .btn").forEach((element) => element.classList.remove("active"));
+        button.classList.add("active");
+        renderDashboard();
+      });
+
+      document.getElementById("search-input").addEventListener("input", (event) => {
+        state.searchQuery = event.target.value;
+        renderTable(filterByDateDiff(sharedItems(selectedUsers()), selectedUsers()), selectedUsers());
+      });
+
+      document.getElementById("filter-group").addEventListener("click", (event) => {
+        const button = event.target.closest("button[data-filter]");
+        if (!button) return;
+        state.activeFilter = button.dataset.filter;
+        document.querySelectorAll("#filter-group .btn").forEach((element) => element.classList.remove("active"));
+        button.classList.add("active");
+        renderTable(filterByDateDiff(sharedItems(selectedUsers()), selectedUsers()), selectedUsers());
+      });
+
+      // Initial paint
+      const initialRange = meta.date_from || meta.date_to
+        ? `${meta.date_from || "początek"} → ${meta.date_to || "dziś"}`
+        : "Cały okres";
+      document.getElementById("report-subtitle").textContent = `Okres: ${initialRange}`;
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
+

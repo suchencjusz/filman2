@@ -197,6 +197,65 @@ class FilmWebUserWatchlist(BaseModel):
 
 
 #
+# FILMWEB EXPORT
+#
+
+
+class FilmWebExportTags(BaseModel):
+    """Grouped media tags used by the watched/watchlist export payload."""
+
+    actors: list[str] = Field(default_factory=list)
+    directors: list[str] = Field(default_factory=list)
+    genres: list[str] = Field(default_factory=list)
+    countries: list[str] = Field(default_factory=list)
+    awards: list[str] = Field(default_factory=list)
+    by_type: dict[str, list[str]] = Field(default_factory=dict)
+
+
+class FilmWebWatchedExportItem(FilmWebMediaBase):
+    """Single watched title with full media metadata and the user's own fields."""
+
+    type: str = "movie"
+    media_type: str | None = None
+    end_year: int | None = None
+    other_year: int | None = None
+    duration: int | None = None
+    tags: FilmWebExportTags = Field(default_factory=FilmWebExportTags)
+    user_rate: int | None = None
+    user_comment: str | None = None
+    comment: str | None = None
+    favorite: bool | None = None
+    seen_in_cinema: bool = False
+    date_watched: datetime | None = None
+    model_config = ConfigDict(from_attributes=True)
+
+
+class FilmWebWatchlistExportItem(FilmWebMediaBase):
+    """Single watchlist title exported for a user."""
+
+    type: str = "movie"
+    media_type: str | None = None
+    end_year: int | None = None
+    duration: int | None = None
+    tags: FilmWebExportTags = Field(default_factory=FilmWebExportTags)
+    priority: int | None = None
+    date: datetime | None = None
+    model_config = ConfigDict(from_attributes=True)
+
+
+class FilmWebWatchedExport(BaseModel):
+    """Backward-compatible watched export payload with optional full metadata."""
+
+    movies: list[FilmWebWatchedExportItem] = Field(default_factory=list)
+    series: list[FilmWebWatchedExportItem] = Field(default_factory=list)
+    items: list[FilmWebWatchedExportItem] = Field(default_factory=list)
+    watchlist: list[FilmWebWatchlistExportItem] = Field(default_factory=list)
+    total_movies: int
+    total_series: int
+    model_config = ConfigDict(from_attributes=True)
+
+
+#
 # TASKS
 #
 

@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import case, func, or_
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from . import models, schemas
 
@@ -540,6 +540,61 @@ def get_user_watched(
 
     query = db.query(models.FilmWebUserWatched).filter(
         models.FilmWebUserWatched.filmweb_id == user_mapping.filmweb_id
+    )
+    if media_type is not None:
+        query = query.join(models.FilmWebMedia).filter(models.FilmWebMedia.media_type == media_type)
+
+    return query.all()
+
+
+def get_user_watched_with_media(
+    db: Session,
+    user_id: int | None = None,
+    filmweb_id: str | None = None,
+    discord_id: int | None = None,
+    media_type: str | None = None,
+) -> list[models.FilmWebUserWatched] | None:
+    """Load a user's watched rows with media and tags eagerly loaded.
+
+    ``selectinload`` avoids the N+1 query problem when exporting hundreds of
+    titles (one query for watched rows, one for media, one for tags) on both
+    MariaDB and SQLite.
+    """
+    user_mapping = get_filmweb_user_mapping(db, user_id, filmweb_id, discord_id)
+    if user_mapping is None:
+        return None
+
+    query = (
+        db.query(models.FilmWebUserWatched)
+        .options(
+            joinedload(models.FilmWebUserWatched.media).selectinload(models.FilmWebMedia.tags)
+        )
+        .filter(models.FilmWebUserWatched.filmweb_id == user_mapping.filmweb_id)
+    )
+    if media_type is not None:
+        query = query.join(models.FilmWebMedia).filter(models.FilmWebMedia.media_type == media_type)
+
+    return query.all()
+
+
+def get_user_watchlist_with_media(
+    db: Session,
+    user_id: int | None = None,
+    filmweb_id: str | None = None,
+    discord_id: int | None = None,
+    media_type: str | None = None,
+) -> list[models.FilmWebUserWatchlist] | None:
+    """Load a user's watchlist rows with media and tags eagerly loaded."""
+    user_mapping = get_filmweb_user_mapping(db, user_id, filmweb_id, discord_id)
+    if user_mapping is None:
+        return None
+
+    query = (
+        db.query(models.FilmWebUserWatchlist)
+        .options(
+            joinedload(models.FilmWebUserWatchlist.media).selectinload(models.FilmWebMedia.tags)
+        )
+        .filter(models.FilmWebUserWatchlist.filmweb_id == user_mapping.filmweb_id)
     )
     if media_type is not None:
         query = query.join(models.FilmWebMedia).filter(models.FilmWebMedia.media_type == media_type)

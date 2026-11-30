@@ -295,3 +295,82 @@ def test_watched_stale_rotation_endpoint(test_client: TestClient):
     refreshed = test_client.get("/filmweb/watched/user_fw_stale/628")
     assert refreshed.json()["rate"] == 10
     assert refreshed.json()["comment"] is None
+
+
+def test_export_includes_full_metadata_tags_and_watchlist(test_client: TestClient):
+    _create_user_with_mapping(test_client, 556677889, "user_fw_export")
+
+    media_payload = {
+        "id": 777001,
+        "media_type": "film",
+        "title": "Metadane Export",
+        "original_title": "Metadata Export",
+        "year": 2022,
+        "end_year": None,
+        "duration": 123,
+        "poster_url": "/00/77/70/1_1.$.jpg",
+        "community_rate": 7.4,
+        "community_votes": 1000,
+        "critics_rate": 7.9,
+        "critics_votes": 50,
+        "tags": [
+            {"type": "actor", "external_id": 11, "name": "Aktor Export"},
+            {"type": "director", "external_id": 12, "name": "Reżyser Export"},
+            {"type": "genre", "external_id": 13, "name": "Dramat"},
+            {"type": "country", "external_id": 14, "name": "Polska"},
+            {"type": "award", "external_id": 15, "name": "Oscar"},
+        ],
+    }
+    assert test_client.post("/filmweb/media", json=media_payload).status_code == 200
+
+    watched_payload = {
+        "id_media": 777001,
+        "filmweb_id": "user_fw_export",
+        "media_type": "film",
+        "title": "Metadane Export",
+        "date": "2026-01-10T20:00:00",
+        "rate": 9,
+        "comment": "Bardzo dobry",
+        "favorite": True,
+        "seen_in_cinema": True,
+    }
+    assert test_client.post("/filmweb/watched", json=watched_payload).status_code == 200
+
+    watchlist_payload = {
+        "id_media": 777002,
+        "filmweb_id": "user_fw_export",
+        "media_type": "film",
+        "title": "Na Później",
+        "year": 2025,
+        "priority": 1,
+        "date": "2026-02-01T10:00:00",
+    }
+    assert test_client.post("/filmweb/watchlist", json=watchlist_payload).status_code == 200
+
+    export = test_client.get(
+        "/filmweb/user/watched/export", params={"filmweb_id": "user_fw_export"}
+    )
+    assert export.status_code == 200
+    data = export.json()
+
+    assert data["total_movies"] == 1
+    assert data["total_series"] == 0
+    assert data["total_watchlist"] == 1
+    assert len(data["items"]) == 1
+
+    movie = data["movies"][0]
+    assert movie["original_title"] == "Metadata Export"
+    assert movie["duration"] == 123
+    assert movie["community_votes"] == 1000
+    assert movie["critics_votes"] == 50
+    assert movie["seen_in_cinema"] is True
+    assert movie["tags"]["actors"] == ["Aktor Export"]
+    assert movie["tags"]["directors"] == ["Reżyser Export"]
+    assert movie["tags"]["genres"] == ["Dramat"]
+    assert movie["tags"]["countries"] == ["Polska"]
+    assert movie["tags"]["awards"] == ["Oscar"]
+    assert movie["user_comment"] == "Bardzo dobry"
+
+    assert data["watchlist"][0]["title"] == "Na Później"
+    assert data["watchlist"][0]["priority"] == 1
+
