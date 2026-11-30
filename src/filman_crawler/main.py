@@ -18,7 +18,7 @@ from filman_crawler.tasks.scrap_user_watched_series import Scraper as user_watch
 from filman_crawler.tasks.utils import DEFAULT_TIMEOUT, SERVER_HEADERS, Tasks
 from filman_server.database.schemas import Task, TaskStatus, TaskTypes
 
-LOG_LEVEL = os.environ.get("LOG_LEVEL", "WARNING")
+LOG_LEVEL = os.environ.get("LOG_LEVEL", "DEBUG")
 logging.basicConfig(
     level=LOG_LEVEL,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",

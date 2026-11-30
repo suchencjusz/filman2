@@ -25,7 +25,8 @@ RUN apk update && apk add --no-cache \
     libffi-dev \
     openssl-dev \
     mariadb-dev \
-    build-base
+    build-base \
+    tzdata
 
 WORKDIR /src/filman_discord
 

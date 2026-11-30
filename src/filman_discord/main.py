@@ -112,7 +112,6 @@ async def notifications_task(app: lightbulb.BotApp) -> None:
         filmweb_id: str,
         media_type: str,
         media_id: str,
-        task_created=None,
     ) -> None:
         final_status = "completed"
         try:
@@ -161,7 +160,7 @@ async def notifications_task(app: lightbulb.BotApp) -> None:
                 data = await resp2.json()
 
             media = data[media_key]
-            if should_wait_for_metadata(media, task_created):
+            if should_wait_for_metadata(media):
                 logging.info(
                     f"Metadata not ready for {filmweb_id}/{media_id}; requeueing notification"
                 )
@@ -281,7 +280,6 @@ async def notifications_task(app: lightbulb.BotApp) -> None:
             filmweb_id,
             media_type,
             media_id,
-            task.get("task_created"),
         )
 
 

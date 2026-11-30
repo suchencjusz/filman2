@@ -1,47 +1,27 @@
-import datetime
-import logging
+import re
 
-METADATA_WAIT_SECONDS = 600
-
-
-def _parse_datetime(value) -> datetime.datetime | None:
-    if isinstance(value, datetime.datetime):
-        return value
-    if not isinstance(value, str):
-        return None
-    try:
-        return datetime.datetime.fromisoformat(value)
-    except ValueError:
-        return None
+# Base FilmWebMedia rows are created as "Media #<id>" placeholders by
+# filman_server.database.crud._ensure_base_media before the crawler fills them in.
+_STUB_TITLE_PATTERN = re.compile(r"^Media #\d+$")
 
 
-def should_wait_for_metadata(
-    media: dict,
-    task_created,
-    now: datetime.datetime | None = None,
-    timeout_seconds: int = METADATA_WAIT_SECONDS,
-) -> bool:
-    """Return True when a notification should wait for crawler metadata."""
+def _has_stub_title(media: dict) -> bool:
+    title = media.get("title")
+    return isinstance(title, str) and _STUB_TITLE_PATTERN.match(title) is not None
+
+
+def should_wait_for_metadata(media: dict) -> bool:
+    """Return True while a notification has to wait for crawler metadata.
+
+    There is no timeout: the task is requeued until the media record contains the
+    full metadata fetched by the crawler, i.e. ``metadata_updated_at`` is set and the
+    title is a real one instead of the ``Media #<id>`` stub.
+    """
     if not isinstance(media, dict):
         return False
 
-    if media.get("metadata_updated_at") is not None or media.get("year") is not None:
-        return False
+    if media.get("metadata_updated_at") is None:
+        return True
 
-    created = _parse_datetime(task_created)
-    if created is None:
-        return False
+    return _has_stub_title(media)
 
-    now = now or datetime.datetime.now(tz=created.tzinfo)
-    if now.tzinfo is None and created.tzinfo is not None:
-        now = now.replace(tzinfo=created.tzinfo)
-    elif now.tzinfo is not None and created.tzinfo is None:
-        now = now.replace(tzinfo=None)
-
-    try:
-        elapsed = (now - created).total_seconds()
-    except TypeError:
-        logging.warning("Could not compare task_created with current time")
-        return False
-
-    return elapsed < timeout_seconds

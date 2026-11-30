@@ -182,6 +182,179 @@ def test_watched_scraper_does_not_queue_fresh_metadata(
     tasks.update_task_status.assert_called_once_with(7, TaskStatus.COMPLETED)
 
 
+WATCHED_SCRAPERS_ARGNAMES = (
+    "scraper_class",
+    "module",
+    "items_argument",
+    "media_type",
+    "notification_media_type",
+    "scrap_task_type",
+)
+
+WATCHED_SCRAPERS = [
+    (
+        WatchedMoviesScraper,
+        "filman_crawler.tasks.scrap_user_watched_movies",
+        "movies_watched",
+        "film",
+        "movie",
+        TaskTypes.SCRAP_FILMWEB_MOVIE,
+    ),
+    (
+        WatchedSeriesScraper,
+        "filman_crawler.tasks.scrap_user_watched_series",
+        "series_watched",
+        "serial",
+        "series",
+        TaskTypes.SCRAP_FILMWEB_SERIES,
+    ),
+]
+
+
+def _watched_scraper(
+    monkeypatch,
+    scraper_class,
+    module,
+    *,
+    add_watched=True,
+    fresh_metadata=False,
+    notification_sent=True,
+):
+    filmweb = MagicMock()
+    filmweb.add_watched.return_value = add_watched
+    filmweb.has_fresh_metadata.return_value = fresh_metadata
+    tasks = MagicMock()
+    tasks.update_task_status.return_value = True
+    notifications = MagicMock()
+    notifications.send_notification.return_value = notification_sent
+    monkeypatch.setattr(f"{module}.FilmWeb", MagicMock(return_value=filmweb))
+    monkeypatch.setattr(f"{module}.Tasks", MagicMock(return_value=tasks))
+    monkeypatch.setattr(f"{module}.DiscordNotifications", MagicMock(return_value=notifications))
+
+    scraper = scraper_class(headers={}, endpoint_url="http://server")
+    monkeypatch.setattr(scraper, "_sync_watchlist", lambda filmweb_id, filmweb_user_id: None)
+    return scraper, filmweb, tasks, notifications
+
+
+@pytest.mark.parametrize(
+    WATCHED_SCRAPERS_ARGNAMES,
+    WATCHED_SCRAPERS,
+)
+def test_watched_scraper_queues_scrap_and_notification_matrix(
+    monkeypatch,
+    scraper_class,
+    module,
+    items_argument,
+    media_type,
+    notification_media_type,
+    scrap_task_type,
+):
+    scraper, filmweb, tasks, notifications = _watched_scraper(monkeypatch, scraper_class, module)
+    watched = FilmWebUserWatchedCreate(id_media=628, filmweb_id="user", media_type=media_type)
+    kwargs = {
+        "filmweb_id": "user",
+        "filmweb_user_id": 123,
+        "first_time_scrap": False,
+        "task_id": 7,
+        items_argument: [watched],
+    }
+
+    # stale metadata + incremental scrap -> media scrap task and notification
+    assert scraper.update_data(**kwargs) is True
+    queued = tasks.create_task.call_args.args[0]
+    assert queued.task_type == scrap_task_type
+    assert queued.task_job == "628"
+    assert queued.task_status == TaskStatus.QUEUED
+    notifications.send_notification.assert_called_once_with(
+        filmweb_id="user",
+        media_type=notification_media_type,
+        media_id=628,
+    )
+
+    # fresh metadata + incremental scrap -> notification only
+    tasks.create_task.reset_mock()
+    notifications.send_notification.reset_mock()
+    filmweb.has_fresh_metadata.return_value = True
+    assert scraper.update_data(**kwargs) is True
+    tasks.create_task.assert_not_called()
+    notifications.send_notification.assert_called_once()
+
+    # stale metadata + first full scrap -> media scrap task only
+    tasks.create_task.reset_mock()
+    notifications.send_notification.reset_mock()
+    filmweb.has_fresh_metadata.return_value = False
+    assert scraper.update_data(**{**kwargs, "first_time_scrap": True}) is True
+    tasks.create_task.assert_called_once()
+    notifications.send_notification.assert_not_called()
+    tasks.update_task_status.assert_called_with(7, TaskStatus.COMPLETED)
+
+
+@pytest.mark.parametrize(
+    WATCHED_SCRAPERS_ARGNAMES,
+    WATCHED_SCRAPERS,
+)
+def test_watched_scraper_skips_queueing_when_watched_fails(
+    monkeypatch,
+    scraper_class,
+    module,
+    items_argument,
+    media_type,
+    notification_media_type,
+    scrap_task_type,
+):
+    scraper, _, tasks, notifications = _watched_scraper(
+        monkeypatch, scraper_class, module, add_watched=False
+    )
+    watched = FilmWebUserWatchedCreate(id_media=628, filmweb_id="user", media_type=media_type)
+
+    assert (
+        scraper.update_data(
+            filmweb_id="user",
+            filmweb_user_id=123,
+            first_time_scrap=False,
+            task_id=7,
+            **{items_argument: [watched]},
+        )
+        is True
+    )
+    tasks.create_task.assert_not_called()
+    notifications.send_notification.assert_not_called()
+    tasks.update_task_status.assert_called_once_with(7, TaskStatus.COMPLETED)
+
+
+@pytest.mark.parametrize(
+    WATCHED_SCRAPERS_ARGNAMES,
+    WATCHED_SCRAPERS,
+)
+def test_watched_scraper_survives_failing_notification(
+    monkeypatch,
+    scraper_class,
+    module,
+    items_argument,
+    media_type,
+    notification_media_type,
+    scrap_task_type,
+):
+    scraper, _, tasks, notifications = _watched_scraper(
+        monkeypatch, scraper_class, module, notification_sent=False
+    )
+    watched = FilmWebUserWatchedCreate(id_media=628, filmweb_id="user", media_type=media_type)
+
+    assert (
+        scraper.update_data(
+            filmweb_id="user",
+            filmweb_user_id=123,
+            first_time_scrap=False,
+            task_id=7,
+            **{items_argument: [watched]},
+        )
+        is True
+    )
+    notifications.send_notification.assert_called_once()
+    tasks.create_task.assert_called_once()
+    tasks.update_task_status.assert_called_once_with(7, TaskStatus.COMPLETED)
+
+
 def test_stuck_task_recovery_uses_dedicated_endpoint():
     session = MagicMock(spec=requests.Session)
     session.get.return_value = MagicMock(status_code=200)

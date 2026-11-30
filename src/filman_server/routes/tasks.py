@@ -34,6 +34,19 @@ def create_task(task: schemas.TaskCreate, db: Session = Depends(get_db)):
     return db_task
 
 
+@tasks_router.get(
+    "/summary",
+    response_model=schemas.TaskSummary,
+    summary="Get tasks summary",
+    description="Get task statistics, currently running and queued tasks, and oldest/newest tasks",
+)
+def get_tasks_summary(
+    limit: int = Query(3, ge=1, le=20),
+    db: Session = Depends(get_db),
+):
+    return crud.get_tasks_summary(db, limit=limit)
+
+
 @tasks_router.head(
     "/get/to_do",
     summary="Check if is any task to do",

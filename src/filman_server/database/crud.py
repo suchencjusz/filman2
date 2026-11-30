@@ -2,7 +2,7 @@ import logging
 import os
 from datetime import datetime, timedelta
 
-from sqlalchemy import case, or_
+from sqlalchemy import case, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -70,15 +70,23 @@ def get_user_destinations_channels(
     user_id: int | None,
     discord_user_id: int | None,
 ) -> list[int]:
-    query = db.query(models.DiscordGuilds.discord_channel_id).join(
-        models.DiscordDestinations,
-        models.DiscordDestinations.discord_guild_id == models.DiscordGuilds.discord_guild_id,
-    )
-    if user_id:
-        query = query.filter(models.DiscordDestinations.user_id == user_id)
-    if discord_user_id:
-        query = query.filter(models.DiscordDestinations.discord_user_id == discord_user_id)
-    return [channel_id for (channel_id,) in query.all()]
+    # DiscordDestinations has no discord_user_id column, so the discord id has to be
+    # resolved through the users table first (see get_user_destinations).
+    user = get_user(db, user_id, None, discord_user_id)
+
+    if user is None:
+        return []
+
+    return [
+        channel_id
+        for (channel_id,) in db.query(models.DiscordGuilds.discord_channel_id)
+        .join(
+            models.DiscordDestinations,
+            models.DiscordDestinations.discord_guild_id == models.DiscordGuilds.discord_guild_id,
+        )
+        .filter(models.DiscordDestinations.user_id == user.id)
+        .all()
+    ]
 
 
 # It is used to check if user is in discord guild only for that!
@@ -879,3 +887,233 @@ def update_old_tasks(db: Session, minutes: int = 30):
     db.commit()
 
     return True
+
+
+def get_tasks_summary(db: Session, limit: int = 3) -> dict:
+    """Return aggregated task statistics, queue health and ghost-task diagnostics."""
+    now = datetime.now()
+
+    status_counts: dict[str, int] = {}
+    for status, count in (
+        db.query(models.Task.task_status, func.count(models.Task.task_id))
+        .group_by(models.Task.task_status)
+        .all()
+    ):
+        if status is not None:
+            status_counts[str(status)] = int(count)
+
+    type_counts: dict[str, int] = {}
+    for task_type, count in (
+        db.query(models.Task.task_type, func.count(models.Task.task_id))
+        .group_by(models.Task.task_type)
+        .all()
+    ):
+        if task_type is not None:
+            type_counts[str(task_type)] = int(count)
+
+    for status in schemas.TaskStatus:
+        status_counts.setdefault(status.value, 0)
+    for task_type in schemas.TaskTypes:
+        type_counts.setdefault(task_type.value, 0)
+
+    running = (
+        db.query(models.Task)
+        .filter(models.Task.task_status == schemas.TaskStatus.RUNNING)
+        .order_by(models.Task.task_created.asc(), models.Task.task_id.asc())
+        .all()
+    )
+    queued = (
+        db.query(models.Task)
+        .filter(models.Task.task_status == schemas.TaskStatus.QUEUED)
+        .order_by(models.Task.task_created.asc(), models.Task.task_id.asc())
+        .all()
+    )
+    oldest = (
+        db.query(models.Task)
+        .order_by(models.Task.task_created.asc(), models.Task.task_id.asc())
+        .limit(limit)
+        .all()
+    )
+    newest = (
+        db.query(models.Task)
+        .order_by(models.Task.task_created.desc(), models.Task.task_id.desc())
+        .limit(limit)
+        .all()
+    )
+
+    active_tasks = running + queued
+    scrap_task_types = {
+        schemas.TaskTypes.SCRAP_FILMWEB_MOVIE.value,
+        schemas.TaskTypes.SCRAP_FILMWEB_SERIES.value,
+    }
+    priority_task_types = {
+        schemas.TaskTypes.SCRAP_FILMWEB_USER_WATCHED_MOVIES.value,
+        schemas.TaskTypes.SCRAP_FILMWEB_USER_WATCHED_SERIES.value,
+    }
+    supported_task_types = scrap_task_types | priority_task_types | {
+        schemas.TaskTypes.SEND_DISCORD_NOTIFICATION.value,
+    }
+
+    active_scrap_jobs = {
+        str(task.task_job) for task in active_tasks if str(task.task_type) in scrap_task_types
+    }
+    active_notifications = [
+        task
+        for task in active_tasks
+        if str(task.task_type) == schemas.TaskTypes.SEND_DISCORD_NOTIFICATION.value
+    ]
+
+    notification_media_ids: set[int] = set()
+    parsed_notifications: list[tuple[models.Task, str, int]] = []
+    for task in active_notifications:
+        parts = str(task.task_job).split(",")
+        if len(parts) != 3:
+            continue
+        _, media_type, media_id_raw = parts
+        try:
+            media_id = int(media_id_raw)
+        except ValueError:
+            continue
+        notification_media_ids.add(media_id)
+        parsed_notifications.append((task, media_type, media_id))
+
+    media_by_id: dict[int, models.FilmWebMedia] = {}
+    if notification_media_ids:
+        media_by_id = {
+            media.id: media
+            for media in db.query(models.FilmWebMedia)
+            .filter(models.FilmWebMedia.id.in_(notification_media_ids))
+            .all()
+        }
+
+    orphan_notifications = 0
+    orphan_notification_examples: list[dict] = []
+    for task, media_type, media_id in parsed_notifications:
+        media = media_by_id.get(media_id)
+        if media is not None and media.metadata_updated_at is not None:
+            continue
+        if str(media_id) in active_scrap_jobs:
+            continue
+        orphan_notifications += 1
+        if len(orphan_notification_examples) < 5:
+            orphan_notification_examples.append(
+                {
+                    "task_id": task.task_id,
+                    "media_id": media_id,
+                    "media_type": media_type,
+                }
+            )
+
+    unscraped_media_ids = [
+        media_id
+        for (media_id,) in db.query(models.FilmWebMedia.id)
+        .filter(models.FilmWebMedia.metadata_updated_at.is_(None))
+        .all()
+    ]
+    unscraped_media_without_task = sum(
+        1 for media_id in unscraped_media_ids if str(media_id) not in active_scrap_jobs
+    )
+    unknown_or_legacy_tasks = sum(
+        1 for task in active_tasks if str(task.task_type) not in supported_task_types
+    )
+
+    stuck_threshold = now - timedelta(minutes=15)
+    stuck_running = [
+        task
+        for task in running
+        if task.task_started is not None and task.task_started < stuck_threshold
+    ]
+    stuck_running_count = len(stuck_running)
+    stuck_running_longest_seconds = (
+        int(max((now - task.task_started).total_seconds() for task in stuck_running))
+        if stuck_running
+        else None
+    )
+
+    priority_queued = [task for task in queued if str(task.task_type) in priority_task_types]
+    scrap_queued = [task for task in queued if str(task.task_type) in scrap_task_types]
+    oldest_priority_created = min(
+        (task.task_created for task in priority_queued if task.task_created is not None),
+        default=None,
+    )
+    oldest_scrap_created = min(
+        (task.task_created for task in scrap_queued if task.task_created is not None),
+        default=None,
+    )
+    oldest_queued_priority_age_seconds = (
+        int((now - oldest_priority_created).total_seconds()) if oldest_priority_created else None
+    )
+    oldest_queued_scrap_age_seconds = (
+        int((now - oldest_scrap_created).total_seconds()) if oldest_scrap_created else None
+    )
+
+    completed_last_15m = (
+        db.query(func.count(models.Task.task_id))
+        .filter(
+            models.Task.task_status == schemas.TaskStatus.COMPLETED,
+            models.Task.task_finished >= now - timedelta(minutes=15),
+        )
+        .scalar()
+        or 0
+    )
+    completed_last_60m = (
+        db.query(func.count(models.Task.task_id))
+        .filter(
+            models.Task.task_status == schemas.TaskStatus.COMPLETED,
+            models.Task.task_finished >= now - timedelta(minutes=60),
+        )
+        .scalar()
+        or 0
+    )
+
+    if completed_last_15m > 0:
+        tasks_per_minute = round(completed_last_15m / 15.0, 2)
+    elif completed_last_60m > 0:
+        tasks_per_minute = round(completed_last_60m / 60.0, 2)
+    else:
+        tasks_per_minute = 0.0
+
+    queued_count = len(queued)
+    eta_minutes = (
+        round(queued_count / tasks_per_minute, 1)
+        if queued_count > 0 and tasks_per_minute > 0
+        else None
+    )
+    stalled = queued_count > 0 and len(running) == 0 and completed_last_15m == 0
+
+    recent_errors = (
+        db.query(models.Task)
+        .filter(models.Task.task_status == schemas.TaskStatus.ERROR)
+        .order_by(models.Task.task_created.desc(), models.Task.task_id.desc())
+        .limit(3)
+        .all()
+    )
+
+    return {
+        "total": db.query(models.Task).count(),
+        "by_status": status_counts,
+        "by_type": type_counts,
+        "running": running,
+        "queued": queued,
+        "oldest": oldest,
+        "newest": newest,
+        "ghost_tasks": {
+            "orphan_notifications": orphan_notifications,
+            "orphan_notification_examples": orphan_notification_examples,
+            "unscraped_media_without_task": unscraped_media_without_task,
+            "unknown_or_legacy_tasks": unknown_or_legacy_tasks,
+        },
+        "health": {
+            "stuck_running_count": stuck_running_count,
+            "stuck_running_longest_seconds": stuck_running_longest_seconds,
+            "oldest_queued_priority_age_seconds": oldest_queued_priority_age_seconds,
+            "oldest_queued_scrap_age_seconds": oldest_queued_scrap_age_seconds,
+            "completed_last_15m": completed_last_15m,
+            "completed_last_60m": completed_last_60m,
+            "tasks_per_minute": tasks_per_minute,
+            "eta_minutes": eta_minutes,
+            "stalled": stalled,
+            "recent_errors": recent_errors,
+        },
+    }
+

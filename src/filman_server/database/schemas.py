@@ -237,6 +237,46 @@ class TaskCreate(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class TaskGhostNotificationExample(BaseModel):
+    task_id: int
+    media_id: int
+    media_type: str
+
+
+class TaskGhostTasks(BaseModel):
+    orphan_notifications: int
+    orphan_notification_examples: list[TaskGhostNotificationExample]
+    unscraped_media_without_task: int
+    unknown_or_legacy_tasks: int
+
+
+class TaskQueueHealth(BaseModel):
+    stuck_running_count: int
+    stuck_running_longest_seconds: int | None = None
+    oldest_queued_priority_age_seconds: int | None = None
+    oldest_queued_scrap_age_seconds: int | None = None
+    completed_last_15m: int
+    completed_last_60m: int
+    tasks_per_minute: float
+    eta_minutes: float | None = None
+    stalled: bool
+    recent_errors: list[Task]
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TaskSummary(BaseModel):
+    total: int
+    by_status: dict[str, int]
+    by_type: dict[str, int]
+    running: list[Task]
+    queued: list[Task]
+    oldest: list[Task]
+    newest: list[Task]
+    ghost_tasks: TaskGhostTasks
+    health: TaskQueueHealth
+    model_config = ConfigDict(from_attributes=True)
+
+
 #
 # UTILS
 #

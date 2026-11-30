@@ -1,9 +1,21 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
 import requests
+
+
+# These checks talk to the live Filmweb API: they need network access, are rate
+# limited and break whenever Filmweb drops an id. They are opt-in so the default
+# test run stays hermetic: `FILMWEB_LIVE_TESTS=1 pytest tests/integration`.
+FILMWEB_LIVE_TESTS = os.environ.get("FILMWEB_LIVE_TESTS", "").strip().lower() in {"1", "true", "yes"}
+
+pytestmark = pytest.mark.skipif(
+    not FILMWEB_LIVE_TESTS,
+    reason="Live Filmweb endpoint check; set FILMWEB_LIVE_TESTS=1 to enable",
+)
 
 
 MOVIE_ID = "734"
