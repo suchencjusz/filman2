@@ -374,3 +374,241 @@ def test_export_includes_full_metadata_tags_and_watchlist(test_client: TestClien
     assert data["watchlist"][0]["title"] == "Na Później"
     assert data["watchlist"][0]["priority"] == 1
 
+
+
+def test_watchlist_sync_removes_titles_deleted_on_filmweb(test_client: TestClient):
+    _create_user_with_mapping(test_client, 667788990, "user_fw_watchlist_sync")
+
+    for media_id, title in ((910001, "Zostaje"), (910002, "Znika")):
+        assert (
+            test_client.post(
+                "/filmweb/watchlist",
+                json={
+                    "id_media": media_id,
+                    "filmweb_id": "user_fw_watchlist_sync",
+                    "media_type": "film",
+                    "title": title,
+                    "year": 2024,
+                },
+            ).status_code
+            == 200
+        )
+
+    sync_resp = test_client.post(
+        "/filmweb/watchlist/sync",
+        json={
+            "filmweb_id": "user_fw_watchlist_sync",
+            "media_type": "film",
+            "media_ids": [910001, 910003],
+        },
+    )
+    assert sync_resp.status_code == 200
+    assert sync_resp.json() == 2
+
+    after_sync = test_client.get("/filmweb/watchlist/user_fw_watchlist_sync", params={"media_type": "film"})
+    assert after_sync.status_code == 200
+    assert {item["id_media"] for item in after_sync.json()} == {910001, 910003}
+
+    suspicious_empty = test_client.post(
+        "/filmweb/watchlist/sync",
+        json={"filmweb_id": "user_fw_watchlist_sync", "media_type": "film", "media_ids": []},
+    )
+    assert suspicious_empty.status_code == 200
+    assert suspicious_empty.json() == 0
+    assert {item["id_media"] for item in test_client.get("/filmweb/watchlist/user_fw_watchlist_sync").json()} == {
+        910001,
+        910003,
+    }
+
+    clear_resp = test_client.post(
+        "/filmweb/watchlist/sync",
+        json={
+            "filmweb_id": "user_fw_watchlist_sync",
+            "media_type": "film",
+            "media_ids": [],
+            "allow_empty": True,
+        },
+    )
+    assert clear_resp.status_code == 200
+    assert test_client.get("/filmweb/watchlist/user_fw_watchlist_sync").json() == []
+
+
+
+@pytest.mark.parametrize(
+    "filmweb_id,discord_id,entity",
+    [
+        ("sucheta348", 771122334, 10099866),
+        ("tirstus", 771122335, 10099867),
+    ],
+)
+def test_watchlist_sync_for_real_usernames_persists_entries_and_tasks(
+    test_client: TestClient,
+    filmweb_id: str,
+    discord_id: int,
+    entity: int,
+):
+    _create_user_with_mapping(test_client, discord_id, filmweb_id)
+
+    response = test_client.post(
+        "/filmweb/watchlist/sync",
+        json={
+            "filmweb_id": filmweb_id,
+            "media_type": "film",
+            "media_ids": [entity],
+            "items": [
+                {
+                    "id_media": entity,
+                    "priority": 2,
+                    "date": "2026-11-29T12:00:00",
+                }
+            ],
+        },
+    )
+    assert response.status_code == 200
+    assert response.json() == 1
+
+    watchlist = test_client.get(f"/filmweb/watchlist/{filmweb_id}", params={"media_type": "film"})
+    assert watchlist.status_code == 200
+    assert len(watchlist.json()) == 1
+    assert watchlist.json()[0]["id_media"] == entity
+    assert watchlist.json()[0]["priority"] == 2
+
+    tasks = test_client.get("/tasks/summary").json()
+    assert tasks["by_type"]["scrap_filmweb_movie"] >= 1
+
+
+
+def test_watchlist_sync_type_isolation_keeps_movies_when_syncing_series(test_client: TestClient):
+    _create_user_with_mapping(test_client, 889900111, "user_fw_type_isolation")
+
+    assert (
+        test_client.post(
+            "/filmweb/watchlist/sync",
+            json={
+                "filmweb_id": "user_fw_type_isolation",
+                "media_type": "film",
+                "media_ids": [920001],
+            },
+        ).status_code
+        == 200
+    )
+    assert (
+        test_client.post(
+            "/filmweb/watchlist/sync",
+            json={
+                "filmweb_id": "user_fw_type_isolation",
+                "media_type": "serial",
+                "media_ids": [920002],
+            },
+        ).status_code
+        == 200
+    )
+
+    films = test_client.get("/filmweb/watchlist/user_fw_type_isolation", params={"media_type": "film"})
+    series = test_client.get("/filmweb/watchlist/user_fw_type_isolation", params={"media_type": "serial"})
+    assert [item["id_media"] for item in films.json()] == [920001]
+    assert [item["id_media"] for item in series.json()] == [920002]
+
+
+def test_watched_upsert_queues_metadata_immediately(test_client: TestClient):
+    _create_user_with_mapping(test_client, 889900112, "user_fw_immediate_queue")
+
+    response = test_client.post(
+        "/filmweb/watched",
+        json={
+            "id_media": 991122334,
+            "filmweb_id": "user_fw_immediate_queue",
+            "media_type": "film",
+            "title": "Media #991122334",
+            "date": "2026-01-10T20:00:00",
+            "rate": 8,
+        },
+    )
+    assert response.status_code == 200
+
+    tasks = test_client.get("/tasks/summary").json()
+    assert tasks["by_type"]["scrap_filmweb_movie"] >= 1
+
+
+def test_reset_metadata_ttl_queues_tracked_titles(test_client: TestClient):
+    _create_user_with_mapping(test_client, 889900113, "user_fw_ttl_reset")
+
+    test_client.post(
+        "/filmweb/media",
+        json={
+            "id": 991122335,
+            "media_type": "film",
+            "title": "Z Metadanymi",
+            "year": 2020,
+            "poster_url": "/poster.jpg",
+            "metadata_updated_at": "2026-01-01T00:00:00",
+        },
+    )
+    test_client.post(
+        "/filmweb/watched",
+        json={
+            "id_media": 991122335,
+            "filmweb_id": "user_fw_ttl_reset",
+            "media_type": "film",
+            "title": "Z Metadanymi",
+            "rate": 8,
+        },
+    )
+
+    reset = test_client.get("/tasks/reset/metadata-ttl")
+    assert reset.status_code == 200
+    assert reset.json() >= 1
+
+    media = test_client.get("/filmweb/media/991122335").json()
+    assert media["metadata_updated_at"] is None
+    tasks = test_client.get("/tasks/summary").json()
+    assert tasks["by_type"]["scrap_filmweb_movie"] >= 1
+
+
+
+def test_full_watchlist_cycle_for_sucheta348_and_tirstus(test_client: TestClient):
+    from filman_reports.summary_service import compute_summary, group_from_exports
+
+    users = {
+        "sucheta348": 881122001,
+        "tirstus": 881122002,
+    }
+    for filmweb_id, discord_id in users.items():
+        _create_user_with_mapping(test_client, discord_id, filmweb_id)
+        test_client.post(
+            "/filmweb/watched",
+            json={
+                "id_media": 930003,
+                "filmweb_id": filmweb_id,
+                "media_type": "film",
+                "title": "Wspólny Obejrzany",
+                "rate": 8,
+            },
+        )
+        for media_type, entity in (("film", 930001), ("serial", 930002)):
+            response = test_client.post(
+                "/filmweb/watchlist/sync",
+                json={
+                    "filmweb_id": filmweb_id,
+                    "media_type": media_type,
+                    "media_ids": [entity],
+                    "items": [{"id_media": entity, "priority": 3}],
+                },
+            )
+            assert response.status_code == 200
+            stored = test_client.get(
+                f"/filmweb/watchlist/{filmweb_id}", params={"media_type": media_type}
+            ).json()
+            assert [item["id_media"] for item in stored] == [entity]
+
+    exports = {
+        filmweb_id: test_client.get(
+            "/filmweb/user/watched/export", params={"filmweb_id": filmweb_id}
+        ).json()
+        for filmweb_id in users
+    }
+    summary = compute_summary(group_from_exports(exports), period="all")
+    self_watchlist = summary["watchlist"]
+    assert self_watchlist["shared_count"] == 2
+    assert {item["id"] for item in self_watchlist["shared"]} == {930001, 930002}
+

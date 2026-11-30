@@ -24,47 +24,34 @@ async def info_basic_command(ctx: lightbulb.SlashContext) -> None:
 
     embed.add_field(
         name="Wersja i ostatnia aktualizacja",
-        value="`1.1.11` - `2026-11-29`",
+        value="`1.2.0` - `2026-11-30`",
     )
 
     embed.add_field(
-        name="Autor",
-        value="`@suchencjusz`",
+        name="Autor / Repozytorium",
+        value="`@suchencjusz` · https://github.com/suchencjusz/filman2",
     )
 
     embed.add_field(
-        name="Repozytorium",
-        value="https://github.com/suchencjusz/filman2",
+        name="🎬 Możliwości bota",
+        value=(
+            "• śledzenie obejrzanych filmów i seriali — sprawdzanie co 10 min\n"
+            "• synchronizacja listy „Chcę zobaczyć” — co 30 min\n"
+            "• powiadomienia o nowych ocenach i komentarzach na Discordzie\n"
+            "• interaktywne raporty HTML/PNG dla 2–5 osób"
+        ),
+        inline=False,
     )
 
     embed.add_field(
-        name="Ostatnie zmiany (1.1.11)",
-        value="w ostatniej aktualizacji dodano/zmieniono:\n",
-    )
-
-    embed.add_field(
-        name="🧑‍🤝‍🧑 N-osobowy silnik podsumowań",
-        value="Raport `/summary` obsługuje teraz dowolną liczbę uczestników (min. 2). Dane tytułów mają strukturę `by_user: {nick: {rate, date, comment, favorite}}` zamiast sztywnych `_a`/`_b`.",
-    )
-
-    embed.add_field(
-        name="📊 Nowe wykresy i filtry (Chart.js)",
-        value="Pasek filtru różnicy dat seansów (ten sam wieczór / tydzień / różne czasy). Wykres Wy vs Społeczność i Krytycy z półprzezroczystym tłem. Dynamiczne kolory uczestników z palety.",
-    )
-
-    embed.add_field(
-        name="📅 Rozdziały historii i Świeżynki vs Wykopaliska",
-        value="Automatyczny podział wspólnej historii seansów przy przerwach > 30 dni. Podział tytułów na 4 koszyki wiekowe (0–1 / 2–5 / 6–15 / 16+ lat).",
-    )
-
-    embed.add_field(
-        name="💬 Komentarze, serduszka i rekomendacje",
-        value="Komentarze wszystkich uczestników widoczne w tabeli. Wspólne i indywidualne serduszka. Sekcja 'Warte nadrobienia' per uczestnik (top 6 tytułów).",
-    )
-
-    embed.add_field(
-        name="📐 Metryki w jednej linii",
-        value="Kafelki i wiersze tabeli używają `flex-wrap: nowrap` — wartości nigdy nie łamią się na dwa wiersze.",
+        name="🆕 Ostatnie zmiany (1.2.0)",
+        value=(
+            "• interaktywny raport HTML z wykresami gatunków, krajów i aktywności\n"
+            "• sekcja „Pojedynek opinii” i wspólna watchlista z sortowaniem oraz filtrem lat\n"
+            "• obsługa 3–5 użytkowników w jednym raporcie\n"
+            "• zoptymalizowany harmonogram scrapowania i natychmiastowe kolejkowanie metadanych"
+        ),
+        inline=False,
     )
 
     embed.set_footer(

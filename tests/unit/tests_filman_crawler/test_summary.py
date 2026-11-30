@@ -451,8 +451,8 @@ class TestSummaryService(unittest.TestCase):
             "seen_in_cinema": True,
             "date_watched": "2026-01-10",
             "tags": [
-                {"type": "actor", "name": "Aktor A"},
-                {"type": "director", "name": "Reżyser X"},
+                {"type": "actor", "external_id": 101, "name": "Aktor A"},
+                {"type": "director", "external_id": 202, "name": "Reżyser X"},
                 {"type": "genre", "name": "Dramat"},
                 {"type": "country", "name": "Polska"},
                 {"type": "award", "name": "Oscar"},
@@ -499,14 +499,16 @@ class TestSummaryService(unittest.TestCase):
             "movies": [dict(shared_movie), solo_movie],
             "series": [dict(shared_series)],
             "watchlist": [
-                {"id": 3, "media_type": "film", "title": "Wspólna Watchlista", "year": 2025},
-                {"id": 6, "media_type": "film", "title": "Tylko Ania", "year": 2025},
+                {"id": 3, "media_type": "film", "title": "Wspólna Watchlista", "year": 2025, "priority": 3},
+                {"id": 6, "media_type": "film", "title": "Tylko Ania", "year": 2025, "priority": 1},
             ],
         }
         exp_b = {
             "movies": [dict(shared_movie, user_rate=7, seen_in_cinema=True), other_solo],
             "series": [dict(shared_series, user_rate=9)],
-            "watchlist": [{"id": 3, "media_type": "film", "title": "Wspólna Watchlista", "year": 2025}],
+            "watchlist": [
+                {"id": 3, "media_type": "film", "title": "Wspólna Watchlista", "year": 2025, "priority": 5}
+            ],
         }
 
         summary = compute_summary(
@@ -527,6 +529,10 @@ class TestSummaryService(unittest.TestCase):
         self.assertIn("Aktor A", actors_most)
         self.assertIn("Reżyser X", directors_most)
         self.assertIn("Aktor A", [entry["name"] for entry in summary["people"]["by_user"]["ania"]["actors"]["most_watched"]])
+        actor_entry = next(entry for entry in summary["people"]["group"]["actors"]["most_watched"] if entry["name"] == "Aktor A")
+        director_entry = next(entry for entry in summary["people"]["group"]["directors"]["most_watched"] if entry["name"] == "Reżyser X")
+        self.assertEqual(actor_entry["id"], 101)
+        self.assertEqual(director_entry["id"], 202)
 
         self.assertIn("Dramat", [entry["name"] for entry in summary["genres"]["most_watched"]])
         self.assertIn("Polska", [entry["name"] for entry in summary["countries"]["most_watched"]])
@@ -540,6 +546,8 @@ class TestSummaryService(unittest.TestCase):
 
         self.assertEqual(summary["watchlist"]["shared_count"], 1)
         self.assertEqual(summary["watchlist"]["shared"][0]["title"], "Wspólna Watchlista")
+        self.assertEqual(summary["watchlist"]["shared"][0]["by_user"]["ania"]["priority"], 3)
+        self.assertEqual(summary["watchlist"]["shared"][0]["by_user"]["janek"]["priority"], 5)
         self.assertEqual(summary["watchlist"]["by_user"], {"ania": 2, "janek": 1})
 
         dataset = summary["dataset"]
@@ -551,6 +559,9 @@ class TestSummaryService(unittest.TestCase):
         self.assertTrue(shared["by_user"]["ania"]["seen_in_cinema"])
         self.assertEqual(shared["by_user"]["ania"]["comment"], "Świetne")
         self.assertEqual({item["id"] for item in dataset["watchlist"]}, {3, 6})
+        shared_watchlist = next(item for item in dataset["watchlist"] if item["id"] == 3)
+        self.assertEqual(shared_watchlist["by_user"]["ania"]["priority"], 3)
+        self.assertEqual(shared_watchlist["by_user"]["janek"]["priority"], 5)
 
 
     def test_missing_fields_and_none_values_are_safe(self):
@@ -650,6 +661,70 @@ class TestSummaryService(unittest.TestCase):
             self.assertTrue(item.by_user["ania"].seen_in_cinema)
             self.assertEqual(result.context["watchlist_by_user"]["ania"][0]["title"], "Metadane")
 
+
+    def test_cinema_outings_group_same_day_pairs_with_three_users(self):
+        movie = {
+            "id": 77,
+            "title": "Wspólny Seans",
+            "year": 2025,
+            "duration": 100,
+            "seen_in_cinema": True,
+            "date_watched": "2026-01-10",
+            "user_rate": 8,
+        }
+        exp_a = {"movies": [dict(movie, date_watched="2026-01-10")]}
+        exp_b = {"movies": [dict(movie, date_watched="2026-01-10")]}
+        exp_c = {"movies": [dict(movie, date_watched="2026-01-15")]}
+
+        summary = compute_summary(
+            group_from_exports({"ania": exp_a, "janek": exp_b, "piotr": exp_c}),
+            period="all",
+        )
+
+        self.assertEqual(summary["cinema"]["titles_with_cinema"], 1)
+        self.assertEqual(summary["cinema"]["shared_outing_count"], 1)
+        outing = summary["cinema"]["shared_outings"][0]
+        self.assertEqual(outing["date"], "2026-01-10")
+        self.assertEqual(outing["users"], ["ania", "janek"])
+
+    def test_best_rated_people_require_two_rated_titles(self):
+        exp_a = {
+            "movies": [
+                {
+                    "id": 1,
+                    "title": "Oceniony",
+                    "user_rate": 9,
+                    "tags": [{"type": "actor", "name": "Aktor Test"}],
+                },
+                {
+                    "id": 2,
+                    "title": "Nieoceniony",
+                    "user_rate": 8,
+                    "tags": [{"type": "actor", "name": "Aktor Test"}],
+                },
+            ]
+        }
+        exp_b = {
+            "movies": [
+                {"id": 1, "title": "Oceniony", "user_rate": 9},
+                {"id": 2, "title": "Nieoceniony", "user_rate": None},
+            ]
+        }
+
+        summary = compute_summary(
+            group_from_exports({"ania": exp_a, "janek": exp_b}),
+            period="all",
+        )
+
+        actors = summary["people"]["group"]["actors"]
+        most_names = [entry["name"] for entry in actors["most_watched"]]
+        best_names = [entry["name"] for entry in actors["best_rated"]]
+        self.assertIn("Aktor Test", most_names)
+        self.assertNotIn("Aktor Test", best_names)
+        most_entry = next(entry for entry in actors["most_watched"] if entry["name"] == "Aktor Test")
+        self.assertEqual(most_entry["count"], 2)
+        self.assertEqual(most_entry["rated_count"], 1)
+
 class TestSummaryExport(unittest.TestCase):
     def test_export_html_and_png_with_mocked_posters_and_3_users(self):
         items = [
@@ -702,6 +777,21 @@ class TestSummaryExport(unittest.TestCase):
             self.assertIn("country-chart", html_content)
             self.assertIn("watchlist-list", html_content)
             self.assertIn("cinema-outings-list", html_content)
+            self.assertIn("title-link", html_content)
+            self.assertIn("person-link", html_content)
+            self.assertIn("opinion-card", html_content)
+            self.assertIn("Czas wspólnych filmów", html_content)
+            self.assertIn("mad_vs_community", html_content)
+            self.assertIn("genreByUser", html_content)
+            self.assertIn('legend: { display: true, position: "bottom" }', html_content)
+            self.assertIn("watchlist-sort", html_content)
+            self.assertIn("watchlist-year-from", html_content)
+            self.assertIn("chart-box-wide", html_content)
+            self.assertIn("suggestedMax: genreSuggestedMax", html_content)
+            self.assertIn("Średnia ocena", html_content)
+            self.assertIn("titles-table", html_content)
+            self.assertIn("summaryWatchlistShared", html_content)
+            self.assertIn("Funkcja tymczasowo niedostępna", html_content)
             self.assertIn('<script id="report-data" type="application/json">', html_content)
             self.assertIn("Diuna", html_content)
 

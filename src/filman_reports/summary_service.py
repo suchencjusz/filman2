@@ -119,6 +119,18 @@ def _tag_type(tag: Any) -> str | None:
     return None
 
 
+def _tag_external_id(tag: Any) -> int | None:
+    if not isinstance(tag, dict):
+        return None
+    value = tag.get("external_id")
+    if value is None:
+        value = tag.get("id")
+    try:
+        return int(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
 def _group_tags(raw_tags: Any) -> dict[str, list[str]]:
     """Group arbitrary media tags into the report's stable tag buckets.
 
@@ -126,6 +138,7 @@ def _group_tags(raw_tags: Any) -> dict[str, list[str]]:
     metadata collected by future crawler versions are not silently lost.
     """
     grouped: dict[str, list[str]] = {key: [] for key in TAG_GROUP_DEFAULTS}
+    entities: dict[str, list[dict[str, Any]]] = {key: [] for key in TAG_GROUP_DEFAULTS}
     by_type: dict[str, list[str]] = {}
 
     if isinstance(raw_tags, dict):
@@ -156,8 +169,13 @@ def _group_tags(raw_tags: Any) -> dict[str, list[str]]:
             grouped.setdefault(bucket, [])
             if name not in grouped[bucket]:
                 grouped[bucket].append(name)
+            entities.setdefault(bucket, [])
+            entity = {"id": _tag_external_id(tag), "name": name}
+            if entity not in entities[bucket]:
+                entities[bucket].append(entity)
 
     grouped["by_type"] = by_type  # type: ignore[assignment]
+    grouped["entities"] = entities  # type: ignore[assignment]
     return grouped
 
 
@@ -181,6 +199,18 @@ def _default_tags(raw_tags: Any = None) -> dict[str, list[str]]:
     ):
         grouped = {key: list(raw_tags.get(key) or []) for key in TAG_GROUP_DEFAULTS}
         grouped["by_type"] = dict(raw_tags.get("by_type") or {})
+        raw_entities = raw_tags.get("entities")
+        entities: dict[str, list[dict[str, Any]]] = {}
+        for key in TAG_GROUP_DEFAULTS:
+            if isinstance(raw_entities, dict) and isinstance(raw_entities.get(key), list):
+                entities[key] = [
+                    {"id": _as_int(entry.get("id")), "name": str(entry.get("name"))}
+                    for entry in raw_entities[key]
+                    if isinstance(entry, dict) and entry.get("name")
+                ]
+            else:
+                entities[key] = [{"id": None, "name": name} for name in grouped[key]]
+        grouped["entities"] = entities  # type: ignore[assignment]
         for key, value in raw_tags.items():
             if key not in grouped and isinstance(value, (list, tuple)):
                 grouped[key] = list(value)
@@ -188,6 +218,7 @@ def _default_tags(raw_tags: Any = None) -> dict[str, list[str]]:
 
     grouped = _group_tags(raw_tags) if raw_tags else {key: [] for key in TAG_GROUP_DEFAULTS}
     grouped.setdefault("by_type", {})
+    grouped.setdefault("entities", {key: [] for key in TAG_GROUP_DEFAULTS})
     for key in TAG_GROUP_DEFAULTS:
         grouped.setdefault(key, [])
     return grouped
@@ -391,30 +422,30 @@ def _fetch_new_user_watchlist(session: Any, filmweb_id: str) -> list[dict[str, A
 
 
 def _fetch_legacy_user_items(conn: Any, media_table: str, watched_table: str, media_type: str, filmweb_id: str):
-    from sqlalchemy import text
+    from sqlalchemy import MetaData, Table, bindparam, select
 
-    sql = text(
-        f"""
-        SELECT m.id AS media_id,
-               m.title AS title,
-               m.year AS year,
-               m.poster_url AS poster_url,
-               m.community_rate AS community_rate,
-               m.critics_rate AS critics_rate,
-               w.date AS watch_date,
-               w.rate AS rate,
-               w.comment AS comment,
-               w.favorite AS favorite
-        FROM {watched_table} w
-        INNER JOIN {media_table} m
-            ON m.id = w.id_media
-        WHERE w.filmweb_id = :filmweb_id
-        """
+    metadata = MetaData()
+    media = Table(media_table, metadata, autoload_with=conn)
+    watched = Table(watched_table, metadata, autoload_with=conn)
+    stmt = (
+        select(
+            media.c.id.label("media_id"),
+            media.c.title.label("title"),
+            media.c.year.label("year"),
+            media.c.poster_url.label("poster_url"),
+            media.c.community_rate.label("community_rate"),
+            media.c.critics_rate.label("critics_rate"),
+            watched.c.date.label("watch_date"),
+            watched.c.rate.label("rate"),
+            watched.c.comment.label("comment"),
+            watched.c.favorite.label("favorite"),
+        )
+        .select_from(watched.join(media, media.c.id == watched.c.id_media))
+        .where(watched.c.filmweb_id == bindparam("filmweb_id"))
     )
-    rows = conn.execute(sql, {"filmweb_id": filmweb_id}).fetchall()
+    rows = conn.execute(stmt, {"filmweb_id": filmweb_id}).mappings().all()
     items: list[dict[str, Any]] = []
-    for r in rows:
-        row = r._mapping
+    for row in rows:
         items.append(
             {
                 "id": int(row["media_id"]),
@@ -520,8 +551,6 @@ def load_watched_group(users: list[str], db_url: str | None = None) -> WatchedPa
                     items_by_user[u] = _fetch_new_user_items(session, u)
                     watchlist_by_user[u] = _fetch_new_user_watchlist(session, u)
         else:
-            from sqlalchemy import text
-
             with engine.connect() as conn:
                 for u in dedup_users:
                     items_by_user[u] = _fetch_legacy_user_items(
@@ -729,7 +758,6 @@ def _intersect_group_items(
     for key in sorted(shared_keys):
         media_type, media_id = key
         records = [indexed[u][key] for u in users]
-        first = records[0]
 
         title = next((r["title"] for r in records if r.get("title")), "(brak tytułu)")
         year = next((r["year"] for r in records if r.get("year") is not None), None)
@@ -903,6 +931,22 @@ def _item_tags(item: WatchedItem | dict[str, Any], bucket: str) -> list[str]:
     return [str(name) for name in tags.get(bucket, []) if name]
 
 
+def _item_tag_entities(item: WatchedItem | dict[str, Any], bucket: str) -> list[dict[str, Any]]:
+    tags = item.tags if isinstance(item, WatchedItem) else item.get("tags")
+    if not isinstance(tags, dict):
+        return [{"id": None, "name": name} for name in _item_tags(item, bucket)]
+    entities = tags.get("entities")
+    if isinstance(entities, dict) and isinstance(entities.get(bucket), list):
+        result = [
+            {"id": _as_int(entry.get("id")), "name": str(entry.get("name"))}
+            for entry in entities[bucket]
+            if isinstance(entry, dict) and entry.get("name")
+        ]
+        if result:
+            return result
+    return [{"id": None, "name": name} for name in _item_tags(item, bucket)]
+
+
 def _coerce_item(item: WatchedItem | WatchedPair, users: list[str]) -> WatchedItem:
     if isinstance(item, WatchedItem):
         # Remap default placeholders ("Osoba A", "Osoba B") if caller supplied explicit names
@@ -1043,10 +1087,19 @@ def _compute_crowd_group(items: list[WatchedItem], users: list[str]) -> dict[str
             if u in it.by_user and _normalize_rate(it.by_user[u].rate) is not None
         ]
         mean_u = round(_mean(u_rates), 2) if u_rates else None
+        deviations = [
+            abs(float(it.by_user[u].rate) - float(it.community_rate))
+            for it in items
+            if u in it.by_user
+            and _normalize_rate(it.by_user[u].rate) is not None
+            and it.community_rate is not None
+            and it.community_rate > 0
+        ]
         by_user[u] = {
             "mean": mean_u,
             "vs_community": round(mean_u - mean_comm, 2) if (mean_u is not None and mean_comm is not None) else None,
             "vs_critics": round(mean_u - mean_crit, 2) if (mean_u is not None and mean_crit is not None) else None,
+            "mad_vs_community": round(_mean(deviations), 2) if deviations else None,
         }
 
     return {
@@ -1146,18 +1199,29 @@ def _rank_tag_stats(
     bucket: str,
     users: list[str] | None = None,
     min_titles: int = 1,
-) -> list[dict[str, Any]]:
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Build ranked tag statistics (count + average rating) for one tag bucket."""
     acc: dict[str, dict[str, Any]] = {}
     for item in items:
-        names = _item_tags(item, bucket)
-        if not names:
+        entities = _item_tag_entities(item, bucket)
+        if not entities:
             continue
         avg = _item_average_rate(item, users)
-        for name in names:
-            entry = acc.setdefault(name, {"name": name, "count": 0, "rates": []})
+        seen_names: set[str] = set()
+        for entity in entities:
+            name = entity["name"]
+            if name in seen_names:
+                continue
+            seen_names.add(name)
+            entry = acc.setdefault(
+                name,
+                {"id": None, "name": name, "count": 0, "rated_count": 0, "rates": []},
+            )
+            if entry["id"] is None and entity.get("id") is not None:
+                entry["id"] = entity["id"]
             entry["count"] += 1
             if avg is not None:
+                entry["rated_count"] += 1
                 entry["rates"].append(avg)
 
     ranked: list[dict[str, Any]] = []
@@ -1171,12 +1235,16 @@ def _rank_tag_stats(
         key=lambda entry: (-entry["count"], -(entry["avg_rate"] or 0.0), entry["name"]),
     )
     best = sorted(
-        [entry for entry in ranked if entry["count"] >= max(2, min_titles) and entry["avg_rate"] is not None],
-        key=lambda entry: (-(entry["avg_rate"] or 0.0), -entry["count"], entry["name"]),
+        [
+            entry
+            for entry in ranked
+            if entry["rated_count"] >= max(2, min_titles) and entry["avg_rate"] is not None
+        ],
+        key=lambda entry: (-(entry["avg_rate"] or 0.0), -entry["rated_count"], entry["name"]),
     )
     return [dict(entry, rank=idx + 1) for idx, entry in enumerate(most)], [
         dict(entry, rank=idx + 1) for idx, entry in enumerate(best)
-    ]  # type: ignore[return-value]
+    ]
 
 
 
@@ -1209,33 +1277,30 @@ def _compute_cinema(titles: list[dict[str, Any]], users: list[str]) -> dict[str,
     outings: list[dict[str, Any]] = []
 
     for item in titles:
-        seen_users: list[str] = []
-        seen_dates: list[str] = []
+        seen_by_date: dict[str, list[str]] = defaultdict(list)
+        seen_any = False
         for user in users:
             entry = item.get("by_user", {}).get(user, {})
             if entry.get("seen_in_cinema"):
+                seen_any = True
                 by_user[user] += 1
-                seen_users.append(user)
                 if entry.get("date"):
-                    seen_dates.append(str(entry["date"]))
-        if seen_users:
+                    seen_by_date[str(entry["date"])].append(user)
+        if seen_any:
             titles_with_cinema += 1
-        if (
-            len(seen_users) >= 2
-            and seen_dates
-            and len(set(seen_dates)) == 1
-        ):
-            outings.append(
-                {
-                    "id": item.get("id"),
-                    "title": item.get("title"),
-                    "year": item.get("year"),
-                    "type": item.get("type"),
-                    "poster_url": item.get("poster_url"),
-                    "date": seen_dates[0],
-                    "users": seen_users,
-                }
-            )
+        for outing_date, outing_users in seen_by_date.items():
+            if len(outing_users) >= 2:
+                outings.append(
+                    {
+                        "id": item.get("id"),
+                        "title": item.get("title"),
+                        "year": item.get("year"),
+                        "type": item.get("type"),
+                        "poster_url": item.get("poster_url"),
+                        "date": outing_date,
+                        "users": outing_users,
+                    }
+                )
 
     total = len(titles)
     return {
@@ -1268,10 +1333,17 @@ def _compute_watchlist(users: list[str], watchlist_by_user: dict[str, list[dict[
                     "critics_rate": item.get("critics_rate"),
                     "tags": _default_tags(item.get("tags")),
                     "users": [],
+                    "by_user": {},
                 }
                 merged[key] = entry
             if user not in entry["users"]:
                 entry["users"].append(user)
+            entry["by_user"][user] = {
+                "priority": item.get("priority"),
+                "date": item.get("watchlist_date").isoformat()
+                if isinstance(item.get("watchlist_date"), date)
+                else item.get("watchlist_date"),
+            }
 
     all_items = list(merged.values())
     shared = [item for item in all_items if users and all(u in item["users"] for u in users)]
@@ -1359,10 +1431,17 @@ def _build_dataset(
                     "critics_rate": item.get("critics_rate"),
                     "tags": _default_tags(item.get("tags")),
                     "users": [],
+                    "by_user": {},
                 }
                 watchlist_merged[key] = entry
             if user not in entry["users"]:
                 entry["users"].append(user)
+            entry["by_user"][user] = {
+                "priority": item.get("priority"),
+                "date": item.get("watchlist_date").isoformat()
+                if isinstance(item.get("watchlist_date"), date)
+                else item.get("watchlist_date"),
+            }
 
     watchlist = sorted(
         watchlist_merged.values(), key=lambda it: ((it.get("title") or "").lower(), it.get("id") or 0)
@@ -1482,11 +1561,11 @@ def compute_summary(
         means_list = [(u, by_user_ratings[u]["mean"]) for u in users]
         stds_list = [(u, by_user_ratings[u]["std"]) for u in users]
         min_mean_u, min_mean = min(means_list, key=lambda x: x[1])
-        max_mean_u, max_mean = max(means_list, key=lambda x: x[1])
+        _, max_mean = max(means_list, key=lambda x: x[1])
         harsher_person = min_mean_u if max_mean > min_mean else None
         harsher_by = round(max_mean - min_mean, 2)
 
-        min_std_u, min_std = min(stds_list, key=lambda x: x[1])
+        _, min_std = min(stds_list, key=lambda x: x[1])
         max_std_u, max_std = max(stds_list, key=lambda x: x[1])
         wider_spread_person = max_std_u if max_std > min_std else None
     else:
@@ -1697,7 +1776,23 @@ def compute_summary(
         "most_watched": awards_most[:10],
         "best_rated": awards_best[:10],
     }
-    genres = {"most_watched": genres_most[:12], "best_rated": genres_best[:12]}
+    genres_by_user: dict[str, dict[str, Any]] = {}
+    for user in users:
+        user_most, user_best = _rank_tag_stats(
+            (items_by_user or {}).get(user, []),
+            "genres",
+            users=None,
+            min_titles=1,
+        )
+        genres_by_user[user] = {
+            "most_watched": user_most[:12],
+            "best_rated": user_best[:12],
+        }
+    genres = {
+        "most_watched": genres_most[:12],
+        "best_rated": genres_best[:12],
+        "by_user": genres_by_user,
+    }
     countries = {"most_watched": countries_most[:12], "best_rated": countries_best[:12]}
     cinema = _compute_cinema(all_titles, users)
     watchlist = _compute_watchlist(users, watchlist_by_user)

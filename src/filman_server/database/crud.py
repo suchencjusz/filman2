@@ -1,6 +1,7 @@
 import logging
 import os
 from datetime import datetime, timedelta
+from typing import Iterable
 
 from sqlalchemy import case, func, or_
 from sqlalchemy.exc import IntegrityError
@@ -308,6 +309,32 @@ def create_or_update_media(
     db.commit()
     db.refresh(db_media)
     return db_media
+
+
+def queue_metadata_for_media_ids(
+    db: Session,
+    media_ids: Iterable[int],
+    media_type: str,
+) -> bool:
+    """Queue metadata scraping for titles that still lack title, poster or metadata."""
+    task_type = (
+        schemas.TaskTypes.SCRAP_FILMWEB_SERIES
+        if media_type == "serial"
+        else schemas.TaskTypes.SCRAP_FILMWEB_MOVIE
+    )
+    missing_jobs: list[str] = []
+    for media_id in {int(media_id) for media_id in media_ids}:
+        media = get_media_by_id(db, media_id)
+        needs_metadata = (
+            media is None
+            or media.metadata_updated_at is None
+            or not media.title
+            or str(media.title).startswith("Media #")
+            or not media.poster_url
+        )
+        if needs_metadata:
+            missing_jobs.append(str(media_id))
+    return _create_bulk_tasks(db, task_type, missing_jobs)
 
 
 def _ensure_base_media(
@@ -724,6 +751,67 @@ def upsert_user_watchlist(
     return db_item
 
 
+def sync_user_watchlist(
+    db: Session,
+    filmweb_id: str,
+    media_type: str,
+    media_ids: list[int],
+    items: list[dict] | None = None,
+    allow_empty: bool = False,
+) -> int | None:
+    """Replace a user's watchlist for one media type, removing stale entries.
+
+    An empty payload is treated as suspicious and never clears the stored list
+    unless ``allow_empty`` is explicitly requested.
+    """
+    user_mapping = get_filmweb_user_mapping(db, None, filmweb_id, None)
+    if user_mapping is None:
+        return None
+
+    normalized_type = "serial" if media_type in {"serial", "series"} else "film"
+    item_by_id = {
+        int(item["id_media"]): item
+        for item in (items or [])
+        if item.get("id_media") is not None
+    }
+    wanted_ids = {int(media_id) for media_id in media_ids} | set(item_by_id)
+    if not wanted_ids and not allow_empty:
+        return 0
+
+    existing = (
+        db.query(models.FilmWebUserWatchlist)
+        .join(models.FilmWebMedia, models.FilmWebMedia.id == models.FilmWebUserWatchlist.id_media)
+        .filter(
+            models.FilmWebUserWatchlist.filmweb_id == user_mapping.filmweb_id,
+            models.FilmWebMedia.media_type == normalized_type,
+        )
+        .all()
+    )
+    existing_by_id = {item.id_media: item for item in existing}
+
+    for media_id, existing_item in existing_by_id.items():
+        if media_id not in wanted_ids:
+            db.delete(existing_item)
+
+    for media_id in wanted_ids:
+        metadata = item_by_id.get(media_id, {})
+        _ensure_base_media(db, id_media=media_id, media_type=normalized_type)
+        db_item = existing_by_id.get(media_id)
+        if db_item is None:
+            db_item = models.FilmWebUserWatchlist(
+                id_media=media_id,
+                filmweb_id=user_mapping.filmweb_id,
+            )
+            db.add(db_item)
+        if metadata.get("priority") is not None:
+            db_item.priority = metadata["priority"]
+        if metadata.get("date") is not None:
+            db_item.date = metadata["date"]
+
+    db.commit()
+    return len(wanted_ids)
+
+
 def get_user_watchlist(
     db: Session,
     user_id: int | None = None,
@@ -897,6 +985,34 @@ def _create_bulk_tasks(db: Session, task_type: schemas.TaskTypes, task_jobs: lis
     return True
 
 
+def reset_tracked_media_metadata(db: Session) -> int:
+    """One-off reset of metadata TTL for watched/watchlist titles and queue them."""
+    media_ids = {
+        media_id
+        for (media_id,) in db.query(models.FilmWebUserWatched.id_media).distinct().all()
+    } | {
+        media_id
+        for (media_id,) in db.query(models.FilmWebUserWatchlist.id_media).distinct().all()
+    }
+    if not media_ids:
+        return 0
+
+    media_items = (
+        db.query(models.FilmWebMedia)
+        .filter(models.FilmWebMedia.id.in_(media_ids))
+        .all()
+    )
+    by_type: dict[str, list[int]] = {}
+    for media in media_items:
+        media.metadata_updated_at = None
+        by_type.setdefault(media.media_type, []).append(media.id)
+    db.commit()
+
+    for media_type, ids in by_type.items():
+        queue_metadata_for_media_ids(db, ids, media_type)
+    return len(media_items)
+
+
 def _get_media_requiring_metadata_refresh(db: Session, media_type: str):
     metadata_cutoff = datetime.now() - timedelta(days=7)
     return (
@@ -924,6 +1040,15 @@ def create_scrap_filmweb_users_movies_task(db: Session) -> bool:
     )
 
 
+def create_scrap_filmweb_users_watchlist_movies_task(db: Session) -> bool:
+    filmweb_users = db.query(models.FilmWebUserMapping).all()
+    return _create_bulk_tasks(
+        db,
+        schemas.TaskTypes.SCRAP_FILMWEB_USER_WATCHLIST_MOVIES,
+        [str(user.filmweb_id) for user in filmweb_users],
+    )
+
+
 def create_scrap_filmweb_movies_task(db: Session) -> bool:
     filmweb_movies = _get_media_requiring_metadata_refresh(db, "film")
     return _create_bulk_tasks(
@@ -941,6 +1066,15 @@ def create_scrap_filmweb_users_series_task(db: Session) -> bool:
     return _create_bulk_tasks(
         db,
         schemas.TaskTypes.SCRAP_FILMWEB_USER_WATCHED_SERIES,
+        [str(user.filmweb_id) for user in filmweb_users],
+    )
+
+
+def create_scrap_filmweb_users_watchlist_series_task(db: Session) -> bool:
+    filmweb_users = db.query(models.FilmWebUserMapping).all()
+    return _create_bulk_tasks(
+        db,
+        schemas.TaskTypes.SCRAP_FILMWEB_USER_WATCHLIST_SERIES,
         [str(user.filmweb_id) for user in filmweb_users],
     )
 

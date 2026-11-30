@@ -6,12 +6,14 @@ import requests
 
 from filman_crawler.main import check_there_are_any_tasks, do_task, get_task_to_do
 from filman_crawler.tasks.scrap_movie import Scraper as MovieScraper
+from filman_crawler.tasks.scrap_user_watchlist import Scraper as WatchlistScraper
 from filman_crawler.tasks.utils import (
     DEFAULT_TIMEOUT,
     SERVER_HEADERS,
     FilmWeb,
     Tasks,
     Updaters,
+    extract_watchlist_entries,
     extract_watchlist_media_ids,
     fetch_media_details,
 )
@@ -211,10 +213,9 @@ def test_fetch_media_details_builds_full_metadata():
     assert media.year == 1999
     assert media.duration == 136
     assert media.community_rate == 8.1
-    assert media.critics_rate is None
-    assert media.critics_votes is None
-    assert fetcher.fetch.call_count == 3
-    assert all("critics/rating" not in call.args[0] for call in fetcher.fetch.call_args_list)
+    assert media.critics_rate == 7.5
+    assert media.critics_votes == 50
+    assert fetcher.fetch.call_count == 4
     assert media.votes_distribution == {"1": 1, "10": 500}
     assert media.metadata_updated_at is not None
     assert {(tag.type, tag.name) for tag in media.tags} == {
@@ -223,7 +224,89 @@ def test_fetch_media_details_builds_full_metadata():
         ("genre", "Sci-Fi"),
         ("country", "PL"),
     }
+    assert next(tag for tag in media.tags if tag.type == "actor").external_id == 2
+    assert next(tag for tag in media.tags if tag.type == "director").external_id == 1
 
 
 def test_extract_watchlist_media_ids_handles_nested_payloads():
     assert extract_watchlist_media_ids({"want2see": [{"id": 1}, {"id": {"id": 2}}, 3]}) == [1, 2, 3]
+
+
+def test_extract_watchlist_entries_reads_entity_timestamp_and_level():
+    entries = extract_watchlist_entries(
+        [
+            {"entity": 10099866, "timestamp": 1795912713617, "level": 2},
+            {"entity": 10099867, "timestamp": 1795912714000, "level": 5},
+        ]
+    )
+    assert [entry["id_media"] for entry in entries] == [10099866, 10099867]
+    assert [entry["priority"] for entry in entries] == [2, 5]
+    assert entries[0]["date"] is not None
+    assert entries[0]["date"].year == 2026
+
+
+def test_watchlist_scraper_does_not_clear_store_on_empty_payload(monkeypatch):
+    scraper = WatchlistScraper(headers={}, endpoint_url="http://filman_server:8000", media_type="film")
+    scraper.fetch = lambda url, **kwargs: "[]"
+    filmweb = MagicMock()
+    tasks = MagicMock()
+    tasks.update_task_status.return_value = True
+
+    monkeypatch.setattr("filman_crawler.tasks.scrap_user_watchlist.FilmWeb", lambda *a, **k: filmweb)
+    monkeypatch.setattr("filman_crawler.tasks.scrap_user_watchlist.Tasks", lambda *a, **k: tasks)
+
+    task = Task(
+        task_id=2,
+        task_status=TaskStatus.RUNNING,
+        task_type=TaskTypes.SCRAP_FILMWEB_USER_WATCHLIST_MOVIES,
+        task_job="tirstus",
+        task_created=datetime.datetime.now(),
+    )
+
+    assert scraper.scrap(task) is True
+    filmweb.sync_watchlist.assert_not_called()
+    tasks.update_task_status.assert_called_once_with(2, TaskStatus.COMPLETED)
+
+
+def test_watchlist_scraper_uses_username_and_syncs_entries(monkeypatch):
+    scraper = WatchlistScraper(
+        headers={},
+        endpoint_url="http://filman_server:8000",
+        media_type="film",
+    )
+    requested_urls = []
+    payload = [{"entity": 10099866, "timestamp": 1795912713617, "level": 2}]
+
+    def fake_fetch(url, **kwargs):
+        requested_urls.append(url)
+        return json.dumps(payload)
+
+    scraper.fetch = fake_fetch
+    filmweb = MagicMock()
+    filmweb.sync_watchlist.return_value = True
+    filmweb.has_fresh_metadata.return_value = True
+    tasks = MagicMock()
+    tasks.update_task_status.return_value = True
+
+    monkeypatch.setattr("filman_crawler.tasks.scrap_user_watchlist.FilmWeb", lambda *a, **k: filmweb)
+    monkeypatch.setattr("filman_crawler.tasks.scrap_user_watchlist.Tasks", lambda *a, **k: tasks)
+
+    task = Task(
+        task_id=1,
+        task_status=TaskStatus.RUNNING,
+        task_type=TaskTypes.SCRAP_FILMWEB_USER_WATCHLIST_MOVIES,
+        task_job="sucheta348",
+        task_created=datetime.datetime.now(),
+    )
+
+    assert scraper.scrap(task) is True
+    assert requested_urls == [
+        "https://www.filmweb.pl/api/v1/user/sucheta348/want2see/film"
+    ]
+    filmweb.sync_watchlist.assert_called_once()
+    assert filmweb.sync_watchlist.call_args.args[:3] == (
+        "sucheta348",
+        "film",
+        [10099866],
+    )
+    assert filmweb.sync_watchlist.call_args.args[3][0]["priority"] == 2

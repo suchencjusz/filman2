@@ -14,6 +14,7 @@ from sentry_sdk.integrations.logging import LoggingIntegration
 from filman_crawler.tasks.refresh_user_watched import Scraper as user_watched_refresh_scrapper
 from filman_crawler.tasks.scrap_movie import Scraper as movie_scrapper
 from filman_crawler.tasks.scrap_series import Scraper as series_scrapper
+from filman_crawler.tasks.scrap_user_watchlist import Scraper as user_watchlist_scrapper
 from filman_crawler.tasks.scrap_user_watched_movies import Scraper as user_watched_movies_scrapper
 from filman_crawler.tasks.scrap_user_watched_series import Scraper as user_watched_series_scrapper
 from filman_crawler.tasks.utils import DEFAULT_TIMEOUT, SERVER_HEADERS, Tasks
@@ -70,6 +71,8 @@ ALLOWED_TASKS = [
     TaskTypes.SCRAP_FILMWEB_SERIES,
     TaskTypes.SCRAP_FILMWEB_USER_WATCHED_MOVIES,
     TaskTypes.SCRAP_FILMWEB_USER_WATCHED_SERIES,
+    TaskTypes.SCRAP_FILMWEB_USER_WATCHLIST_MOVIES,
+    TaskTypes.SCRAP_FILMWEB_USER_WATCHLIST_SERIES,
     TaskTypes.REFRESH_FILMWEB_USER_WATCHED_MOVIES,
     TaskTypes.REFRESH_FILMWEB_USER_WATCHED_SERIES,
 ]
@@ -89,7 +92,7 @@ BASE_WAIT_SECONDS = 2
 MAX_BACKOFF_SECONDS = 30
 OUTAGE_ERROR_LOG_INTERVAL_SECONDS = 60
 TASK_POLL_INTERVAL_SECONDS = 5
-PERIODIC_SCHEDULER_INTERVAL_MINUTES = 5
+PERIODIC_SCHEDULER_INTERVAL_MINUTES = 10
 STUCK_TASK_RECOVERY_INTERVAL_SECONDS = 600
 STUCK_TASK_TIMEOUT_MINUTES = 15
 MAX_WORKERS = 3
@@ -203,6 +206,24 @@ def do_task(task: Task) -> None:
                 endpoint_url=CORE_ENDPOINT,
                 session=filmweb_session,
                 server_session=server_session,
+            )
+            success = scraper.scrap(task)
+
+        elif task.task_type in (
+            TaskTypes.SCRAP_FILMWEB_USER_WATCHLIST_MOVIES,
+            TaskTypes.SCRAP_FILMWEB_USER_WATCHLIST_SERIES,
+        ):
+            media_type = (
+                "film"
+                if task.task_type == TaskTypes.SCRAP_FILMWEB_USER_WATCHLIST_MOVIES
+                else "serial"
+            )
+            scraper = user_watchlist_scrapper(
+                headers=HEADERS,
+                endpoint_url=CORE_ENDPOINT,
+                session=filmweb_session,
+                server_session=server_session,
+                media_type=media_type,
             )
             success = scraper.scrap(task)
 

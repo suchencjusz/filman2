@@ -1,5 +1,8 @@
 import datetime
+import html
 import logging
+import random
+import re
 import threading
 import time
 from email.utils import parsedate_to_datetime
@@ -20,7 +23,8 @@ from filman_server.database.schemas import (
 
 DEFAULT_TIMEOUT = (5, 15)
 SERVER_HEADERS = {"Accept": "application/json"}
-FILMWEB_REQUEST_INTERVAL_SECONDS = 1.1
+FILMWEB_REQUEST_MIN_INTERVAL_SECONDS = 0.5
+FILMWEB_REQUEST_MAX_INTERVAL_SECONDS = 1.5
 FILMWEB_429_MIN_COOLDOWN_SECONDS = 10.0
 FILMWEB_USER_ID_CACHE_TTL_SECONDS = 3600.0
 METADATA_TTL = datetime.timedelta(days=7)
@@ -29,21 +33,30 @@ METADATA_TTL = datetime.timedelta(days=7)
 class FilmWebRateLimiter:
     """Process-wide request pacing and cooldown shared by all crawler threads."""
 
-    def __init__(self, min_interval=FILMWEB_REQUEST_INTERVAL_SECONDS, sleep=None, monotonic=None):
+    def __init__(self, min_interval=None, sleep=None, monotonic=None, random_uniform=None):
         self.min_interval = min_interval
         self._sleep = sleep or time.sleep
         self._monotonic = monotonic or time.monotonic
+        self._random_uniform = random_uniform or random.uniform
         self._lock = threading.Lock()
         self._next_request_at = 0.0
         self._cooldown_until = 0.0
         self._cooldown_version = 0
+
+    def _next_interval(self) -> float:
+        if self.min_interval is not None:
+            return float(self.min_interval)
+        return self._random_uniform(
+            FILMWEB_REQUEST_MIN_INTERVAL_SECONDS,
+            FILMWEB_REQUEST_MAX_INTERVAL_SECONDS,
+        )
 
     def wait(self) -> None:
         while True:
             with self._lock:
                 now = self._monotonic()
                 request_at = max(now, self._next_request_at, self._cooldown_until)
-                self._next_request_at = request_at + self.min_interval
+                self._next_request_at = request_at + self._next_interval()
                 cooldown_version = self._cooldown_version
                 delay = max(0.0, request_at - now)
 
@@ -264,18 +277,27 @@ class FilmWeb(Updaters):
         filmweb_id: str,
         media_type: str,
         media_ids: list[int],
+        entries: list[dict] | None = None,
     ) -> bool:
-        """Synchronize a user's watchlist by upserting each media item."""
-        success = True
-        for media_id in media_ids:
-            item = FilmWebUserWatchlistCreate(
-                id_media=media_id,
-                filmweb_id=filmweb_id,
-                media_type=media_type,
-            )
-            if not self.add_watchlist(item):
-                success = False
-        return success
+        """Replace a user's watchlist so titles removed on Filmweb disappear locally."""
+        serialized_entries = []
+        for entry in entries or []:
+            serialized = dict(entry)
+            added_at = serialized.get("date")
+            if isinstance(added_at, datetime.datetime):
+                serialized["date"] = added_at.isoformat()
+            serialized_entries.append(serialized)
+        return self._call_server(
+            "POST",
+            "/filmweb/watchlist/sync",
+            "Error syncing watchlist",
+            json={
+                "filmweb_id": filmweb_id,
+                "media_type": media_type,
+                "media_ids": media_ids,
+                "items": serialized_entries,
+            },
+        )
 
 
 def fetch_filmweb_user_id(
@@ -341,7 +363,8 @@ def extract_watchlist_media_ids(items: list | dict | None) -> list[int]:
             media_id = item
         elif isinstance(item, dict):
             media_id = (
-                item.get("id")
+                item.get("entity")
+                or item.get("id")
                 or item.get("mediaId")
                 or item.get("entityId")
                 or item.get("filmId")
@@ -359,6 +382,60 @@ def extract_watchlist_media_ids(items: list | dict | None) -> list[int]:
             except (TypeError, ValueError):
                 continue
     return media_ids
+
+
+def extract_watchlist_entries(items: list | dict | None) -> list[dict]:
+    """Parse Filmweb want2see entries: entity id, timestamp (ms) and level."""
+    if isinstance(items, dict):
+        items = items.get("want2see") or items.get("items") or items.get("watchlist") or []
+
+    entries: list[dict] = []
+    for item in items or []:
+        if isinstance(item, int):
+            media_id = item
+            timestamp = None
+            level = None
+        elif isinstance(item, dict):
+            media_id = (
+                item.get("entity")
+                or item.get("id")
+                or item.get("mediaId")
+                or item.get("entityId")
+                or item.get("filmId")
+            )
+            if isinstance(media_id, dict):
+                media_id = media_id.get("id")
+            timestamp = item.get("timestamp") or item.get("addedAt") or item.get("date")
+            level = item.get("level") or item.get("priority")
+        elif isinstance(item, (list, tuple)) and item:
+            media_id = item[0]
+            timestamp = None
+            level = None
+        else:
+            continue
+
+        try:
+            media_id = int(media_id)
+        except (TypeError, ValueError):
+            continue
+
+        added_at = None
+        if timestamp is not None:
+            try:
+                timestamp_value = float(timestamp)
+                if timestamp_value > 10_000_000_000:
+                    timestamp_value /= 1000.0
+                added_at = datetime.datetime.fromtimestamp(timestamp_value)
+            except (TypeError, ValueError, OverflowError, OSError):
+                added_at = None
+
+        try:
+            priority = int(level) if level is not None else None
+        except (TypeError, ValueError):
+            priority = None
+
+        entries.append({"id_media": media_id, "priority": priority, "date": added_at})
+    return entries
 
 
 def _fetch_json(fetcher, url: str):
@@ -416,6 +493,135 @@ def _as_float(value) -> float | None:
         return float(value) if value is not None else None
     except (TypeError, ValueError):
         return None
+
+
+def _first_value(payload: dict | None, *keys: str):
+    if not isinstance(payload, dict):
+        return None
+    for key in keys:
+        if payload.get(key) is not None:
+            return payload.get(key)
+    return None
+
+
+def _parse_critics_rating(rating: dict, critics_payload) -> tuple[float | None, int | None]:
+    critics = critics_payload if isinstance(critics_payload, dict) else {}
+    rate = _as_float(
+        _first_value(
+            critics,
+            "rate",
+            "criticsRate",
+            "criticRate",
+            "average",
+        )
+    )
+    if rate is None:
+        rate = _as_float(
+            _first_value(
+                rating,
+                "criticsRate",
+                "criticRate",
+                "criticsAverage",
+            )
+        )
+    votes = _as_int(
+        _first_value(
+            critics,
+            "count",
+            "votes",
+            "criticsVotes",
+            "criticVotes",
+        )
+    )
+    if votes is None:
+        votes = _as_int(_first_value(rating, "criticsCount", "criticsVotes", "criticVotes"))
+    return rate, votes
+
+
+def _award_name(node: dict) -> str | None:
+    for key in (
+        "name",
+        "awardName",
+        "award",
+        "title",
+        "festival",
+        "festivalName",
+        "category",
+        "categoryName",
+    ):
+        value = node.get(key)
+        if isinstance(value, dict):
+            value = value.get("text") or value.get("name") or value.get("title")
+        if value:
+            return str(value).strip() or None
+    return None
+
+
+def _collect_award_tags(payload) -> list[FilmWebTagBase]:
+    tags: list[FilmWebTagBase] = []
+    seen: set[tuple[int | None, str]] = set()
+
+    def walk(value) -> None:
+        if isinstance(value, list):
+            for entry in value:
+                walk(entry)
+            return
+        if not isinstance(value, dict):
+            return
+
+        name = _award_name(value)
+        if name:
+            external_id = _tag_external_id(value)
+            key = (external_id, name[:128])
+            if key not in seen:
+                seen.add(key)
+                built = _build_tag("award", {"id": external_id, "name": name[:128]})
+                if built:
+                    tags.append(built)
+        for key, nested in value.items():
+            if key in {"name", "awardName", "award", "title", "festival", "festivalName", "category", "categoryName"}:
+                continue
+            if isinstance(nested, (dict, list)):
+                walk(nested)
+
+    walk(payload)
+    return tags
+
+
+def _clean_html_text(value: str) -> str:
+    text = re.sub(r"<[^>]+>", " ", value)
+    text = html.unescape(text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _fetch_award_page_tags(fetcher, media_id: int, media_type: str, year: int | None) -> list[FilmWebTagBase]:
+    path = "serial" if media_type == "serial" else "film"
+    year_part = year or 2000
+    url = f"https://www.filmweb.pl/{path}/x-{year_part}-{media_id}/awards"
+    raw = fetcher.fetch(url)
+    if not raw:
+        return []
+
+    tags: list[FilmWebTagBase] = []
+    pattern = re.compile(
+        r'<li[^>]*class="[^"]*awardsNavSection__groupAward[^"]*"[^>]*data-item-id="(\d+)"[^>]*>(.*?)</li>',
+        re.S,
+    )
+    for award_id, body in pattern.findall(raw):
+        match = re.search(r'class="[^"]*awardsNavSection__groupAwardName[^"]*"[^>]*>(.*?)</span>', body, re.S)
+        if not match:
+            continue
+        name = _clean_html_text(match.group(1))
+        if not name:
+            continue
+        tags.append(
+            FilmWebTagBase(
+                type="award",
+                external_id=int(award_id),
+                name=name[:128],
+            )
+        )
+    return tags
 
 
 def fetch_media_details(
@@ -481,6 +687,16 @@ def fetch_media_details(
             built = _build_tag("country", tag)
         if built:
             tags.append(built)
+
+    critics_payload = _fetch_json(fetcher, f"https://www.filmweb.pl/api/v1/film/{media_id}/critics/rating")
+    critics_rate, critics_votes = _parse_critics_rating(rating, critics_payload)
+    # Awards scraping is temporarily disabled: the JSON endpoint returns 404 and the
+    # HTML fallback adds an extra request that slows metadata scraping.
+    # awards_payload = _fetch_json(fetcher, f"https://www.filmweb.pl/api/v1/film/{media_id}/awards")
+    # award_tags = _collect_award_tags(awards_payload)
+    # if not award_tags:
+    #     award_tags = _fetch_award_page_tags(fetcher, media_id, media_type, _as_int(info.get("year")))
+    # tags.extend(award_tags)
 
     votes_distribution = {
         str(i): rating[f"countVote{i}"]
@@ -560,8 +776,8 @@ def fetch_media_details(
         community_votes=_as_int(rating.get("count")),
         want_to_see_count=_as_int(rating.get("countWantToSee")),
         votes_distribution=votes_distribution,
-        critics_rate=None,
-        critics_votes=None,
+        critics_rate=critics_rate,
+        critics_votes=critics_votes,
         tags=tags,
         metadata_updated_at=datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None),
     )

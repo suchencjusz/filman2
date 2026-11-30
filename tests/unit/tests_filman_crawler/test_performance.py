@@ -33,7 +33,11 @@ def test_rate_limiter_spaces_requests_and_applies_minimum_cooldown():
         sleeps.append(seconds)
         now[0] += seconds
 
-    limiter = utils.FilmWebRateLimiter(sleep=sleep, monotonic=lambda: now[0])
+    limiter = utils.FilmWebRateLimiter(
+        sleep=sleep,
+        monotonic=lambda: now[0],
+        random_uniform=lambda _min, _max: 1.1,
+    )
     limiter.wait()
     limiter.wait()
     limiter.impose_cooldown(3)
@@ -125,7 +129,7 @@ def _fetch_serial(payloads):
 def test_serial_uses_preview_duration_times_episode_count():
     media, fetcher = _fetch_serial(_serial_payloads())
     assert media.duration == 600
-    assert fetcher.fetch.call_count == 4
+    assert fetcher.fetch.call_count == 5
     assert all("/season" not in call.args[0] for call in fetcher.fetch.call_args_list)
 
 

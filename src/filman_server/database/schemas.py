@@ -187,6 +187,24 @@ class FilmWebUserWatchlistCreate(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class FilmWebWatchlistSyncItem(BaseModel):
+    id_media: int
+    priority: int | None = None
+    date: datetime | None = None
+    model_config = ConfigDict(from_attributes=True)
+
+
+class FilmWebUserWatchlistSync(BaseModel):
+    """Full watchlist replacement used to mirror Filmweb deletions."""
+
+    filmweb_id: str
+    media_type: str = "film"
+    media_ids: list[int] = Field(default_factory=list)
+    items: list[FilmWebWatchlistSyncItem] = Field(default_factory=list)
+    allow_empty: bool = False
+    model_config = ConfigDict(from_attributes=True)
+
+
 class FilmWebUserWatchlist(BaseModel):
     media: FilmWebMedia
     id_media: int
@@ -210,6 +228,7 @@ class FilmWebExportTags(BaseModel):
     countries: list[str] = Field(default_factory=list)
     awards: list[str] = Field(default_factory=list)
     by_type: dict[str, list[str]] = Field(default_factory=dict)
+    entities: dict[str, list[dict[str, Any]]] = Field(default_factory=dict)
 
 
 class FilmWebWatchedExportItem(FilmWebMediaBase):
@@ -266,6 +285,8 @@ class TaskTypes(str, Enum):
     SCRAP_FILMWEB_SERIES = "scrap_filmweb_series"
     SCRAP_FILMWEB_USER_WATCHED_MOVIES = "scrap_filmweb_user_watched_movies"
     SCRAP_FILMWEB_USER_WATCHED_SERIES = "scrap_filmweb_user_watched_series"
+    SCRAP_FILMWEB_USER_WATCHLIST_MOVIES = "scrap_filmweb_user_watchlist_movies"
+    SCRAP_FILMWEB_USER_WATCHLIST_SERIES = "scrap_filmweb_user_watchlist_series"
     REFRESH_FILMWEB_USER_WATCHED_MOVIES = "refresh_filmweb_user_watched_movies"
     REFRESH_FILMWEB_USER_WATCHED_SERIES = "refresh_filmweb_user_watched_series"
     SEND_DISCORD_NOTIFICATION = "send_discord_notification"

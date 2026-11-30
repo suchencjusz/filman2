@@ -34,8 +34,6 @@ class Scraper:
     def scrap(self, task: Task) -> bool:
         logging.info(f"Scraping user watched series for user: {task.task_job}")
 
-        tasks = Tasks(self.headers, self.endpoint_url, session=self.server_session)
-
         filmweb_user_id = self._resolve_filmweb_user_id(task.task_job)
         if filmweb_user_id is None:
             logging.error(f"Error resolving Filmweb user id for {task.task_job}")

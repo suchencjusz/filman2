@@ -181,6 +181,44 @@ def create_scrap_users_series_task(db: Session = Depends(get_db)):
 
 
 @tasks_router.get(
+    "/reset/metadata-ttl",
+    response_model=int,
+    summary="Reset metadata TTL for watched and watchlist titles",
+    description="Clear metadata_updated_at and queue immediate metadata scraping for tracked titles",
+)
+def reset_metadata_ttl(db: Session = Depends(get_db)):
+    return crud.reset_tracked_media_metadata(db)
+
+
+@tasks_router.get(
+    "/new/scrap/filmweb/users/watchlist/movies",
+    response_model=bool,
+    summary="Add scrap users watchlist movies task",
+    description="Add task to synchronize users' Filmweb 'want to see' movie lists",
+)
+def create_scrap_users_watchlist_movies_task(db: Session = Depends(get_db)):
+    db_task = crud.create_scrap_filmweb_users_watchlist_movies_task(db)
+
+    if db_task is None:
+        raise HTTPException(status_code=400, detail="Tasks not created! Something went wrong")
+    return True
+
+
+@tasks_router.get(
+    "/new/scrap/filmweb/users/watchlist/series",
+    response_model=bool,
+    summary="Add scrap users watchlist series task",
+    description="Add task to synchronize users' Filmweb 'want to see' series lists",
+)
+def create_scrap_users_watchlist_series_task(db: Session = Depends(get_db)):
+    db_task = crud.create_scrap_filmweb_users_watchlist_series_task(db)
+
+    if db_task is None:
+        raise HTTPException(status_code=400, detail="Tasks not created! Something went wrong")
+    return True
+
+
+@tasks_router.get(
     "/new/refresh/filmweb/users/movies",
     response_model=bool,
     summary="Add refresh users watched movies task",

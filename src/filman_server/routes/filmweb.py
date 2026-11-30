@@ -188,7 +188,13 @@ def upsert_watched(
     db: Session = Depends(get_db),
 ):
     try:
-        return crud.create_or_update_user_watched(db, user_watched)
+        db_watched = crud.create_or_update_user_watched(db, user_watched)
+        crud.queue_metadata_for_media_ids(
+            db,
+            [user_watched.id_media],
+            media_type=user_watched.media_type,
+        )
+        return db_watched
     except IntegrityError:
         raise HTTPException(status_code=400, detail="Integrity error")
 
@@ -330,6 +336,43 @@ def upsert_watchlist(
         raise HTTPException(status_code=400, detail="Integrity error")
 
 
+@filmweb_router.post(
+    "/watchlist/sync",
+    response_model=int,
+    summary="Synchronize a user watchlist",
+    description="Replace a user's watchlist for one media type and remove titles deleted on Filmweb",
+)
+def sync_watchlist(
+    payload: schemas.FilmWebUserWatchlistSync,
+    db: Session = Depends(get_db),
+):
+    sync_items = [
+        {
+            "id_media": item.id_media,
+            "priority": item.priority,
+            "date": item.date,
+        }
+        for item in payload.items
+    ]
+    synced_count = crud.sync_user_watchlist(
+        db,
+        filmweb_id=payload.filmweb_id,
+        media_type=payload.media_type,
+        media_ids=payload.media_ids,
+        items=sync_items,
+        allow_empty=payload.allow_empty,
+    )
+    if synced_count is None:
+        raise HTTPException(status_code=404, detail="User mapping not found")
+
+    media_ids = {int(media_id) for media_id in payload.media_ids} | {
+        item.id_media for item in payload.items
+    }
+    crud.queue_metadata_for_media_ids(db, media_ids, media_type=payload.media_type)
+
+    return synced_count
+
+
 @filmweb_router.get(
     "/watchlist/{filmweb_id}",
     response_model=List[schemas.FilmWebUserWatchlist],
@@ -400,7 +443,21 @@ def get_stale_watched_media_ids(
 
 def _grouped_export_tags(media) -> dict:
     """Group FilmWebMedia tags into the export payload buckets."""
-    groups = {"actors": [], "directors": [], "genres": [], "countries": [], "awards": [], "by_type": {}}
+    groups = {
+        "actors": [],
+        "directors": [],
+        "genres": [],
+        "countries": [],
+        "awards": [],
+        "by_type": {},
+        "entities": {
+            "actors": [],
+            "directors": [],
+            "genres": [],
+            "countries": [],
+            "awards": [],
+        },
+    }
     mapping = {
         "actor": "actors",
         "actors": "actors",
@@ -424,8 +481,12 @@ def _grouped_export_tags(media) -> dict:
         if name not in groups["by_type"][tag_type]:
             groups["by_type"][tag_type].append(name)
         bucket = mapping.get(tag_type)
-        if bucket and name not in groups[bucket]:
-            groups[bucket].append(name)
+        if bucket:
+            if name not in groups[bucket]:
+                groups[bucket].append(name)
+            entity = {"id": getattr(tag, "external_id", None), "name": name}
+            if entity not in groups["entities"][bucket]:
+                groups["entities"][bucket].append(entity)
     return groups
 
 
