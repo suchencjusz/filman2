@@ -740,5 +740,109 @@ async def export_subcommand(
     )
 
 
+@tracker_group.child
+@lightbulb.option(
+    "date_to",
+    "Data końcowa YYYY-MM-DD (opcjonalnie)",
+    type=str,
+    required=False,
+    default=None,
+)
+@lightbulb.option(
+    "date_from",
+    "Data początkowa YYYY-MM-DD (opcjonalnie)",
+    type=str,
+    required=False,
+    default=None,
+)
+@lightbulb.option(
+    "period",
+    "Zakres czasu: all (full) lub last_year (ostatnie 365 dni)",
+    type=str,
+    required=False,
+    choices=["all", "last_year"],
+    default="all",
+)
+@lightbulb.option("user", "Druga osoba do porównania", type=hikari.User, required=True)
+@lightbulb.command("summary", "raport wspólnego oglądania (PNG + HTML)", pass_options=True)
+@lightbulb.implements(lightbulb.SlashSubCommand)
+async def summary_subcommand(
+    ctx: lightbulb.SlashContext,
+    user: hikari.User,
+    period: str,
+    date_from: str | None,
+    date_to: str | None,
+) -> None:
+    if user.is_bot:
+        return await ctx.respond("Nie można porównać z botem.", flags=hikari.MessageFlag.EPHEMERAL)
+
+    await ctx.respond("Generuję raport wspólnego oglądania...")
+
+    from pathlib import Path
+    import tempfile
+    from filman_crawler.summary_export import export_summary
+    from filman_crawler.summary_service import compute_summary, pairs_from_exports
+
+    async def _fetch_export(discord_id: int) -> tuple[int, dict | None]:
+        async with ctx.bot.d.client_session.get(
+            "http://filman_server:8000/filmweb/user/watched/export",
+            params={"discord_id": discord_id},
+        ) as resp:
+            if not resp.ok:
+                return resp.status, None
+            return resp.status, await resp.json()
+
+    status_a, data_a = await _fetch_export(ctx.author.id)
+    status_b, data_b = await _fetch_export(user.id)
+    if data_a is None or data_b is None:
+        return await ctx.edit_last_response(
+            content=f"Nie udało się pobrać danych obu osób (statusy: {status_a}, {status_b})."
+        )
+
+    pairs = pairs_from_exports(data_a, data_b)
+    summary = compute_summary(
+        pairs,
+        person_a=ctx.author.username,
+        person_b=user.username,
+        period=period,
+        date_from=date_from,
+        date_to=date_to,
+    )
+
+    with tempfile.TemporaryDirectory() as tmp:
+        html_path, png_path = export_summary(summary, out_dir=Path(tmp))
+        png_bytes = io.BytesIO(png_path.read_bytes())
+        html_bytes = io.BytesIO(html_path.read_bytes())
+        png_name = png_path.name
+        html_name = html_path.name
+
+    basics = summary["basics"]
+    ratings = summary["ratings"]
+    pearson = ratings["pearson_r"]
+    pearson_txt = f"{pearson:.2f}" if pearson is not None else "—"
+    range_txt = f"{date_from or 'początek'} → {date_to or 'dziś'}" if (date_from or date_to) else period
+
+    embed = hikari.Embed(
+        title=f"Podsumowanie: {ctx.author.username} × {user.username}",
+        description=(
+            f"Zakres: **{range_txt}**\n"
+            f"Wspólne tytuły: **{basics['total_count']}** ({basics['movies_count']} filmów, {basics['series_count']} seriali)\n"
+            f"Zgodność gustu: **{ratings['agreement_pct']:.1f}%** · Korelacja: **{pearson_txt}**"
+        ),
+        colour=0x38BDF8,
+        timestamp=datetime.now().astimezone(),
+    )
+    embed.set_footer(text=f"Requested by {ctx.author}", icon=ctx.author.display_avatar_url)
+
+    await ctx.edit_last_response(
+        content=None,
+        embed=embed,
+        attachments=[
+            hikari.Bytes(png_bytes, png_name),
+            hikari.Bytes(html_bytes, html_name),
+        ],
+    )
+
+
 def load(bot: lightbulb.BotApp) -> None:
     bot.add_plugin(tracker_plugin)

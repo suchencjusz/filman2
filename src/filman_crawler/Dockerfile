@@ -7,7 +7,10 @@ RUN apk update && apk add --no-cache \
     openssl-dev \
     mariadb-dev \
     build-base \
-    tzdata
+    tzdata \
+    zlib-dev \
+    jpeg-dev \
+    ttf-dejavu
 
 WORKDIR /src
 

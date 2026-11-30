@@ -339,6 +339,58 @@ def _collect_finished_workers(workers: set[Future]) -> set[Future]:
     return finished
 
 
+def _pick_person_interactive(people: list[dict]) -> str:
+    if not people:
+        raise SystemExit("Brak użytkowników w bazie danych (tabela filmweb_user_mapping).")
+    print("Dostępne osoby w bazie:")
+    for idx, p in enumerate(people, start=1):
+        print(f"  [{idx}] {p['filmweb_id']} (filmy: {p['movies_count']}, seriale: {p['series_count']})")
+    choice = input("Wybierz numer lub wpisz filmweb_id osoby: ").strip()
+    if choice.isdigit():
+        pos = int(choice) - 1
+        if 0 <= pos < len(people):
+            return str(people[pos]["filmweb_id"])
+    return choice
+
+
+def run_summary_cli(argv: list[str] | None = None) -> int:
+    import argparse
+    from filman_crawler.summary_export import export_summary
+    from filman_crawler.summary_service import compute_summary, list_people, load_watched_pairs
+
+    parser = argparse.ArgumentParser(prog="filman summary", description="Generator raportu wspólnego oglądania")
+    parser.add_argument("--person", help="filmweb_id drugiej osoby")
+    parser.add_argument("--me", help="filmweb_id pierwszej osoby (domyślnie FILMAN_ME lub inna osoba z bazy)")
+    parser.add_argument("--period", choices=["last_year", "all"], default="last_year", help="Zakres czasu")
+    parser.add_argument("--from", dest="date_from", help="Data początkowa YYYY-MM-DD")
+    parser.add_argument("--to", dest="date_to", help="Data końcowa YYYY-MM-DD")
+    parser.add_argument("--out-dir", default="output", help="Katalog wyjściowy (domyślnie: output)")
+    args = parser.parse_args(argv)
+
+    people = list_people()
+    person_b = args.person or _pick_person_interactive(people)
+    person_a = args.me or os.environ.get("FILMAN_ME")
+    if not person_a:
+        others = [p["filmweb_id"] for p in people if p["filmweb_id"] != person_b]
+        if not others:
+            raise SystemExit("Nie znaleziono drugiej osoby w bazie. Użyj --me.")
+        person_a = str(others[0])
+
+    pairs = load_watched_pairs(person_a, person_b)
+    summary = compute_summary(
+        pairs,
+        person_a=person_a,
+        person_b=person_b,
+        period=args.period,
+        date_from=args.date_from,
+        date_to=args.date_to,
+    )
+    html_path, png_path = export_summary(summary, out_dir=args.out_dir)
+    print(f"HTML: {html_path}")
+    print(f"PNG:  {png_path}")
+    return 0
+
+
 def main():
     logging.info("Program started")
 
@@ -377,6 +429,9 @@ def main():
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "summary":
+        raise SystemExit(run_summary_cli(sys.argv[2:]))
+
     while not check_connection():
         logging.warning("Connection not established, retrying in 5 seconds")
         time.sleep(5)
