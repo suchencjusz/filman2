@@ -1,5 +1,8 @@
+from unittest.mock import patch
+
 import pytest
 from fastapi.testclient import TestClient
+from freezegun import freeze_time
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
@@ -12,7 +15,6 @@ engine = create_engine(SQLALCHEMY_DATABASE_URL)
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
-# Override the get_db dependency to use the test database
 def override_get_db():
     try:
         db = TestingSessionLocal()
@@ -39,847 +41,574 @@ def clear_database():
     Base.metadata.create_all(bind=engine)
 
 
-# create 3 series
-# post /filmweb/update/series
-def test_update_series(test_client):
-    test_series_data = [
-        {
-            "id": 430668,
-            "title": "Breaking Bad",
-            "year": 2008,
-            "other_year": 2013,
-            "poster_url": "https://fwcdn.pl/fpo/06/28/628/7685907_1.10.webp",
-            "community_rate": 9.0,
-            "critics_rate": 9.0,
-        },
-        {
-            "id": 1,
-            "title": "The Sopranos",
-            "year": 1999,
-            "other_year": 2007,
-            "poster_url": "https://fwcdn.pl/fpo/00/01/1/7418875_1.10.webp",
-            "community_rate": 8.0,
-            "critics_rate": 8.0,
-        },
-        {
-            "id": 2,
-            "title": "The Bear",
-            "year": 2023,
-            "other_year": None,
-            "poster_url": "https://fwcdn.pl/fpo/00/02/2/6956729_1.10.webp",
-            "community_rate": 7.0,
-            "critics_rate": 7.0,
-        },
-    ]
+def _create_user_with_mapping(test_client: TestClient, discord_id: int, filmweb_id: str) -> int:
+    user_resp = test_client.post("/users/create", json={"discord_id": discord_id})
+    assert user_resp.status_code == 200
+    user_id = user_resp.json()["id"]
 
-    for series in test_series_data:
-        response = test_client.post("/filmweb/series/update", json=series)
-        assert response.status_code == 200
-        assert response.json() == series
-
-    for series in test_series_data:
-        response = test_client.get("/filmweb/series/get", params={"id": series["id"]})
-        assert response.status_code == 200
-        assert response.json() == series
-
-
-# create 3 movies
-# post /filmweb/update/movie
-def test_update_movie(test_client):
-    test_movies_data = [
-        {
-            "id": 628,
-            "title": "Matrix",
-            "year": 1999,
-            "poster_url": "https://fwcdn.pl/fpo/06/28/628/7685907_1.10.webp",
-            "community_rate": 7.6,
-            "critics_rate": 8.0,
-        },
-        {
-            "id": 1,
-            "title": "Paragraf 187",
-            "year": 1997,
-            "poster_url": "https://fwcdn.pl/fpo/00/01/1/7418875_1.10.webp",
-            "community_rate": 7.3,
-            "critics_rate": None,
-        },
-        {
-            "id": 2,
-            "title": "Adwokat diabła",
-            "year": 1997,
-            "poster_url": "https://fwcdn.pl/fpo/00/02/2/6956729_1.10.webp",
-            "community_rate": 7.9,
-            "critics_rate": 8.0,
-        },
-    ]
-
-    for movie in test_movies_data:
-        response = test_client.post("/filmweb/movie/update", json=movie)
-        assert response.status_code == 200
-        assert response.json() == movie
-
-
-# add watched series for user
-def test_add_watched_series(test_client):
-    test_users_data = [
-        {"discord_id": 321309474667253282},
-        {"discord_id": 321309474167253283},
-        {"discord_id": 321309474267253284},
-    ]
-
-    test_users_filmweb_ids = [
-        "maciek",
-        "stefan",
-        "sucheta348",
-    ]
-
-    test_series_data = [
-        {
-            "id": 430668,
-            "title": "Breaking Bad",
-            "year": 2008,
-            "other_year": 2013,
-            "poster_url": "https://fwcdn.pl/fpo/06/28/628/7685907_1.10.webp",
-            "community_rate": 9.0,
-            "critics_rate": 9.0,
-        },
-        {
-            "id": 1,
-            "title": "The Sopranos",
-            "year": 1999,
-            "other_year": 2007,
-            "poster_url": "https://fwcdn.pl/fpo/00/01/1/7418875_1.10.webp",
-            "community_rate": 8.0,
-            "critics_rate": None,
-        },
-        {
-            "id": 2,
-            "title": "The Bear",
-            "year": 2023,
-            "other_year": None,
-            "poster_url": "https://fwcdn.pl/fpo/00/02/2/6956729_1.10.webp",
-            "community_rate": 7.0,
-            "critics_rate": 7.0,
-        },
-    ]
-
-    # users should not have watched series
-    for user_id in [1, 2, 3]:
-        response = test_client.get("/filmweb/user/watched/series/get_all", params={"user_id": user_id})
-        assert response.json()["detail"] == "User has no watched series"
-        assert response.status_code == 404
-
-    # try to check watched series without user_id
-    response = test_client.get("/filmweb/user/watched/series/get_all")
-    assert response.status_code == 404
-
-    for series in test_series_data:
-        response = test_client.post("/filmweb/series/update", json=series)
-        assert response.status_code == 200
-        assert response.json() == series
-
-    # get series with id 430668
-    response = test_client.get("/filmweb/series/get", params={"id": 430668})
-    assert response.status_code == 200
-    assert response.json()["id"] == 430668
-
-    # create users
-    for user_data in test_users_data:
-        response = test_client.post("/users/create", json=user_data)
-        assert response.status_code == 200
-
-        user = response.json()
-
-        assert user["discord_id"] == user_data["discord_id"]
-
-    # map users to filmweb ids (they are already mapped)
-    for filmweb_id, user_id in zip(test_users_filmweb_ids, [1, 2, 3]):
-        response = test_client.post(
+    with patch("filman_server.routes.filmweb._fetch_filmweb_user_id", return_value=12345):
+        map_resp = test_client.post(
             "/filmweb/user/mapping/set",
             json={"user_id": user_id, "filmweb_id": filmweb_id},
         )
-        assert response.status_code == 200
-
-    # check user mappings via ids
-    for user_id, filmweb_id in zip([1, 2, 3], test_users_filmweb_ids):
-        response = test_client.get("/filmweb/user/mapping/get", params={"user_id": user_id})
-        assert response.status_code == 200
-        assert response.json()["filmweb_id"] == filmweb_id
-
-    # check user mappings via filmweb ids
-    for user_id, filmweb_id in zip([1, 2, 3], test_users_filmweb_ids):
-        response = test_client.get("/filmweb/user/mapping/get", params={"filmweb_id": filmweb_id})
-        assert response.status_code == 200
-        assert response.json()["user_id"] == user_id
-
-    # check user mappings via discord ids
-    for user_id, discord_id in zip([1, 2, 3], [321309474667253282, 321309474167253283, 321309474267253284]):
-        response = test_client.get("/filmweb/user/mapping/get", params={"discord_id": discord_id})
-        assert response.status_code == 200
-        assert response.json()["user_id"] == user_id
-
-    # let user 1 watch 1 of the series
-    response = test_client.post(
-        "/filmweb/user/watched/series/add",
-        json={
-            "id_media": 430668,
-            "filmweb_id": "maciek",
-            "date": "2024-09-11T20:21:58.072Z",
-            "rate": 9,
-            "comment": "dorabany hehe lajcior",
-            "favorite": True,
-        },
-    )
-    assert response.status_code == 200
-
-    # check if the series was added to the watched series
-    response = test_client.get("/filmweb/user/watched/series/get_all", params={"user_id": 1})
-    assert response.status_code == 200
-    assert response.json()[0]["series"]["id"] == 430668
-    assert response.json()[0]["rate"] == 9
-    assert response.json()[0]["comment"] == "dorabany hehe lajcior"
-    assert response.json()[0]["favorite"] == True
-
-    # check with other endpoint (one series)
-    response = test_client.get(
-        "/filmweb/user/watched/series/get",
-        params={"filmweb_id": "maciek", "series_id": 430668},
-    )
-    assert response.status_code == 200
-    assert response.json()["series"]["id"] == 430668
-    assert response.json()["series"]["title"] == "Breaking Bad"
-    assert response.json()["series"]["year"] == 2008
-    assert response.json()["rate"] == 9
-    assert response.json()["comment"] == "dorabany hehe lajcior"
-    assert response.json()["favorite"] == True
-
-    # let user 2 watch 2 of the series
-    response = test_client.post(
-        "/filmweb/user/watched/series/add",
-        json={
-            "id_media": 1,
-            "filmweb_id": "stefan",
-            "date": "2024-09-11T20:21:58.072Z",
-            "rate": 8,
-            "comment": "dorabany hehe lajcior",
-            "favorite": True,
-        },
-    )
-    assert response.status_code == 200
-    assert response.json()["id_media"] == 1
-    assert response.json()["filmweb_id"] == "stefan"
-    assert response.json()["rate"] == 8
-    assert response.json()["comment"] == "dorabany hehe lajcior"
-    assert response.json()["favorite"] == True
-
-    response = test_client.post(
-        "/filmweb/user/watched/series/add",
-        json={
-            "id_media": 2,
-            "filmweb_id": "stefan",
-            "date": "2024-09-11T20:21:58.072Z",
-            "rate": 7,
-            "comment": "dorabany hehe lajcior",
-            "favorite": True,
-        },
-    )
-    assert response.status_code == 200
-    assert response.json()["id_media"] == 2
-    assert response.json()["filmweb_id"] == "stefan"
-    assert response.json()["rate"] == 7
-    assert response.json()["comment"] == "dorabany hehe lajcior"
-    assert response.json()["favorite"] == True
-
-    # check if the series were added to the watched series
-    response = test_client.get("/filmweb/user/watched/series/get_all", params={"user_id": 2})
-    assert response.status_code == 200
-    assert response.json()[0]["series"]["id"] == 1
-    assert response.json()[0]["rate"] == 8
-    assert response.json()[0]["comment"] == "dorabany hehe lajcior"
-    assert response.json()[0]["favorite"] == True
-
-    assert response.json()[1]["series"]["id"] == 2
-    assert response.json()[1]["rate"] == 7
-    assert response.json()[1]["comment"] == "dorabany hehe lajcior"
-    assert response.json()[1]["favorite"] == True
-
-    # let user 3 watch 3 of the series
-    response = test_client.post(
-        "/filmweb/user/watched/series/add",
-        json={
-            "id_media": 430668,
-            "filmweb_id": "sucheta348",
-            "date": "2024-09-11T20:21:58.072Z",
-            "rate": 9,
-            "comment": "dorabany hehe lajcior",
-            "favorite": True,
-        },
-    )
-    assert response.status_code == 200
-    assert response.json()["id_media"] == 430668
-    assert response.json()["filmweb_id"] == "sucheta348"
-    assert response.json()["rate"] == 9
-    assert response.json()["comment"] == "dorabany hehe lajcior"
-    assert response.json()["favorite"] == True
-
-    response = test_client.post(
-        "/filmweb/user/watched/series/add",
-        json={
-            "id_media": 1,
-            "filmweb_id": "sucheta348",
-            "date": "2024-09-11T20:21:58.072Z",
-            "rate": 8,
-            "comment": "dorabany hehe lajcior",
-            "favorite": True,
-        },
-    )
-    assert response.status_code == 200
-    assert response.json()["id_media"] == 1
-    assert response.json()["filmweb_id"] == "sucheta348"
-    assert response.json()["rate"] == 8
-    assert response.json()["comment"] == "dorabany hehe lajcior"
-    assert response.json()["favorite"] == True
-
-    response = test_client.post(
-        "/filmweb/user/watched/series/add",
-        json={
-            "id_media": 2,
-            "filmweb_id": "sucheta348",
-            "date": "2024-09-11T20:21:58.072Z",
-            "rate": 7,
-            "comment": "dorabany hehe lajcior",
-            "favorite": True,
-        },
-    )
-    assert response.status_code == 200
-    assert response.json()["id_media"] == 2
-    assert response.json()["filmweb_id"] == "sucheta348"
-    assert response.json()["rate"] == 7
-    assert response.json()["comment"] == "dorabany hehe lajcior"
-    assert response.json()["favorite"] == True
-
-    # check if the series were added to the watched series
-    response = test_client.get("/filmweb/user/watched/series/get_all", params={"user_id": 3})
-    assert response.status_code == 200
-    assert response.json()[0]["series"]["id"] == 430668
-    assert response.json()[0]["rate"] == 9
-    assert response.json()[0]["comment"] == "dorabany hehe lajcior"
-    assert response.json()[0]["favorite"] == True
-
-    assert response.json()[1]["series"]["id"] == 1
-    assert response.json()[1]["rate"] == 8
-    assert response.json()[1]["comment"] == "dorabany hehe lajcior"
-    assert response.json()[1]["favorite"] == True
-
-    assert response.json()[2]["series"]["id"] == 2
-    assert response.json()[2]["rate"] == 7
-    assert response.json()[2]["comment"] == "dorabany hehe lajcior"
-    assert response.json()[2]["favorite"] == True
-
-    # let user 1 watch 1 of the series which does not exist
-    response = test_client.post(
-        "/filmweb/user/watched/series/add",
-        json={
-            "id_media": 28934,
-            "filmweb_id": "maciek",
-            "date": "2025-09-11T20:21:58.072Z",
-            "rate": 9,
-            "comment": "dorabany hehe lajcior",
-            "favorite": True,
-        },
-    )
-    assert response.status_code == 200
-
-    # check if the series was added to the watched series
-    response = test_client.get("/filmweb/user/watched/series/get_all", params={"user_id": 1})
-    assert response.status_code == 200
-    assert len(response.json()) == 2
-
-
-# add watched movie for user
-def test_add_watched_movie(test_client):
-    test_users_data = [
-        {"discord_id": 321309474667253282},
-        {"discord_id": 321309474167253283},
-        {"discord_id": 321309474267253284},
-    ]
-
-    test_users_filmweb_ids = [
-        "maciek",
-        "stefan",
-        "sucheta348",
-    ]
-
-    test_movies_data = [
-        {
-            "id": 628,
-            "title": "Matrix",
-            "year": 1999,
-            "poster_url": "https://fwcdn.pl/fpo/06/28/628/7685907_1.10.webp",
-            "community_rate": 7.6,
-            "critics_rate": 8.0,
-        },
-        {
-            "id": 1,
-            "title": "Paragraf 187",
-            "year": 1997,
-            "poster_url": "https://fwcdn.pl/fpo/00/01/1/7418875_1.10.webp",
-            "community_rate": 7.3,
-            "critics_rate": 7.0,
-        },
-        {
-            "id": 2,
-            "title": "Adwokat diabła",
-            "year": 1997,
-            "poster_url": "https://fwcdn.pl/fpo/00/02/2/6956729_1.10.webp",
-            "community_rate": 7.9,
-            "critics_rate": 8.0,
-        },
-    ]
-
-    # users should not have watched movies
-    for user_id in [1, 2, 3]:
-        response = test_client.get(
-            "/filmweb/user/watched/movies/get",
-            params={"user_id": user_id, "movie_id": 628},
-        )
-        assert response.json()["detail"] == "User has no watched movies"
-        assert response.status_code == 404
-
-    # try to check watched movie without user_id
-    response = test_client.get("/filmweb/user/watched/movies/get", params={"movie_id": 628})
-    assert response.status_code == 400
-
-    for movie in test_movies_data:
-        response = test_client.post("/filmweb/movie/update", json=movie)
-        assert response.status_code == 200
-        assert response.json() == movie
-
-    # get movie with id 628
-    response = test_client.get("/filmweb/movie/get", params={"id": 628})
-    assert response.status_code == 200
-    assert response.json()["id"] == 628
-
-    # create users
-    for user_data in test_users_data:
-        response = test_client.post("/users/create", json=user_data)
-        assert response.status_code == 200
-
-        user = response.json()
-
-        assert user["discord_id"] == user_data["discord_id"]
-
-    # map users to filmweb ids
-    for filweb_id, user_id in zip(test_users_filmweb_ids, [1, 2, 3]):
-        response = test_client.post(
-            "/filmweb/user/mapping/set",
-            json={"user_id": user_id, "filmweb_id": filweb_id},
-        )
-        assert response.status_code == 200
-
-    # check user mappings via ids
-    for user_id, filmweb_id in zip([1, 2, 3], test_users_filmweb_ids):
-        response = test_client.get("/filmweb/user/mapping/get", params={"user_id": user_id})
-        assert response.status_code == 200
-        assert response.json()["filmweb_id"] == filmweb_id
-
-    # check user mappings via filmweb ids
-    for user_id, filmweb_id in zip([1, 2, 3], test_users_filmweb_ids):
-        response = test_client.get("/filmweb/user/mapping/get", params={"filmweb_id": filmweb_id})
-        assert response.status_code == 200
-        assert response.json()["user_id"] == user_id
-
-    # check user mappings via discord ids
-    for user_id, discord_id in zip([1, 2, 3], [321309474667253282, 321309474167253283, 321309474267253284]):
-        response = test_client.get("/filmweb/user/mapping/get", params={"discord_id": discord_id})
-        assert response.status_code == 200
-        assert response.json()["user_id"] == user_id
-
-    # let user 1 watch 1 of the movies
-    response = test_client.post(
-        "/filmweb/user/watched/movies/add",
-        json={
-            "id_media": 628,
-            "filmweb_id": "maciek",
-            "date": "2024-09-11T20:21:58.072Z",
-            "rate": 7,
-            "comment": "good movie",
-            "favorite": False,
-        },
-    )
-    assert response.status_code == 200
-
-    # check if the movie was added to the watched movies
-    response = test_client.get("/filmweb/user/watched/movies/get_all", params={"user_id": 1})
-    assert response.status_code == 200
-    assert response.json()[0]["movie"]["id"] == 628
-    assert response.json()[0]["rate"] == 7
-    assert response.json()[0]["comment"] == "good movie"
-    assert response.json()[0]["favorite"] == False
-
-    # check with other endpoint (one movie)
-    response = test_client.get(
-        "/filmweb/user/watched/movies/get",
-        params={"filmweb_id": "maciek", "movie_id": 628},
-    )
-    assert response.status_code == 200
-    assert response.json()["movie"]["id"] == 628
-    assert response.json()["movie"]["title"] == "Matrix"
-    assert response.json()["movie"]["year"] == 1999
-    assert response.json()["rate"] == 7
-    assert response.json()["comment"] == "good movie"
-    assert response.json()["favorite"] == False
-
-    # let user 2 watch 2 of the movies
-    response = test_client.post(
-        "/filmweb/user/watched/movies/add",
-        json={
-            "id_media": 1,
-            "filmweb_id": "stefan",
-            "date": "2024-09-11T20:21:58.072Z",
-            "rate": 5,
-            "comment": None,
-            "favorite": False,
-        },
-    )
-    assert response.status_code == 200
-    assert response.json()["id_media"] == 1
-    assert response.json()["filmweb_id"] == "stefan"
-    assert response.json()["rate"] == 5
-    assert response.json()["comment"] == None
-    assert response.json()["favorite"] == False
-
-    response = test_client.post(
-        "/filmweb/user/watched/movies/add",
-        json={
-            "id_media": 2,
-            "filmweb_id": "stefan",
-            "date": "2024-09-11T20:21:58.072Z",
-            "rate": 2,
-            "comment": "awesome",
-            "favorite": True,
-        },
-    )
-    assert response.status_code == 200
-    assert response.json()["id_media"] == 2
-    assert response.json()["filmweb_id"] == "stefan"
-    assert response.json()["rate"] == 2
-    assert response.json()["comment"] == "awesome"
-    assert response.json()["favorite"] == True
-
-    # check if the movies were added to the watched movies
-    response = test_client.get("/filmweb/user/watched/movies/get_all", params={"user_id": 2})
-    assert response.status_code == 200
-    assert response.json()[0]["movie"]["id"] == 1
-    assert response.json()[0]["rate"] == 5
-    assert response.json()[0]["comment"] == None
-    assert response.json()[0]["favorite"] == False
-
-    assert response.json()[1]["movie"]["id"] == 2
-    assert response.json()[1]["rate"] == 2
-    assert response.json()[1]["comment"] == "awesome"
-    assert response.json()[1]["favorite"] == True
-
-    # let user 3 watch 3 of the movies
-    response = test_client.post(
-        "/filmweb/user/watched/movies/add",
-        json={
-            "id_media": 628,
-            "filmweb_id": "sucheta348",
-            "date": "2024-09-11T20:21:58.072Z",
-            "rate": 7,
-            "comment": "good movie",
-            "favorite": False,
-        },
-    )
-    assert response.status_code == 200
-    assert response.json()["id_media"] == 628
-    assert response.json()["filmweb_id"] == "sucheta348"
-    assert response.json()["rate"] == 7
-    assert response.json()["comment"] == "good movie"
-    assert response.json()["favorite"] == False
-
-    response = test_client.post(
-        "/filmweb/user/watched/movies/add",
-        json={
-            "id_media": 1,
-            "filmweb_id": "sucheta348",
-            "date": "2024-09-11T20:21:58.072Z",
-            "rate": 5,
-            "comment": None,
-            "favorite": False,
-        },
-    )
-    assert response.status_code == 200
-    assert response.json()["id_media"] == 1
-    assert response.json()["filmweb_id"] == "sucheta348"
-    assert response.json()["rate"] == 5
-    assert response.json()["comment"] == None
-    assert response.json()["favorite"] == False
-
-    response = test_client.post(
-        "/filmweb/user/watched/movies/add",
-        json={
-            "id_media": 2,
-            "filmweb_id": "sucheta348",
-            "date": "2024-09-11T20:21:58.072Z",
-            "rate": 2,
-            "comment": "awesome",
-            "favorite": True,
-        },
-    )
-    assert response.status_code == 200
-    assert response.json()["id_media"] == 2
-    assert response.json()["filmweb_id"] == "sucheta348"
-    assert response.json()["rate"] == 2
-    assert response.json()["comment"] == "awesome"
-    assert response.json()["favorite"] == True
-
-    # check if the movies were added to the watched movies
-    response = test_client.get("/filmweb/user/watched/movies/get_all", params={"user_id": 3})
-    assert response.status_code == 200
-    assert response.json()[0]["movie"]["id"] == 628
-    assert response.json()[0]["rate"] == 7
-    assert response.json()[0]["comment"] == "good movie"
-    assert response.json()[0]["favorite"] == False
-
-    assert response.json()[1]["movie"]["id"] == 1
-    assert response.json()[1]["rate"] == 5
-    assert response.json()[1]["comment"] == None
-    assert response.json()[1]["favorite"] == False
-
-    assert response.json()[2]["movie"]["id"] == 2
-    assert response.json()[2]["rate"] == 2
-    assert response.json()[2]["comment"] == "awesome"
-    assert response.json()[2]["favorite"] == True
-
-    # let user 1 watch 1 of the movies which does not exist
-    response = test_client.post(
-        "/filmweb/user/watched/movies/add",
-        json={
-            "id_media": 3,
-            "filmweb_id": "maciek",
-            "date": "2024-09-11T20:21:58.072Z",
-            "rate": 7,
-            "comment": "good movie",
-            "favorite": False,
-        },
-    )
-    assert response.status_code == 200
-
-    # check if the movie was added to the watched movies
-    response = test_client.get("/filmweb/user/watched/movies/get_all", params={"user_id": 1})
-    assert response.status_code == 200
-    assert len(response.json()) == 2
-
-
-def test_user_mapping_delete(test_client):
-    test_users_data = [
-        {"discord_id": 321309474667253282},
-        {"discord_id": 321309474167253283},
-        {"discord_id": 321309474267253284},
-    ]
-
-    test_users_filmweb_ids = [
-        "maciek",
-        "stefan",
-        "sucheta348",
-    ]
-
-    test_movies_data = [
-        {
-            "id": 628,
-            "title": "Matrix",
-            "year": 1999,
-            "poster_url": "https://fwcdn.pl/fpo/06/28/628/7685907_1.10.webp",
-            "community_rate": 7.6,
-            "critics_rate": 8.0,
-        },
-        {
-            "id": 1,
-            "title": "Paragraf 187",
-            "year": 1997,
-            "poster_url": "https://fwcdn.pl/fpo/00/01/1/7418875_1.10.webp",
-            "community_rate": 7.3,
-            "critics_rate": 7.0,
-        },
-        {
-            "id": 2,
-            "title": "Adwokat diabła",
-            "year": 1997,
-            "poster_url": "https://fwcdn.pl/fpo/00/02/2/6956729_1.10.webp",
-            "community_rate": 7.9,
-            "critics_rate": 8.0,
-        },
-    ]
-
-    for movie in test_movies_data:
-        response = test_client.post("/filmweb/movie/update", json=movie)
-        assert response.status_code == 200
-        assert response.json() == movie
-
-    # create users
-    for user_data in test_users_data:
-        response = test_client.post("/users/create", json=user_data)
-        assert response.status_code == 200
-
-        user = response.json()
-
-        assert user["discord_id"] == user_data["discord_id"]
-
-    # map users to filmweb ids
-    for filmweb_id, user_id in zip(test_users_filmweb_ids, [1, 2, 3]):
-        response = test_client.post(
-            "/filmweb/user/mapping/set",
-            json={"user_id": user_id, "filmweb_id": filmweb_id},
-        )
-        assert response.status_code == 200
-
-    # check user mappings via ids
-    for user_id, filmweb_id in zip([1, 2, 3], test_users_filmweb_ids):
-        response = test_client.get("/filmweb/user/mapping/get", params={"user_id": user_id})
-        assert response.status_code == 200
-        assert response.json()["filmweb_id"] == filmweb_id
-
-    # remove user 1 mapping
-    response = test_client.delete("/filmweb/user/mapping/delete", params={"user_id": 1})
-    assert response.status_code == 200
-
-    # check user 1 watched movies
-    response = test_client.get("/filmweb/user/watched/movies/get_all", params={"user_id": 1})
-    assert response.status_code == 404
-
-def test_export_user_watched_empty(test_client):
-    """Test export when user has no watched movies or series"""
-    # Create a user without any watched content
-    test_user = {"discord_id": 999999999999}
-    response = test_client.post("/users/create", json=test_user)
-    assert response.status_code == 200
-
-    # Try to export - should return 404
-    response = test_client.get(
-        "/filmweb/user/watched/export",
-        params={"discord_id": test_user["discord_id"]},
-    )
-    assert response.status_code == 404
-    assert response.json()["detail"] == "No watched media found for user"
-
-
-def test_export_user_watched_with_movies(test_client):
-    """Test export when user has watched movies"""
-    # Create user and mapping first (each test has fresh database)
-    test_user = {"discord_id": 321309474667253282}
-    response = test_client.post("/users/create", json=test_user)
-    assert response.status_code == 200
-    user_id = response.json()["id"]
-
-    response = test_client.post(
-        "/filmweb/user/mapping/set",
-        json={"user_id": user_id, "filmweb_id": "maciek"},
-    )
-    assert response.status_code == 200
-
-    # First add a movie to export
-    test_movie = {
-        "id": 88888,
-        "title": "Test Export Film",
-        "year": 2023,
-        "poster_url": "/88/88/88888/poster.jpg",
-        "community_rate": 8.0,
-        "critics_rate": 7.5,
+    assert map_resp.status_code == 200
+    return user_id
+
+
+def test_media_upsert_and_get(test_client: TestClient):
+    series_payload = {
+        "id": 430668,
+        "media_type": "serial",
+        "title": "Breaking Bad",
+        "year": 2008,
+        "end_year": 2013,
+        "poster_url": "https://fwcdn.pl/fpo/06/28/628/7685907_1.10.webp",
+        "community_rate": 9.0,
+        "critics_rate": 9.0,
+        "tags": [{"type": "genre", "external_id": 5, "name": "Dramat"}],
     }
-    response = test_client.post("/filmweb/movie/update", json=test_movie)
-    assert response.status_code == 200
-
-    # Add watched movie for user with filmweb_id="maciek"
-    response = test_client.post(
-        "/filmweb/user/watched/movies/add",
-        json={
-            "id_media": test_movie["id"],
-            "filmweb_id": "maciek",
-            "date": "2024-01-15T12:00:00",
-            "rate": 9,
-            "comment": "Super film",
-            "favorite": True,
-        },
-    )
-    assert response.status_code == 200
-
-    # Export by filmweb_id
-    response = test_client.get(
-        "/filmweb/user/watched/export",
-        params={"filmweb_id": "maciek"},
-    )
-    assert response.status_code == 200
-
-    data = response.json()
-    assert "movies" in data
-    assert "series" in data
-    assert "total_movies" in data
-    assert "total_series" in data
-    assert data["total_movies"] >= 1
-    # Check that our movie is in the export
-    movie_ids = [m["id"] for m in data["movies"]]
-    assert 88888 in movie_ids
-
-
-def test_export_user_watched_utf8_encoding(test_client):
-    """Test that export correctly handles UTF-8 characters (Polish)"""
-    # Create user and mapping first (each test has fresh database)
-    test_user = {"discord_id": 321309474667253282}
-    response = test_client.post("/users/create", json=test_user)
-    assert response.status_code == 200
-    user_id = response.json()["id"]
-
-    response = test_client.post(
-        "/filmweb/user/mapping/set",
-        json={"user_id": user_id, "filmweb_id": "maciek"},
-    )
-    assert response.status_code == 200
-
-    # Create movie with Polish characters
-    test_movie = {
-        "id": 99999,
-        "title": "Łowca androidów",
-        "year": 1982,
-        "poster_url": "/99/99/99999/poster.jpg",
-        "community_rate": 7.7,
-        "critics_rate": 8.5,
+    movie_payload = {
+        "id": 628,
+        "media_type": "film",
+        "title": "Matrix",
+        "year": 1999,
+        "poster_url": "https://fwcdn.pl/fpo/06/28/628/7685907_1.10.webp",
+        "community_rate": 7.6,
+        "critics_rate": 8.0,
     }
-    response = test_client.post("/filmweb/movie/update", json=test_movie)
-    assert response.status_code == 200
 
-    # Add watched movie with Polish comment for user with filmweb_id="maciek"
-    response = test_client.post(
-        "/filmweb/user/watched/movies/add",
+    r1 = test_client.post("/filmweb/media", json=series_payload)
+    assert r1.status_code == 200
+    assert r1.json()["id"] == 430668
+    assert r1.json()["media_type"] == "serial"
+    assert len(r1.json()["tags"]) == 1
+
+    r2 = test_client.post("/filmweb/media", json=movie_payload)
+    assert r2.status_code == 200
+    assert r2.json()["id"] == 628
+    assert r2.json()["media_type"] == "film"
+
+    get_one = test_client.get("/filmweb/media/430668")
+    assert get_one.status_code == 200
+    assert get_one.json()["end_year"] == 2013
+
+    assert test_client.get("/filmweb/media/999999").status_code == 404
+
+    all_media = test_client.get("/filmweb/media")
+    assert all_media.status_code == 200
+    assert len(all_media.json()) == 2
+
+    films_only = test_client.get("/filmweb/media", params={"media_type": "film"})
+    assert films_only.status_code == 200
+    assert [m["id"] for m in films_only.json()] == [628]
+
+
+def test_watched_endpoints(test_client: TestClient):
+    user_id = _create_user_with_mapping(test_client, 123456789, "user_fw_1")
+
+    # Missing query params on /filmweb/watched
+    assert test_client.get("/filmweb/watched").status_code == 400
+
+    # Add watched movie (base media created automatically)
+    watched_movie = {
+        "id_media": 628,
+        "filmweb_id": "user_fw_1",
+        "media_type": "film",
+        "title": "Matrix",
+        "year": 1999,
+        "date": "2024-01-01T12:00:00",
+        "rate": 9,
+        "comment": "Awesome",
+        "favorite": True,
+    }
+    resp = test_client.post("/filmweb/watched", json=watched_movie)
+    assert resp.status_code == 200
+    assert resp.json()["media"]["id"] == 628
+    assert resp.json()["media"]["media_type"] == "film"
+
+    # Add watched series
+    watched_series = {
+        "id_media": 430668,
+        "filmweb_id": "user_fw_1",
+        "media_type": "serial",
+        "title": "Breaking Bad",
+        "year": 2008,
+        "end_year": 2013,
+        "date": "2024-01-02T12:00:00",
+        "rate": 10,
+        "comment": "GOAT",
+        "favorite": True,
+    }
+    resp2 = test_client.post("/filmweb/watched", json=watched_series)
+    assert resp2.status_code == 200
+    assert resp2.json()["media"]["media_type"] == "serial"
+
+    # Get by user_id & media_type filter
+    by_user = test_client.get("/filmweb/watched", params={"user_id": user_id})
+    assert by_user.status_code == 200
+    assert len(by_user.json()) == 2
+
+    films = test_client.get("/filmweb/watched/user_fw_1", params={"media_type": "film"})
+    assert films.status_code == 200
+    assert len(films.json()) == 1
+    assert films.json()[0]["id_media"] == 628
+
+    # Get single item
+    single = test_client.get("/filmweb/watched/user_fw_1/628")
+    assert single.status_code == 200
+    assert single.json()["rate"] == 9
+    assert single.json()["seen_in_cinema"] is False
+
+    # Patch seen_in_cinema
+    patch_resp = test_client.patch("/filmweb/watched/user_fw_1/628", json={"seen_in_cinema": True})
+    assert patch_resp.status_code == 200
+    assert patch_resp.json()["seen_in_cinema"] is True
+    assert test_client.patch("/filmweb/watched/user_fw_1/999999", json={"seen_in_cinema": True}).status_code == 404
+
+    # Export
+    export = test_client.get("/filmweb/user/watched/export", params={"filmweb_id": "user_fw_1"})
+    assert export.status_code == 200
+    export_data = export.json()
+    assert export_data["total_movies"] == 1
+    assert export_data["total_series"] == 1
+
+    # Delete single and delete all
+    assert test_client.delete("/filmweb/watched/user_fw_1/628").status_code == 200
+    assert test_client.get("/filmweb/watched/user_fw_1/628").status_code == 404
+    assert test_client.delete("/filmweb/watched/user_fw_1").status_code == 200
+    assert test_client.get("/filmweb/watched/user_fw_1").json() == []
+
+
+def test_watchlist_endpoints(test_client: TestClient):
+    _create_user_with_mapping(test_client, 987654321, "user_fw_2")
+
+    item = {
+        "id_media": 5001,
+        "filmweb_id": "user_fw_2",
+        "media_type": "film",
+        "title": "Dune",
+        "year": 2021,
+        "priority": 1,
+        "date": "2024-05-01T10:00:00",
+    }
+    post_resp = test_client.post("/filmweb/watchlist", json=item)
+    assert post_resp.status_code == 200
+    assert post_resp.json()["media"]["id"] == 5001
+    assert post_resp.json()["priority"] == 1
+
+    get_resp = test_client.get("/filmweb/watchlist/user_fw_2", params={"media_type": "film"})
+    assert get_resp.status_code == 200
+    assert len(get_resp.json()) == 1
+
+    del_resp = test_client.delete("/filmweb/watchlist/user_fw_2/5001")
+    assert del_resp.status_code == 200
+    assert test_client.get("/filmweb/watchlist/user_fw_2").json() == []
+
+
+def test_watched_stale_rotation_endpoint(test_client: TestClient):
+    _create_user_with_mapping(test_client, 112233445, "user_fw_stale")
+
+    with freeze_time("2026-01-01 10:00:00"):
+        assert (
+            test_client.post(
+                "/filmweb/watched",
+                json={
+                    "id_media": 628,
+                    "filmweb_id": "user_fw_stale",
+                    "media_type": "film",
+                    "title": "Matrix",
+                    "rate": 9,
+                    "comment": "Stary komentarz",
+                },
+            ).status_code
+            == 200
+        )
+    with freeze_time("2026-01-01 11:00:00"):
+        assert (
+            test_client.post(
+                "/filmweb/watched",
+                json={
+                    "id_media": 629,
+                    "filmweb_id": "user_fw_stale",
+                    "media_type": "film",
+                    "title": "Dune",
+                    "rate": 8,
+                },
+            ).status_code
+            == 200
+        )
+    with freeze_time("2026-01-01 12:00:00"):
+        assert (
+            test_client.post(
+                "/filmweb/watched",
+                json={
+                    "id_media": 430668,
+                    "filmweb_id": "user_fw_stale",
+                    "media_type": "serial",
+                    "title": "Breaking Bad",
+                    "rate": 10,
+                },
+            ).status_code
+            == 200
+        )
+
+    # Oldest refresh first, media type filtered
+    films = test_client.get(
+        "/filmweb/user/watched/stale", params={"filmweb_id": "user_fw_stale", "media_type": "film"}
+    )
+    assert films.status_code == 200
+    assert films.json() == [628, 629]
+
+    limited = test_client.get(
+        "/filmweb/user/watched/stale",
+        params={"filmweb_id": "user_fw_stale", "media_type": "film", "limit": 1},
+    )
+    assert limited.json() == [628]
+
+    serials = test_client.get(
+        "/filmweb/user/watched/stale", params={"filmweb_id": "user_fw_stale", "media_type": "serial"}
+    )
+    assert serials.json() == [430668]
+
+    # Refresh the oldest entry -> it rotates to the end of the queue
+    with freeze_time("2026-01-01 13:00:00"):
+        assert (
+            test_client.post(
+                "/filmweb/watched",
+                json={
+                    "id_media": 628,
+                    "filmweb_id": "user_fw_stale",
+                    "media_type": "film",
+                    "title": "Matrix",
+                    "rate": 10,
+                    "comment": None,
+                },
+            ).status_code
+            == 200
+        )
+
+    rotated = test_client.get(
+        "/filmweb/user/watched/stale", params={"filmweb_id": "user_fw_stale", "media_type": "film"}
+    )
+    assert rotated.json() == [629, 628]
+
+    refreshed = test_client.get("/filmweb/watched/user_fw_stale/628")
+    assert refreshed.json()["rate"] == 10
+    assert refreshed.json()["comment"] is None
+
+
+def test_export_includes_full_metadata_tags_and_watchlist(test_client: TestClient):
+    _create_user_with_mapping(test_client, 556677889, "user_fw_export")
+
+    media_payload = {
+        "id": 777001,
+        "media_type": "film",
+        "title": "Metadane Export",
+        "original_title": "Metadata Export",
+        "year": 2022,
+        "end_year": None,
+        "duration": 123,
+        "poster_url": "/00/77/70/1_1.$.jpg",
+        "community_rate": 7.4,
+        "community_votes": 1000,
+        "critics_rate": 7.9,
+        "critics_votes": 50,
+        "tags": [
+            {"type": "actor", "external_id": 11, "name": "Aktor Export"},
+            {"type": "director", "external_id": 12, "name": "Reżyser Export"},
+            {"type": "genre", "external_id": 13, "name": "Dramat"},
+            {"type": "country", "external_id": 14, "name": "Polska"},
+            {"type": "award", "external_id": 15, "name": "Oscar"},
+        ],
+    }
+    assert test_client.post("/filmweb/media", json=media_payload).status_code == 200
+
+    watched_payload = {
+        "id_media": 777001,
+        "filmweb_id": "user_fw_export",
+        "media_type": "film",
+        "title": "Metadane Export",
+        "date": "2026-01-10T20:00:00",
+        "rate": 9,
+        "comment": "Bardzo dobry",
+        "favorite": True,
+        "seen_in_cinema": True,
+    }
+    assert test_client.post("/filmweb/watched", json=watched_payload).status_code == 200
+
+    watchlist_payload = {
+        "id_media": 777002,
+        "filmweb_id": "user_fw_export",
+        "media_type": "film",
+        "title": "Na Później",
+        "year": 2025,
+        "priority": 1,
+        "date": "2026-02-01T10:00:00",
+    }
+    assert test_client.post("/filmweb/watchlist", json=watchlist_payload).status_code == 200
+
+    export = test_client.get(
+        "/filmweb/user/watched/export", params={"filmweb_id": "user_fw_export"}
+    )
+    assert export.status_code == 200
+    data = export.json()
+
+    assert data["total_movies"] == 1
+    assert data["total_series"] == 0
+    assert data["total_watchlist"] == 1
+    assert len(data["items"]) == 1
+
+    movie = data["movies"][0]
+    assert movie["original_title"] == "Metadata Export"
+    assert movie["duration"] == 123
+    assert movie["community_votes"] == 1000
+    assert movie["critics_votes"] == 50
+    assert movie["seen_in_cinema"] is True
+    assert movie["tags"]["actors"] == ["Aktor Export"]
+    assert movie["tags"]["directors"] == ["Reżyser Export"]
+    assert movie["tags"]["genres"] == ["Dramat"]
+    assert movie["tags"]["countries"] == ["Polska"]
+    assert movie["tags"]["awards"] == ["Oscar"]
+    assert movie["user_comment"] == "Bardzo dobry"
+
+    assert data["watchlist"][0]["title"] == "Na Później"
+    assert data["watchlist"][0]["priority"] == 1
+
+
+
+def test_watchlist_sync_removes_titles_deleted_on_filmweb(test_client: TestClient):
+    _create_user_with_mapping(test_client, 667788990, "user_fw_watchlist_sync")
+
+    for media_id, title in ((910001, "Zostaje"), (910002, "Znika")):
+        assert (
+            test_client.post(
+                "/filmweb/watchlist",
+                json={
+                    "id_media": media_id,
+                    "filmweb_id": "user_fw_watchlist_sync",
+                    "media_type": "film",
+                    "title": title,
+                    "year": 2024,
+                },
+            ).status_code
+            == 200
+        )
+
+    sync_resp = test_client.post(
+        "/filmweb/watchlist/sync",
         json={
-            "id_media": test_movie["id"],
-            "filmweb_id": "maciek",
-            "date": "2024-03-01T15:00:00",
-            "rate": 10,
-            "comment": "Żółć gęślą jaźń - świetny film!",
-            "favorite": True,
+            "filmweb_id": "user_fw_watchlist_sync",
+            "media_type": "film",
+            "media_ids": [910001, 910003],
+        },
+    )
+    assert sync_resp.status_code == 200
+    assert sync_resp.json() == 2
+
+    after_sync = test_client.get("/filmweb/watchlist/user_fw_watchlist_sync", params={"media_type": "film"})
+    assert after_sync.status_code == 200
+    assert {item["id_media"] for item in after_sync.json()} == {910001, 910003}
+
+    suspicious_empty = test_client.post(
+        "/filmweb/watchlist/sync",
+        json={"filmweb_id": "user_fw_watchlist_sync", "media_type": "film", "media_ids": []},
+    )
+    assert suspicious_empty.status_code == 200
+    assert suspicious_empty.json() == 0
+    assert {item["id_media"] for item in test_client.get("/filmweb/watchlist/user_fw_watchlist_sync").json()} == {
+        910001,
+        910003,
+    }
+
+    clear_resp = test_client.post(
+        "/filmweb/watchlist/sync",
+        json={
+            "filmweb_id": "user_fw_watchlist_sync",
+            "media_type": "film",
+            "media_ids": [],
+            "allow_empty": True,
+        },
+    )
+    assert clear_resp.status_code == 200
+    assert test_client.get("/filmweb/watchlist/user_fw_watchlist_sync").json() == []
+
+
+
+@pytest.mark.parametrize(
+    "filmweb_id,discord_id,entity",
+    [
+        ("sucheta348", 771122334, 10099866),
+        ("tirstus", 771122335, 10099867),
+    ],
+)
+def test_watchlist_sync_for_real_usernames_persists_entries_and_tasks(
+    test_client: TestClient,
+    filmweb_id: str,
+    discord_id: int,
+    entity: int,
+):
+    _create_user_with_mapping(test_client, discord_id, filmweb_id)
+
+    response = test_client.post(
+        "/filmweb/watchlist/sync",
+        json={
+            "filmweb_id": filmweb_id,
+            "media_type": "film",
+            "media_ids": [entity],
+            "items": [
+                {
+                    "id_media": entity,
+                    "priority": 2,
+                    "date": "2026-11-29T12:00:00",
+                }
+            ],
+        },
+    )
+    assert response.status_code == 200
+    assert response.json() == 1
+
+    watchlist = test_client.get(f"/filmweb/watchlist/{filmweb_id}", params={"media_type": "film"})
+    assert watchlist.status_code == 200
+    assert len(watchlist.json()) == 1
+    assert watchlist.json()[0]["id_media"] == entity
+    assert watchlist.json()[0]["priority"] == 2
+
+    tasks = test_client.get("/tasks/summary").json()
+    assert tasks["by_type"]["scrap_filmweb_movie"] >= 1
+
+
+
+def test_watchlist_sync_type_isolation_keeps_movies_when_syncing_series(test_client: TestClient):
+    _create_user_with_mapping(test_client, 889900111, "user_fw_type_isolation")
+
+    assert (
+        test_client.post(
+            "/filmweb/watchlist/sync",
+            json={
+                "filmweb_id": "user_fw_type_isolation",
+                "media_type": "film",
+                "media_ids": [920001],
+            },
+        ).status_code
+        == 200
+    )
+    assert (
+        test_client.post(
+            "/filmweb/watchlist/sync",
+            json={
+                "filmweb_id": "user_fw_type_isolation",
+                "media_type": "serial",
+                "media_ids": [920002],
+            },
+        ).status_code
+        == 200
+    )
+
+    films = test_client.get("/filmweb/watchlist/user_fw_type_isolation", params={"media_type": "film"})
+    series = test_client.get("/filmweb/watchlist/user_fw_type_isolation", params={"media_type": "serial"})
+    assert [item["id_media"] for item in films.json()] == [920001]
+    assert [item["id_media"] for item in series.json()] == [920002]
+
+
+def test_watched_upsert_queues_metadata_immediately(test_client: TestClient):
+    _create_user_with_mapping(test_client, 889900112, "user_fw_immediate_queue")
+
+    response = test_client.post(
+        "/filmweb/watched",
+        json={
+            "id_media": 991122334,
+            "filmweb_id": "user_fw_immediate_queue",
+            "media_type": "film",
+            "title": "Media #991122334",
+            "date": "2026-01-10T20:00:00",
+            "rate": 8,
         },
     )
     assert response.status_code == 200
 
-    # Export and verify UTF-8
-    response = test_client.get(
-        "/filmweb/user/watched/export",
-        params={"filmweb_id": "maciek"},
+    tasks = test_client.get("/tasks/summary").json()
+    assert tasks["by_type"]["scrap_filmweb_movie"] >= 1
+
+
+def test_reset_metadata_ttl_queues_tracked_titles(test_client: TestClient):
+    _create_user_with_mapping(test_client, 889900113, "user_fw_ttl_reset")
+
+    test_client.post(
+        "/filmweb/media",
+        json={
+            "id": 991122335,
+            "media_type": "film",
+            "title": "Z Metadanymi",
+            "year": 2020,
+            "poster_url": "/poster.jpg",
+            "metadata_updated_at": "2026-01-01T00:00:00",
+        },
     )
-    assert response.status_code == 200
-    assert response.headers["content-type"] == "application/json; charset=utf-8"
+    test_client.post(
+        "/filmweb/watched",
+        json={
+            "id_media": 991122335,
+            "filmweb_id": "user_fw_ttl_reset",
+            "media_type": "film",
+            "title": "Z Metadanymi",
+            "rate": 8,
+        },
+    )
 
-    data = response.json()
-    # Find our movie in the export
-    our_movie = next((m for m in data["movies"] if m["id"] == 99999), None)
-    assert our_movie is not None
-    assert our_movie["title"] == "Łowca androidów"
-    assert our_movie["user_comment"] == "Żółć gęślą jaźń - świetny film!"
+    reset = test_client.get("/tasks/reset/metadata-ttl")
+    assert reset.status_code == 200
+    assert reset.json() >= 1
+
+    media = test_client.get("/filmweb/media/991122335").json()
+    assert media["metadata_updated_at"] is None
+    tasks = test_client.get("/tasks/summary").json()
+    assert tasks["by_type"]["scrap_filmweb_movie"] >= 1
 
 
-def test_export_user_watched_no_parameters(test_client):
-    """Test export without any parameters - should return 404"""
-    response = test_client.get("/filmweb/user/watched/export")
-    assert response.status_code == 404
+
+def test_full_watchlist_cycle_for_sucheta348_and_tirstus(test_client: TestClient):
+    from filman_reports.summary_service import compute_summary, group_from_exports
+
+    users = {
+        "sucheta348": 881122001,
+        "tirstus": 881122002,
+    }
+    for filmweb_id, discord_id in users.items():
+        _create_user_with_mapping(test_client, discord_id, filmweb_id)
+        test_client.post(
+            "/filmweb/watched",
+            json={
+                "id_media": 930003,
+                "filmweb_id": filmweb_id,
+                "media_type": "film",
+                "title": "Wspólny Obejrzany",
+                "rate": 8,
+            },
+        )
+        for media_type, entity in (("film", 930001), ("serial", 930002)):
+            response = test_client.post(
+                "/filmweb/watchlist/sync",
+                json={
+                    "filmweb_id": filmweb_id,
+                    "media_type": media_type,
+                    "media_ids": [entity],
+                    "items": [{"id_media": entity, "priority": 3}],
+                },
+            )
+            assert response.status_code == 200
+            stored = test_client.get(
+                f"/filmweb/watchlist/{filmweb_id}", params={"media_type": media_type}
+            ).json()
+            assert [item["id_media"] for item in stored] == [entity]
+
+    exports = {
+        filmweb_id: test_client.get(
+            "/filmweb/user/watched/export", params={"filmweb_id": filmweb_id}
+        ).json()
+        for filmweb_id in users
+    }
+    summary = compute_summary(group_from_exports(exports), period="all")
+    self_watchlist = summary["watchlist"]
+    assert self_watchlist["shared_count"] == 2
+    assert {item["id"] for item in self_watchlist["shared"]} == {930001, 930002}
+

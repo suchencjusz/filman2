@@ -1,6 +1,7 @@
 import logging
 from datetime import datetime
 
+import asyncio
 import io
 import json
 import csv
@@ -165,12 +166,12 @@ async def last10_subcommand(
         )
         return await ctx.respond(embed)
 
-    typ = "movies" if typ == "film" else "series"
+    media_type = "film" if typ == "film" else "serial"
     last10_parsed = ""
-    
+
     async with ctx.bot.d.client_session.get(
-        f"http://filman_server:8000/filmweb/user/watched/{typ}/get_all",
-        params={"discord_id": user.id},
+        "http://filman_server:8000/filmweb/watched",
+        params={"discord_id": user.id, "media_type": media_type},
     ) as resp:
         if not resp.ok:
             await ctx.respond(
@@ -181,11 +182,12 @@ async def last10_subcommand(
 
         media = await resp.json()
 
-        last10_parsed = last10(media, typ)
+        last10_parsed = last10(media, media_type)
 
     if len(last10_parsed) == 0:
+        typ_empty = "filmów" if media_type == "film" else "seriali"
         embed = hikari.Embed(
-            title=f"Nie znaleziono żadnych ocenionych {typ}!",
+            title=f"Nie znaleziono żadnych ocenionych {typ_empty}!",
             colour=0xFF4400,
             timestamp=datetime.now().astimezone(),
         )
@@ -196,7 +198,7 @@ async def last10_subcommand(
         await ctx.respond(embed, flags=hikari.MessageFlag.EPHEMERAL)
         return
 
-    typ = "filmy" if typ == "movies" else "seriale"
+    typ = "filmy" if media_type == "film" else "seriale"
 
     embed = hikari.Embed(
         title=f"Ostatnio ocenione {typ} {user.username}:",
@@ -740,47 +742,46 @@ async def export_subcommand(
 
 
 @tracker_group.child
-@lightbulb.option(
-    "date_to",
-    "Data końcowa YYYY-MM-DD (opcjonalnie)",
-    type=str,
-    required=False,
-    default=None,
-)
-@lightbulb.option(
-    "date_from",
-    "Data początkowa YYYY-MM-DD (opcjonalnie)",
-    type=str,
-    required=False,
-    default=None,
-)
+@lightbulb.option("date_to", "Do YYYY-MM-DD", type=str, required=False, default=None)
+@lightbulb.option("date_from", "Od YYYY-MM-DD", type=str, required=False, default=None)
 @lightbulb.option(
     "period",
-    "Zakres czasu: all (full) lub last_year (ostatnie 365 dni)",
+    "Zakres",
     type=str,
     required=False,
     choices=["all", "last_year"],
     default="all",
 )
-@lightbulb.option("user", "Druga osoba do porównania", type=hikari.User, required=True)
-@lightbulb.command("summary", "raport wspólnego oglądania (PNG + HTML)", pass_options=True)
+@lightbulb.option("user_4", "Osoba 4", type=hikari.User, required=False)
+@lightbulb.option("user_3", "Osoba 3", type=hikari.User, required=False)
+@lightbulb.option("user_2", "Osoba 2", type=hikari.User, required=False)
+@lightbulb.option("user_1", "Osoba 1", type=hikari.User, required=True)
+@lightbulb.command("summary", "raport ekipy (PNG + HTML)", pass_options=True)
 @lightbulb.implements(lightbulb.SlashSubCommand)
 async def summary_subcommand(
     ctx: lightbulb.SlashContext,
-    user: hikari.User,
-    period: str,
-    date_from: str | None,
-    date_to: str | None,
+    user_1: hikari.User,
+    user_2: hikari.User | None = None,
+    user_3: hikari.User | None = None,
+    user_4: hikari.User | None = None,
+    period: str = "all",
+    date_from: str | None = None,
+    date_to: str | None = None,
 ) -> None:
-    if user.is_bot:
-        return await ctx.respond("Nie można porównać z botem.", flags=hikari.MessageFlag.EPHEMERAL)
-
-    await ctx.respond("Generuję raport wspólnego oglądania...")
-
     from pathlib import Path
     import tempfile
-    from filman_crawler.summary_export import export_summary
-    from filman_crawler.summary_service import compute_summary, pairs_from_exports
+    from filman_reports.summary_export import export_summary
+    from filman_reports.summary_service import compute_summary, group_from_exports
+
+    async def _fetch_mapping(discord_id: int) -> str | None:
+        async with ctx.bot.d.client_session.get(
+            "http://filman_server:8000/filmweb/user/mapping/get",
+            params={"discord_id": discord_id},
+        ) as resp:
+            if not resp.ok:
+                return None
+            data = await resp.json()
+            return data.get("filmweb_id")
 
     async def _fetch_export(discord_id: int) -> tuple[int, dict | None]:
         async with ctx.bot.d.client_session.get(
@@ -791,25 +792,83 @@ async def summary_subcommand(
                 return resp.status, None
             return resp.status, await resp.json()
 
-    status_a, data_a = await _fetch_export(ctx.author.id)
-    status_b, data_b = await _fetch_export(user.id)
-    if data_a is None or data_b is None:
-        return await ctx.edit_last_response(
-            content=f"Nie udało się pobrać danych obu osób (statusy: {status_a}, {status_b})."
+    selected_users = [user for user in (user_1, user_2, user_3, user_4) if user is not None]
+    for user in selected_users:
+        if user.is_bot:
+            return await ctx.respond(
+                "Nie można porównać z botem.",
+                flags=hikari.MessageFlag.EPHEMERAL,
+            )
+        if user.id == ctx.author.id:
+            return await ctx.respond(
+                "Nie możesz wybrać samego siebie — jesteś już automatycznie uwzględniony w raporcie.",
+                flags=hikari.MessageFlag.EPHEMERAL,
+            )
+
+    author_login = await _fetch_mapping(ctx.author.id)
+    participants: list[dict] = [
+        {"user": ctx.author, "login": author_login},
+    ]
+    seen_ids = {ctx.author.id}
+    seen_logins = {author_login.lower()} if author_login else set()
+
+    for user in selected_users:
+        if user.id in seen_ids:
+            continue
+        login = await _fetch_mapping(user.id)
+        normalized_login = login.lower() if login else None
+        if normalized_login and normalized_login in seen_logins:
+            if login and author_login and normalized_login == author_login.lower():
+                return await ctx.respond(
+                    "Nie możesz wybrać samego siebie — jesteś już automatycznie uwzględniony w raporcie.",
+                    flags=hikari.MessageFlag.EPHEMERAL,
+                )
+            continue
+        seen_ids.add(user.id)
+        if normalized_login:
+            seen_logins.add(normalized_login)
+        participants.append({"user": user, "login": login})
+
+    if len(participants) < 2:
+        return await ctx.respond(
+            "Wybierz co najmniej jedną inną osobę do raportu.",
+            flags=hikari.MessageFlag.EPHEMERAL,
         )
 
-    pairs = pairs_from_exports(data_a, data_b)
-    summary = compute_summary(
+    await ctx.respond("Generuję raport ekipy...")
+
+    exports: dict[str, dict] = {}
+    failures: list[str] = []
+    for participant in participants:
+        user = participant["user"]
+        status, data = await _fetch_export(user.id)
+        if data is None:
+            failures.append(f"{user.username}: HTTP {status}")
+            continue
+        label = user.username
+        if label in exports:
+            label = f"{user.username} ({user.id})"
+        exports[label] = data
+
+    if len(exports) < 2:
+        return await ctx.edit_last_response(
+            content="Nie udało się pobrać danych uczestników. " + ", ".join(failures)
+        )
+
+    pairs = group_from_exports(exports)
+    summary = await asyncio.to_thread(
+        compute_summary,
         pairs,
-        person_a=ctx.author.username,
-        person_b=user.username,
+        participants=list(exports.keys()),
         period=period,
         date_from=date_from,
         date_to=date_to,
     )
 
     with tempfile.TemporaryDirectory() as tmp:
-        html_path, png_path = export_summary(summary, out_dir=Path(tmp))
+        # Poster downloads from fwcdn.pl and Pillow rendering are blocking, so keep
+        # them off the Discord event loop.
+        html_path, png_path = await asyncio.to_thread(export_summary, summary, out_dir=Path(tmp))
         png_bytes = io.BytesIO(png_path.read_bytes())
         html_bytes = io.BytesIO(html_path.read_bytes())
         png_name = png_path.name
@@ -817,19 +876,48 @@ async def summary_subcommand(
 
     basics = summary["basics"]
     ratings = summary["ratings"]
+    cinema = summary.get("cinema", {})
+    people = summary.get("people", {}).get("group", {})
+    genres = summary.get("genres", {}).get("most_watched", [])
+    watchlist = summary.get("watchlist", {})
     pearson = ratings["pearson_r"]
     pearson_txt = f"{pearson:.2f}" if pearson is not None else "—"
     range_txt = f"{date_from or 'początek'} → {date_to or 'dziś'}" if (date_from or date_to) else period
+    minutes = basics.get("total_duration_minutes")
+    screen_time = (
+        f"{minutes / 60:.1f} h ({minutes / 1440:.1f} dni)" if minutes else "brak danych o czasie"
+    )
+    top_genre = genres[0]["name"] if genres else "—"
+    top_actors = people.get("actors", {}).get("most_watched", [])
+    top_actor = top_actors[0]["name"] if top_actors else "—"
 
+    participant_names = list(exports.keys())
+    title_names = " × ".join(participant_names)
+    if len(title_names) > 220:
+        title_names = title_names[:217] + "..."
+    failure_note = f"\nPominięci: {', '.join(failures)}" if failures else ""
     embed = hikari.Embed(
-        title=f"Podsumowanie: {ctx.author.username} × {user.username}",
+        title=f"Podsumowanie: {title_names}",
         description=(
             f"Zakres: **{range_txt}**\n"
+            f"Uczestnicy: **{len(participant_names)}**\n"
             f"Wspólne tytuły: **{basics['total_count']}** ({basics['movies_count']} filmów, {basics['series_count']} seriali)\n"
-            f"Zgodność gustu: **{ratings['agreement_pct']:.1f}%** · Korelacja: **{pearson_txt}**"
+            f"Zgodność gustu: **{ratings['agreement_pct']:.1f}%** · Korelacja: **{pearson_txt}**\n"
+            f"Czas filmów: **{screen_time}** · Wspólne wyjścia do kina: **{cinema.get('shared_outing_count', 0)}**\n"
+            f"Top gatunek: **{top_genre}** · Top aktor: **{top_actor}**\n"
+            f"Wspólna watchlista: **{watchlist.get('shared_count', 0)}** tytułów"
+            f"{failure_note}"
         ),
         colour=0x38BDF8,
         timestamp=datetime.now().astimezone(),
+    )
+    embed.add_field(
+        name="Interaktywny raport HTML",
+        value=(
+            "W pobranym pliku HTML klikaj pigułki uczestników u góry, aby porównywać "
+            "dowolne pary lub całą ekipę — wszystkie KPI i wykresy przeliczą się na żywo."
+        ),
+        inline=False,
     )
     embed.set_footer(text=f"Requested by {ctx.author}", icon=ctx.author.display_avatar_url)
 

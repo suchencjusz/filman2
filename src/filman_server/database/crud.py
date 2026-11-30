@@ -1,9 +1,11 @@
 import logging
 import os
 from datetime import datetime, timedelta
+from typing import Iterable
 
+from sqlalchemy import case, func, or_
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from . import models, schemas
 
@@ -69,15 +71,23 @@ def get_user_destinations_channels(
     user_id: int | None,
     discord_user_id: int | None,
 ) -> list[int]:
-    query = db.query(models.DiscordGuilds.discord_channel_id).join(
-        models.DiscordDestinations,
-        models.DiscordDestinations.discord_guild_id == models.DiscordGuilds.discord_guild_id,
-    )
-    if user_id:
-        query = query.filter(models.DiscordDestinations.user_id == user_id)
-    if discord_user_id:
-        query = query.filter(models.DiscordDestinations.discord_user_id == discord_user_id)
-    return [channel_id for (channel_id,) in query.all()]
+    # DiscordDestinations has no discord_user_id column, so the discord id has to be
+    # resolved through the users table first (see get_user_destinations).
+    user = get_user(db, user_id, None, discord_user_id)
+
+    if user is None:
+        return []
+
+    return [
+        channel_id
+        for (channel_id,) in db.query(models.DiscordGuilds.discord_channel_id)
+        .join(
+            models.DiscordDestinations,
+            models.DiscordDestinations.discord_guild_id == models.DiscordGuilds.discord_guild_id,
+        )
+        .filter(models.DiscordDestinations.user_id == user.id)
+        .all()
+    ]
 
 
 # It is used to check if user is in discord guild only for that!
@@ -216,116 +226,143 @@ def get_guilds(db: Session):
 
 
 #
-# FILMWEB MOVIES
+# FILMWEB MEDIA & TAGS
 #
 
 
-def get_movie_filmweb_id(db: Session, id: int) -> models.FilmWebMovie | None:
-    return db.query(models.FilmWebMovie).filter(models.FilmWebMovie.id == id).first()
+def get_media_by_id(db: Session, media_id: int) -> models.FilmWebMedia | None:
+    return db.query(models.FilmWebMedia).filter(models.FilmWebMedia.id == media_id).first()
 
 
-def create_filmweb_movie(db: Session, movie: schemas.FilmWebMovie) -> models.FilmWebMovie:
-    existing_movie = db.query(models.FilmWebMovie).filter_by(id=movie.id).first()
-    if existing_movie:
-        return existing_movie
+def get_all_media(db: Session, media_type: str | None = None) -> list[models.FilmWebMedia]:
+    query = db.query(models.FilmWebMedia)
+    if media_type is not None:
+        query = query.filter(models.FilmWebMedia.media_type == media_type)
+    return query.all()
 
-    db_movie = models.FilmWebMovie(
-        id=movie.id,
-        title=movie.title,
-        year=movie.year,
-        poster_url=movie.poster_url,
-        community_rate=movie.community_rate,
-        critics_rate=movie.critics_rate,
+
+def upsert_media_tags(
+    db: Session,
+    db_media: models.FilmWebMedia,
+    tags: list[schemas.FilmWebTagBase],
+) -> None:
+    """Upsert FilmWebTag records by (type, external_id) and sync db_media.tags."""
+    resolved_tags: list[models.FilmWebTag] = []
+    for tag_data in tags:
+        if tag_data.external_id is not None:
+            db_tag = (
+                db.query(models.FilmWebTag)
+                .filter(
+                    models.FilmWebTag.type == tag_data.type,
+                    models.FilmWebTag.external_id == tag_data.external_id,
+                )
+                .first()
+            )
+        else:
+            db_tag = (
+                db.query(models.FilmWebTag)
+                .filter(
+                    models.FilmWebTag.type == tag_data.type,
+                    models.FilmWebTag.external_id.is_(None),
+                    models.FilmWebTag.name == tag_data.name,
+                )
+                .first()
+            )
+
+        if db_tag is None:
+            db_tag = models.FilmWebTag(
+                type=tag_data.type,
+                external_id=tag_data.external_id,
+                name=tag_data.name,
+            )
+            db.add(db_tag)
+            db.flush()
+        else:
+            db_tag.name = tag_data.name
+
+        resolved_tags.append(db_tag)
+
+    db_media.tags = resolved_tags
+
+
+def create_or_update_media(
+    db: Session,
+    media: schemas.FilmWebMediaCreate | schemas.FilmWebMediaBase,
+) -> models.FilmWebMedia:
+    """Create or update a FilmWebMedia record by id, optionally syncing tags."""
+    db_media = get_media_by_id(db, media.id)
+    media_fields = media.model_dump(exclude={"tags"})
+
+    if db_media is None:
+        db_media = models.FilmWebMedia(**media_fields)
+        db.add(db_media)
+        db.flush()
+    else:
+        for key, value in media_fields.items():
+            if key != "id":
+                setattr(db_media, key, value)
+
+    tags = getattr(media, "tags", None)
+    if tags:
+        upsert_media_tags(db, db_media, tags)
+
+    db.commit()
+    db.refresh(db_media)
+    return db_media
+
+
+def queue_metadata_for_media_ids(
+    db: Session,
+    media_ids: Iterable[int],
+    media_type: str,
+) -> bool:
+    """Queue metadata scraping for titles that still lack title, poster or metadata."""
+    task_type = (
+        schemas.TaskTypes.SCRAP_FILMWEB_SERIES
+        if media_type == "serial"
+        else schemas.TaskTypes.SCRAP_FILMWEB_MOVIE
     )
-
-    db.add(db_movie)
-    db.commit()
-    db.refresh(db_movie)
-
-    return db_movie
-
-
-def update_filmweb_movie(db: Session, movie: schemas.FilmWebMovie):
-    db_movie = get_movie_filmweb_id(db, movie.id)
-
-    if db_movie is None:
-        return create_filmweb_movie(db, movie)
-
-    logging.debug(f"Updating movie: {movie.title}")
-    logging.debug(f"movie data before")
-    logging.debug(f"{db_movie.title}")
-    logging.debug(f"{db_movie.year}")
-    logging.debug(f"{db_movie.poster_url}")
-    logging.debug(f"{db_movie.community_rate}")
-    logging.debug(f"{db_movie.critics_rate}")
-    logging.debug(f"movie data after")
-
-    db_movie.title = movie.title
-    db_movie.year = movie.year
-    db_movie.poster_url = movie.poster_url
-    db_movie.community_rate = movie.community_rate
-    db_movie.critics_rate = movie.critics_rate
-
-    logging.debug(f"{db_movie.title}")
-    logging.debug(f"{db_movie.year}")
-    logging.debug(f"{db_movie.poster_url}")
-    logging.debug(f"{db_movie.community_rate}")
-    logging.debug(f"{db_movie.critics_rate}")
-
-    db.commit()
-    db.refresh(db_movie)
-
-    return db_movie
+    missing_jobs: list[str] = []
+    for media_id in {int(media_id) for media_id in media_ids}:
+        media = get_media_by_id(db, media_id)
+        needs_metadata = (
+            media is None
+            or media.metadata_updated_at is None
+            or not media.title
+            or str(media.title).startswith("Media #")
+            or not media.poster_url
+        )
+        if needs_metadata:
+            missing_jobs.append(str(media_id))
+    return _create_bulk_tasks(db, task_type, missing_jobs)
 
 
-#
-# FILMWEB SERIES
-#
+def _ensure_base_media(
+    db: Session,
+    id_media: int,
+    media_type: str = "film",
+    title: str | None = None,
+    year: int | None = None,
+    end_year: int | None = None,
+    poster_url: str | None = None,
+) -> models.FilmWebMedia:
+    """Ensure a base FilmWebMedia record exists before inserting watched/watchlist rows."""
+    db_media = get_media_by_id(db, id_media)
+    if db_media is not None:
+        return db_media
 
-
-def get_series_filmweb_id(db: Session, id: int):
-    return db.query(models.FilmWebSeries).filter(models.FilmWebSeries.id == id).first()
-
-
-def create_filmweb_series(db: Session, series: schemas.FilmWebSeries):
-    existing_series = db.query(models.FilmWebSeries).filter_by(id=series.id).first()
-    if existing_series:
-        return existing_series
-
-    db_series = models.FilmWebSeries(
-        id=series.id,
-        title=series.title,
-        year=series.year,
-        other_year=series.other_year,
-        poster_url=series.poster_url,
-        community_rate=series.community_rate,
-        critics_rate=series.critics_rate,
+    db_media = models.FilmWebMedia(
+        id=id_media,
+        media_type=media_type,
+        title=title or f"Media #{id_media}",
+        year=year,
+        end_year=end_year,
+        poster_url=poster_url,
+        metadata_updated_at=None,
     )
-
-    db.add(db_series)
-    db.commit()
-    db.refresh(db_series)
-
-    return db_series
-
-
-def update_filmweb_series(db: Session, series: schemas.FilmWebSeries):
-    db_series = get_series_filmweb_id(db, series.id)
-
-    if db_series is None:
-        return create_filmweb_series(db, series)
-
-    db_series.title = series.title
-    db_series.year = series.year
-    db_series.poster_url = series.poster_url
-    db_series.community_rate = series.community_rate
-    db_series.other_year = series.other_year
-    db_series.critics_rate = series.critics_rate
-
-    db.commit()
-    db.refresh(db_series)
-
-    return db_series
+    db.add(db_media)
+    db.flush()
+    return db_media
 
 
 #
@@ -398,240 +435,424 @@ def delete_filmweb_user_mapping(
     return True
 
 
-# MOVIES WATCHED
+#
+# FILMWEB USER WATCHED
+#
 
 
-def create_filmweb_user_watched_movie(db: Session, user_watched_movie: schemas.FilmWebUserWatchedMovieCreate):
-    watched_movie = get_movie_filmweb_id(db, user_watched_movie.id_media)
+def create_or_update_user_watched(
+    db: Session,
+    user_watched: schemas.FilmWebUserWatchedCreate,
+) -> models.FilmWebUserWatched:
+    """Create or update a user watched record, creating base FilmWebMedia if missing.
 
-    if watched_movie is None:
-        watched_movie = schemas.FilmWebMovieCreate(
-            id=user_watched_movie.id_media,
-        )
+    ``updated_at`` is always set to the current time, even when none of the
+    rating/comment/flag values changed, so the record moves to the end of the
+    silent refresh rotation queue handled by the crawler.
+    """
+    _ensure_base_media(
+        db,
+        id_media=user_watched.id_media,
+        media_type=user_watched.media_type,
+        title=user_watched.title,
+        year=user_watched.year,
+        end_year=user_watched.end_year,
+        poster_url=user_watched.poster_url,
+    )
 
-        create_filmweb_movie(db, watched_movie)
-
-    db_movie_watched = (
-        db.query(models.FilmWebUserWatchedMovie)
+    db_watched = (
+        db.query(models.FilmWebUserWatched)
         .filter(
-            models.FilmWebUserWatchedMovie.filmweb_id == user_watched_movie.filmweb_id,
-            models.FilmWebUserWatchedMovie.id_media == user_watched_movie.id_media,
+            models.FilmWebUserWatched.filmweb_id == user_watched.filmweb_id,
+            models.FilmWebUserWatched.id_media == user_watched.id_media,
         )
         .first()
     )
 
-    if db_movie_watched is not None:
-        raise IntegrityError("Movie already in user watched", None, None)
+    refreshed_at = datetime.now()
 
-    db_movie = models.FilmWebUserWatchedMovie(
-        id_media=user_watched_movie.id_media,
-        filmweb_id=user_watched_movie.filmweb_id,
-        date=user_watched_movie.date,
-        rate=user_watched_movie.rate,
-        comment=user_watched_movie.comment,
-        favorite=user_watched_movie.favorite,
-    )
-    db.add(db_movie)
+    if db_watched is None:
+        db_watched = models.FilmWebUserWatched(
+            id_media=user_watched.id_media,
+            filmweb_id=user_watched.filmweb_id,
+            date=user_watched.date,
+            rate=user_watched.rate,
+            comment=user_watched.comment,
+            favorite=user_watched.favorite,
+            seen_in_cinema=user_watched.seen_in_cinema,
+            updated_at=refreshed_at,
+        )
+        db.add(db_watched)
+    else:
+        db_watched.date = user_watched.date
+        db_watched.rate = user_watched.rate
+        db_watched.comment = user_watched.comment
+        db_watched.favorite = user_watched.favorite
+        db_watched.seen_in_cinema = user_watched.seen_in_cinema
+        db_watched.updated_at = refreshed_at
+
     db.commit()
-    db.refresh(db_movie)
-    return db_movie
+    db.refresh(db_watched)
+    return db_watched
 
 
-def get_filmweb_user_watched_movie(
+def get_stale_user_watched_media_ids(
     db: Session,
-    user_id: int | None,
-    filmweb_id: str | None,
-    discord_id: int | None,
-    id_media: int,
-):
-    user = get_user(db, user_id, filmweb_id, discord_id)
+    filmweb_id: str,
+    media_type: str = "film",
+    limit: int = 20,
+) -> list[int]:
+    """Return media ids of watched items refreshed the longest time ago.
 
-    if user is None:
+    Ordering is "never refreshed first, then oldest refresh first". MariaDB 10.6
+    does not support ``NULLS FIRST``, so the NULL grouping is expressed with a
+    ``CASE`` expression that works on both MariaDB and SQLite.
+    """
+    if limit <= 0:
+        return []
+
+    rows = (
+        db.query(models.FilmWebUserWatched.id_media)
+        .join(models.FilmWebMedia, models.FilmWebMedia.id == models.FilmWebUserWatched.id_media)
+        .filter(
+            models.FilmWebUserWatched.filmweb_id == filmweb_id,
+            models.FilmWebMedia.media_type == media_type,
+        )
+        .order_by(
+            case((models.FilmWebUserWatched.updated_at.is_(None), 0), else_=1),
+            models.FilmWebUserWatched.updated_at.asc(),
+            models.FilmWebUserWatched.id_media.asc(),
+        )
+        .limit(limit)
+        .all()
+    )
+
+    return [int(row[0]) for row in rows]
+
+
+def update_user_watched_cinema(
+    db: Session,
+    filmweb_id: str,
+    id_media: int,
+    seen_in_cinema: bool,
+) -> models.FilmWebUserWatched | None:
+    """Update seen_in_cinema flag on a watched media item."""
+    db_watched = (
+        db.query(models.FilmWebUserWatched)
+        .filter(
+            models.FilmWebUserWatched.filmweb_id == filmweb_id,
+            models.FilmWebUserWatched.id_media == id_media,
+        )
+        .first()
+    )
+    if db_watched is None:
         return None
 
-    if filmweb_id is None:
-        filmweb_mapping = (
-            db.query(models.FilmWebUserMapping).filter(models.FilmWebUserMapping.user_id == user.id).first()
+    db_watched.seen_in_cinema = seen_in_cinema
+    db.commit()
+    db.refresh(db_watched)
+    return db_watched
+
+
+def get_user_watched(
+    db: Session,
+    user_id: int | None = None,
+    filmweb_id: str | None = None,
+    discord_id: int | None = None,
+    media_type: str | None = None,
+) -> list[models.FilmWebUserWatched] | None:
+    user_mapping = get_filmweb_user_mapping(db, user_id, filmweb_id, discord_id)
+    if user_mapping is None:
+        return None
+
+    query = db.query(models.FilmWebUserWatched).filter(
+        models.FilmWebUserWatched.filmweb_id == user_mapping.filmweb_id
+    )
+    if media_type is not None:
+        query = query.join(models.FilmWebMedia).filter(models.FilmWebMedia.media_type == media_type)
+
+    return query.all()
+
+
+def get_user_watched_with_media(
+    db: Session,
+    user_id: int | None = None,
+    filmweb_id: str | None = None,
+    discord_id: int | None = None,
+    media_type: str | None = None,
+) -> list[models.FilmWebUserWatched] | None:
+    """Load a user's watched rows with media and tags eagerly loaded.
+
+    ``selectinload`` avoids the N+1 query problem when exporting hundreds of
+    titles (one query for watched rows, one for media, one for tags) on both
+    MariaDB and SQLite.
+    """
+    user_mapping = get_filmweb_user_mapping(db, user_id, filmweb_id, discord_id)
+    if user_mapping is None:
+        return None
+
+    query = (
+        db.query(models.FilmWebUserWatched)
+        .options(
+            joinedload(models.FilmWebUserWatched.media).selectinload(models.FilmWebMedia.tags)
         )
-        if filmweb_mapping is None:
-            return None
-        filmweb_id = filmweb_mapping.filmweb_id
+        .filter(models.FilmWebUserWatched.filmweb_id == user_mapping.filmweb_id)
+    )
+    if media_type is not None:
+        query = query.join(models.FilmWebMedia).filter(models.FilmWebMedia.media_type == media_type)
+
+    return query.all()
+
+
+def get_user_watchlist_with_media(
+    db: Session,
+    user_id: int | None = None,
+    filmweb_id: str | None = None,
+    discord_id: int | None = None,
+    media_type: str | None = None,
+) -> list[models.FilmWebUserWatchlist] | None:
+    """Load a user's watchlist rows with media and tags eagerly loaded."""
+    user_mapping = get_filmweb_user_mapping(db, user_id, filmweb_id, discord_id)
+    if user_mapping is None:
+        return None
+
+    query = (
+        db.query(models.FilmWebUserWatchlist)
+        .options(
+            joinedload(models.FilmWebUserWatchlist.media).selectinload(models.FilmWebMedia.tags)
+        )
+        .filter(models.FilmWebUserWatchlist.filmweb_id == user_mapping.filmweb_id)
+    )
+    if media_type is not None:
+        query = query.join(models.FilmWebMedia).filter(models.FilmWebMedia.media_type == media_type)
+
+    return query.all()
+
+
+def get_user_watched_item(
+    db: Session,
+    user_id: int | None = None,
+    filmweb_id: str | None = None,
+    discord_id: int | None = None,
+    id_media: int | None = None,
+) -> models.FilmWebUserWatched | None:
+    user_mapping = get_filmweb_user_mapping(db, user_id, filmweb_id, discord_id)
+    if user_mapping is None:
+        return None
 
     return (
-        db.query(models.FilmWebUserWatchedMovie)
+        db.query(models.FilmWebUserWatched)
         .filter(
-            models.FilmWebUserWatchedMovie.filmweb_id == filmweb_id,
-            models.FilmWebUserWatchedMovie.id_media == id_media,
+            models.FilmWebUserWatched.filmweb_id == user_mapping.filmweb_id,
+            models.FilmWebUserWatched.id_media == id_media,
         )
         .first()
     )
 
 
-def get_filmweb_user_watched_movies(
+def delete_user_watched_by_id(
     db: Session,
-    user_id: int | None,
-    filmweb_id: str | None,
-    discord_id: int | None,
-):
-    user = get_user(db, user_id, filmweb_id, discord_id)
-
-    if user is None:
-        return None
-
-    if filmweb_id is None:
-        filmweb_mapping = (
-            db.query(models.FilmWebUserMapping).filter(models.FilmWebUserMapping.user_id == user.id).first()
-        )
-        if filmweb_mapping is None:
-            return None
-        filmweb_id = filmweb_mapping.filmweb_id
-
-    watched_movies = (
-        db.query(models.FilmWebUserWatchedMovie).filter(models.FilmWebUserWatchedMovie.filmweb_id == filmweb_id).all()
-    )
-
-    return watched_movies
-
-
-def delete_filmweb_user_watched_movies(
-    db: Session,
-    user_id: int | None,
-    filmweb_id: str | None,
-    discord_id: int | None,
+    user_id: int | None = None,
+    filmweb_id: str | None = None,
+    discord_id: int | None = None,
+    id_media: int | None = None,
 ) -> bool:
     user_mapping = get_filmweb_user_mapping(db, user_id, filmweb_id, discord_id)
-
     if user_mapping is None:
         return False
 
-    filmweb_id = user_mapping.filmweb_id
-
-    db.query(models.FilmWebUserWatchedMovie).filter(models.FilmWebUserWatchedMovie.filmweb_id == filmweb_id).delete()
-    db.commit()
-
-    return True
-
-
-def get_filmweb_watched_movies_all(db: Session) -> list[models.FilmWebUserWatchedMovie]:
-    return db.query(models.FilmWebUserWatchedMovie).all()
-
-
-# SERIES WATCHED
-def create_filmweb_user_watched_series(db: Session, user_watched_series: schemas.FilmWebUserWatchedSeriesCreate):
-    watched_series = get_series_filmweb_id(db, user_watched_series.id_media)
-
-    if watched_series is None:
-        watched_series = schemas.FilmWebSeriesCreate(
-            id=user_watched_series.id_media,
-        )
-
-        create_filmweb_series(db, watched_series)
-
-    db_series_watched = (
-        db.query(models.FilmWebUserWatchedSeries)
+    deleted = (
+        db.query(models.FilmWebUserWatched)
         .filter(
-            models.FilmWebUserWatchedSeries.filmweb_id == user_watched_series.filmweb_id,
-            models.FilmWebUserWatchedSeries.id_media == user_watched_series.id_media,
+            models.FilmWebUserWatched.filmweb_id == user_mapping.filmweb_id,
+            models.FilmWebUserWatched.id_media == id_media,
         )
-        .first()
+        .delete()
     )
-
-    if db_series_watched is not None:
-        raise IntegrityError("Series already in user watched", None, None)
-
-    db_series = models.FilmWebUserWatchedSeries(
-        id_media=user_watched_series.id_media,
-        filmweb_id=user_watched_series.filmweb_id,
-        date=user_watched_series.date,
-        rate=user_watched_series.rate,
-        comment=user_watched_series.comment,
-        favorite=user_watched_series.favorite,
-    )
-    db.add(db_series)
     db.commit()
-    db.refresh(db_series)
-    return db_series
+    return deleted > 0
 
 
-def get_filmweb_user_watched_series_all(
+def delete_user_watched_all(
     db: Session,
-    user_id: int | None,
-    filmweb_id: str | None,
-    discord_id: int | None,
-):
-    user = get_user(db, user_id, filmweb_id, discord_id)
-
-    if user is None:
-        return None
-
-    # Get the filmweb_id from the mapping if not provided
-    if filmweb_id is None:
-        filmweb_mapping = (
-            db.query(models.FilmWebUserMapping).filter(models.FilmWebUserMapping.user_id == user.id).first()
-        )
-        if filmweb_mapping is None:
-            return None
-        filmweb_id = filmweb_mapping.filmweb_id
-
-    return (
-        db.query(models.FilmWebUserWatchedSeries).filter(models.FilmWebUserWatchedSeries.filmweb_id == filmweb_id).all()
-    )
-
-
-def get_filmweb_user_watched_series(
-    db: Session,
-    user_id: int | None,
-    filmweb_id: str | None,
-    discord_id: int | None,
-    id_media: int,
-):
-    user = get_user(db, user_id, filmweb_id, discord_id)
-
-    if user is None:
-        return None
-
-    # Get the filmweb_id from the mapping if not provided
-    if filmweb_id is None:
-        filmweb_mapping = (
-            db.query(models.FilmWebUserMapping).filter(models.FilmWebUserMapping.user_id == user.id).first()
-        )
-        if filmweb_mapping is None:
-            return None
-        filmweb_id = filmweb_mapping.filmweb_id
-
-    return (
-        db.query(models.FilmWebUserWatchedSeries)
-        .filter(
-            models.FilmWebUserWatchedSeries.filmweb_id == filmweb_id,
-            models.FilmWebUserWatchedSeries.id_media == id_media,
-        )
-        .first()
-    )
-
-
-def delete_filmweb_user_watched_series(
-    db: Session,
-    user_id: int | None,
-    filmweb_id: str | None,
-    discord_id: int | None,
+    user_id: int | None = None,
+    filmweb_id: str | None = None,
+    discord_id: int | None = None,
+    media_type: str | None = None,
 ) -> bool:
     user_mapping = get_filmweb_user_mapping(db, user_id, filmweb_id, discord_id)
-
     if user_mapping is None:
         return False
 
-    filmweb_id = user_mapping.filmweb_id
+    query = db.query(models.FilmWebUserWatched).filter(
+        models.FilmWebUserWatched.filmweb_id == user_mapping.filmweb_id
+    )
+    if media_type is not None:
+        media_ids = (
+            db.query(models.FilmWebMedia.id)
+            .filter(models.FilmWebMedia.media_type == media_type)
+        )
+        query = query.filter(models.FilmWebUserWatched.id_media.in_(media_ids))
 
-    db.query(models.FilmWebUserWatchedSeries).filter(models.FilmWebUserWatchedSeries.filmweb_id == filmweb_id).delete()
+    query.delete(synchronize_session=False)
     db.commit()
-
     return True
 
 
-def get_filmweb_watched_series_all(
+def get_watched_all(db: Session, media_type: str | None = None) -> list[models.FilmWebUserWatched]:
+    query = db.query(models.FilmWebUserWatched)
+    if media_type is not None:
+        query = query.join(models.FilmWebMedia).filter(models.FilmWebMedia.media_type == media_type)
+    return query.all()
+
+
+#
+# FILMWEB USER WATCHLIST
+#
+
+
+def upsert_user_watchlist(
     db: Session,
-) -> list[models.FilmWebUserWatchedSeries]:
-    return db.query(models.FilmWebUserWatchedSeries).all()
+    item: schemas.FilmWebUserWatchlistCreate,
+) -> models.FilmWebUserWatchlist:
+    """Create or update a user watchlist item, creating base FilmWebMedia if missing."""
+    _ensure_base_media(
+        db,
+        id_media=item.id_media,
+        media_type=item.media_type,
+        title=item.title,
+        year=item.year,
+        poster_url=item.poster_url,
+    )
+
+    db_item = (
+        db.query(models.FilmWebUserWatchlist)
+        .filter(
+            models.FilmWebUserWatchlist.filmweb_id == item.filmweb_id,
+            models.FilmWebUserWatchlist.id_media == item.id_media,
+        )
+        .first()
+    )
+
+    if db_item is None:
+        db_item = models.FilmWebUserWatchlist(
+            id_media=item.id_media,
+            filmweb_id=item.filmweb_id,
+            priority=item.priority,
+            date=item.date,
+        )
+        db.add(db_item)
+    else:
+        db_item.priority = item.priority
+        db_item.date = item.date
+
+    db.commit()
+    db.refresh(db_item)
+    return db_item
+
+
+def sync_user_watchlist(
+    db: Session,
+    filmweb_id: str,
+    media_type: str,
+    media_ids: list[int],
+    items: list[dict] | None = None,
+    allow_empty: bool = False,
+) -> int | None:
+    """Replace a user's watchlist for one media type, removing stale entries.
+
+    An empty payload is treated as suspicious and never clears the stored list
+    unless ``allow_empty`` is explicitly requested.
+    """
+    user_mapping = get_filmweb_user_mapping(db, None, filmweb_id, None)
+    if user_mapping is None:
+        return None
+
+    normalized_type = "serial" if media_type in {"serial", "series"} else "film"
+    item_by_id = {
+        int(item["id_media"]): item
+        for item in (items or [])
+        if item.get("id_media") is not None
+    }
+    wanted_ids = {int(media_id) for media_id in media_ids} | set(item_by_id)
+    if not wanted_ids and not allow_empty:
+        return 0
+
+    existing = (
+        db.query(models.FilmWebUserWatchlist)
+        .join(models.FilmWebMedia, models.FilmWebMedia.id == models.FilmWebUserWatchlist.id_media)
+        .filter(
+            models.FilmWebUserWatchlist.filmweb_id == user_mapping.filmweb_id,
+            models.FilmWebMedia.media_type == normalized_type,
+        )
+        .all()
+    )
+    existing_by_id = {item.id_media: item for item in existing}
+
+    for media_id, existing_item in existing_by_id.items():
+        if media_id not in wanted_ids:
+            db.delete(existing_item)
+
+    for media_id in wanted_ids:
+        metadata = item_by_id.get(media_id, {})
+        _ensure_base_media(db, id_media=media_id, media_type=normalized_type)
+        db_item = existing_by_id.get(media_id)
+        if db_item is None:
+            db_item = models.FilmWebUserWatchlist(
+                id_media=media_id,
+                filmweb_id=user_mapping.filmweb_id,
+            )
+            db.add(db_item)
+        if metadata.get("priority") is not None:
+            db_item.priority = metadata["priority"]
+        if metadata.get("date") is not None:
+            db_item.date = metadata["date"]
+
+    db.commit()
+    return len(wanted_ids)
+
+
+def get_user_watchlist(
+    db: Session,
+    user_id: int | None = None,
+    filmweb_id: str | None = None,
+    discord_id: int | None = None,
+    media_type: str | None = None,
+) -> list[models.FilmWebUserWatchlist] | None:
+    user_mapping = get_filmweb_user_mapping(db, user_id, filmweb_id, discord_id)
+    if user_mapping is None:
+        return None
+
+    query = db.query(models.FilmWebUserWatchlist).filter(
+        models.FilmWebUserWatchlist.filmweb_id == user_mapping.filmweb_id
+    )
+    if media_type is not None:
+        query = query.join(models.FilmWebMedia).filter(models.FilmWebMedia.media_type == media_type)
+
+    return query.all()
+
+
+def delete_user_watchlist_item(
+    db: Session,
+    user_id: int | None = None,
+    filmweb_id: str | None = None,
+    discord_id: int | None = None,
+    id_media: int | None = None,
+) -> bool:
+    user_mapping = get_filmweb_user_mapping(db, user_id, filmweb_id, discord_id)
+    if user_mapping is None:
+        return False
+
+    deleted = (
+        db.query(models.FilmWebUserWatchlist)
+        .filter(
+            models.FilmWebUserWatchlist.filmweb_id == user_mapping.filmweb_id,
+            models.FilmWebUserWatchlist.id_media == id_media,
+        )
+        .delete()
+    )
+    db.commit()
+    return deleted > 0
 
 
 #
@@ -640,8 +861,19 @@ def get_filmweb_watched_series_all(
 
 
 def create_task(db: Session, task: schemas.TaskCreate):
-    db_task = models.Task(**task.model_dump())
+    existing_task = (
+        db.query(models.Task)
+        .filter(
+            models.Task.task_type == task.task_type,
+            models.Task.task_job == task.task_job,
+            models.Task.task_status.in_([schemas.TaskStatus.QUEUED, schemas.TaskStatus.RUNNING]),
+        )
+        .first()
+    )
+    if existing_task is not None:
+        return existing_task
 
+    db_task = models.Task(**task.model_dump())
     db_task.task_created = datetime.now()
 
     db.add(db_task)
@@ -665,13 +897,6 @@ def __change_task_status(db: Session, task_id: int, task_status: schemas.TaskSta
     if task_finished is not None:
         db_task.task_finished = task_finished
 
-    # logging.debug(f"t: {db_task.task_job}")
-    # logging.debug(f"t: {db_task.task_type}")
-    # logging.debug(f"t: {db_task.task_status}")
-    # logging.debug(f"t: {db_task.task_created}")
-    # logging.debug(f"t: {db_task.task_started}")
-    # logging.debug(f"t: {db_task.task_finished}")
-
     db.commit()
     db.refresh(db_task)
     return db_task
@@ -682,22 +907,36 @@ def update_task_status(db: Session, task_id: int, task_status: schemas.TaskStatu
 
 
 def get_task_to_do(db: Session, task_types: schemas.TaskTypes, head: bool = False):
-    task_to_do = (
+    priority = case(
+        (
+            models.Task.task_type.in_(
+                [
+                    schemas.TaskTypes.SCRAP_FILMWEB_USER_WATCHED_MOVIES,
+                    schemas.TaskTypes.SCRAP_FILMWEB_USER_WATCHED_SERIES,
+                ]
+            ),
+            0,
+        ),
+        else_=1,
+    )
+    query = (
         db.query(models.Task)
         .filter(
             models.Task.task_status == schemas.TaskStatus.QUEUED,
             models.Task.task_type.in_(task_types),
         )
-        .first()
+        .order_by(priority.asc(), models.Task.task_created.asc(), models.Task.task_id.asc())
     )
 
-    if task_to_do is None:
-        return None
+    dialect_name = db.get_bind().dialect.name
+    if not head and dialect_name in {"mysql", "postgresql"}:
+        query = query.with_for_update(skip_locked=True)
 
-    if head:
+    task_to_do = query.first()
+    if task_to_do is None or head:
         return task_to_do
-    else:
-        return __change_task_status(db, task_to_do.task_id, schemas.TaskStatus.RUNNING)
+
+    return __change_task_status(db, task_to_do.task_id, schemas.TaskStatus.RUNNING)
 
 
 def remove_completed_tasks(db: Session):
@@ -746,6 +985,49 @@ def _create_bulk_tasks(db: Session, task_type: schemas.TaskTypes, task_jobs: lis
     return True
 
 
+def reset_tracked_media_metadata(db: Session) -> int:
+    """One-off reset of metadata TTL for watched/watchlist titles and queue them."""
+    media_ids = {
+        media_id
+        for (media_id,) in db.query(models.FilmWebUserWatched.id_media).distinct().all()
+    } | {
+        media_id
+        for (media_id,) in db.query(models.FilmWebUserWatchlist.id_media).distinct().all()
+    }
+    if not media_ids:
+        return 0
+
+    media_items = (
+        db.query(models.FilmWebMedia)
+        .filter(models.FilmWebMedia.id.in_(media_ids))
+        .all()
+    )
+    by_type: dict[str, list[int]] = {}
+    for media in media_items:
+        media.metadata_updated_at = None
+        by_type.setdefault(media.media_type, []).append(media.id)
+    db.commit()
+
+    for media_type, ids in by_type.items():
+        queue_metadata_for_media_ids(db, ids, media_type)
+    return len(media_items)
+
+
+def _get_media_requiring_metadata_refresh(db: Session, media_type: str):
+    metadata_cutoff = datetime.now() - timedelta(days=7)
+    return (
+        db.query(models.FilmWebMedia)
+        .filter(
+            models.FilmWebMedia.media_type == media_type,
+            or_(
+                models.FilmWebMedia.metadata_updated_at.is_(None),
+                models.FilmWebMedia.metadata_updated_at < metadata_cutoff,
+            ),
+        )
+        .all()
+    )
+
+
 # MOVIES
 
 
@@ -758,8 +1040,17 @@ def create_scrap_filmweb_users_movies_task(db: Session) -> bool:
     )
 
 
+def create_scrap_filmweb_users_watchlist_movies_task(db: Session) -> bool:
+    filmweb_users = db.query(models.FilmWebUserMapping).all()
+    return _create_bulk_tasks(
+        db,
+        schemas.TaskTypes.SCRAP_FILMWEB_USER_WATCHLIST_MOVIES,
+        [str(user.filmweb_id) for user in filmweb_users],
+    )
+
+
 def create_scrap_filmweb_movies_task(db: Session) -> bool:
-    filmweb_movies = db.query(models.FilmWebMovie).all()
+    filmweb_movies = _get_media_requiring_metadata_refresh(db, "film")
     return _create_bulk_tasks(
         db,
         schemas.TaskTypes.SCRAP_FILMWEB_MOVIE,
@@ -779,8 +1070,37 @@ def create_scrap_filmweb_users_series_task(db: Session) -> bool:
     )
 
 
+def create_scrap_filmweb_users_watchlist_series_task(db: Session) -> bool:
+    filmweb_users = db.query(models.FilmWebUserMapping).all()
+    return _create_bulk_tasks(
+        db,
+        schemas.TaskTypes.SCRAP_FILMWEB_USER_WATCHLIST_SERIES,
+        [str(user.filmweb_id) for user in filmweb_users],
+    )
+
+
+def create_refresh_filmweb_users_movies_task(db: Session) -> bool:
+    """Queue a silent refresh of existing watched movies for every mapped user."""
+    filmweb_users = db.query(models.FilmWebUserMapping).all()
+    return _create_bulk_tasks(
+        db,
+        schemas.TaskTypes.REFRESH_FILMWEB_USER_WATCHED_MOVIES,
+        [str(user.filmweb_id) for user in filmweb_users],
+    )
+
+
+def create_refresh_filmweb_users_series_task(db: Session) -> bool:
+    """Queue a silent refresh of existing watched series for every mapped user."""
+    filmweb_users = db.query(models.FilmWebUserMapping).all()
+    return _create_bulk_tasks(
+        db,
+        schemas.TaskTypes.REFRESH_FILMWEB_USER_WATCHED_SERIES,
+        [str(user.filmweb_id) for user in filmweb_users],
+    )
+
+
 def create_scrap_filmweb_series_task(db: Session) -> bool:
-    filmweb_series = db.query(models.FilmWebSeries).all()
+    filmweb_series = _get_media_requiring_metadata_refresh(db, "serial")
     return _create_bulk_tasks(
         db,
         schemas.TaskTypes.SCRAP_FILMWEB_SERIES,
@@ -812,7 +1132,240 @@ def update_stuck_tasks(db: Session, minutes: int = 15):  # dodaj minuty
 
 
 def update_old_tasks(db: Session, minutes: int = 30):
-    db.query(models.Task).filter(models.Task.task_created < datetime.now() - timedelta(minutes=minutes)).delete()
+    db.query(models.Task).filter(
+        models.Task.task_created < datetime.now() - timedelta(minutes=minutes),
+        models.Task.task_status.in_([schemas.TaskStatus.COMPLETED, schemas.TaskStatus.ERROR]),
+    ).delete()
     db.commit()
 
     return True
+
+
+def get_tasks_summary(db: Session, limit: int = 3) -> dict:
+    """Return aggregated task statistics, queue health and ghost-task diagnostics."""
+    now = datetime.now()
+
+    status_counts: dict[str, int] = {}
+    for status, count in (
+        db.query(models.Task.task_status, func.count(models.Task.task_id))
+        .group_by(models.Task.task_status)
+        .all()
+    ):
+        if status is not None:
+            status_counts[str(status)] = int(count)
+
+    type_counts: dict[str, int] = {}
+    for task_type, count in (
+        db.query(models.Task.task_type, func.count(models.Task.task_id))
+        .group_by(models.Task.task_type)
+        .all()
+    ):
+        if task_type is not None:
+            type_counts[str(task_type)] = int(count)
+
+    for status in schemas.TaskStatus:
+        status_counts.setdefault(status.value, 0)
+    for task_type in schemas.TaskTypes:
+        type_counts.setdefault(task_type.value, 0)
+
+    running = (
+        db.query(models.Task)
+        .filter(models.Task.task_status == schemas.TaskStatus.RUNNING)
+        .order_by(models.Task.task_created.asc(), models.Task.task_id.asc())
+        .all()
+    )
+    queued = (
+        db.query(models.Task)
+        .filter(models.Task.task_status == schemas.TaskStatus.QUEUED)
+        .order_by(models.Task.task_created.asc(), models.Task.task_id.asc())
+        .all()
+    )
+    oldest = (
+        db.query(models.Task)
+        .order_by(models.Task.task_created.asc(), models.Task.task_id.asc())
+        .limit(limit)
+        .all()
+    )
+    newest = (
+        db.query(models.Task)
+        .order_by(models.Task.task_created.desc(), models.Task.task_id.desc())
+        .limit(limit)
+        .all()
+    )
+
+    active_tasks = running + queued
+    scrap_task_types = {
+        schemas.TaskTypes.SCRAP_FILMWEB_MOVIE.value,
+        schemas.TaskTypes.SCRAP_FILMWEB_SERIES.value,
+    }
+    priority_task_types = {
+        schemas.TaskTypes.SCRAP_FILMWEB_USER_WATCHED_MOVIES.value,
+        schemas.TaskTypes.SCRAP_FILMWEB_USER_WATCHED_SERIES.value,
+    }
+    supported_task_types = scrap_task_types | priority_task_types | {
+        schemas.TaskTypes.SEND_DISCORD_NOTIFICATION.value,
+    }
+
+    active_scrap_jobs = {
+        str(task.task_job) for task in active_tasks if str(task.task_type) in scrap_task_types
+    }
+    active_notifications = [
+        task
+        for task in active_tasks
+        if str(task.task_type) == schemas.TaskTypes.SEND_DISCORD_NOTIFICATION.value
+    ]
+
+    notification_media_ids: set[int] = set()
+    parsed_notifications: list[tuple[models.Task, str, int]] = []
+    for task in active_notifications:
+        parts = str(task.task_job).split(",")
+        if len(parts) != 3:
+            continue
+        _, media_type, media_id_raw = parts
+        try:
+            media_id = int(media_id_raw)
+        except ValueError:
+            continue
+        notification_media_ids.add(media_id)
+        parsed_notifications.append((task, media_type, media_id))
+
+    media_by_id: dict[int, models.FilmWebMedia] = {}
+    if notification_media_ids:
+        media_by_id = {
+            media.id: media
+            for media in db.query(models.FilmWebMedia)
+            .filter(models.FilmWebMedia.id.in_(notification_media_ids))
+            .all()
+        }
+
+    orphan_notifications = 0
+    orphan_notification_examples: list[dict] = []
+    for task, media_type, media_id in parsed_notifications:
+        media = media_by_id.get(media_id)
+        if media is not None and media.metadata_updated_at is not None:
+            continue
+        if str(media_id) in active_scrap_jobs:
+            continue
+        orphan_notifications += 1
+        if len(orphan_notification_examples) < 5:
+            orphan_notification_examples.append(
+                {
+                    "task_id": task.task_id,
+                    "media_id": media_id,
+                    "media_type": media_type,
+                }
+            )
+
+    unscraped_media_ids = [
+        media_id
+        for (media_id,) in db.query(models.FilmWebMedia.id)
+        .filter(models.FilmWebMedia.metadata_updated_at.is_(None))
+        .all()
+    ]
+    unscraped_media_without_task = sum(
+        1 for media_id in unscraped_media_ids if str(media_id) not in active_scrap_jobs
+    )
+    unknown_or_legacy_tasks = sum(
+        1 for task in active_tasks if str(task.task_type) not in supported_task_types
+    )
+
+    stuck_threshold = now - timedelta(minutes=15)
+    stuck_running = [
+        task
+        for task in running
+        if task.task_started is not None and task.task_started < stuck_threshold
+    ]
+    stuck_running_count = len(stuck_running)
+    stuck_running_longest_seconds = (
+        int(max((now - task.task_started).total_seconds() for task in stuck_running))
+        if stuck_running
+        else None
+    )
+
+    priority_queued = [task for task in queued if str(task.task_type) in priority_task_types]
+    scrap_queued = [task for task in queued if str(task.task_type) in scrap_task_types]
+    oldest_priority_created = min(
+        (task.task_created for task in priority_queued if task.task_created is not None),
+        default=None,
+    )
+    oldest_scrap_created = min(
+        (task.task_created for task in scrap_queued if task.task_created is not None),
+        default=None,
+    )
+    oldest_queued_priority_age_seconds = (
+        int((now - oldest_priority_created).total_seconds()) if oldest_priority_created else None
+    )
+    oldest_queued_scrap_age_seconds = (
+        int((now - oldest_scrap_created).total_seconds()) if oldest_scrap_created else None
+    )
+
+    completed_last_15m = (
+        db.query(func.count(models.Task.task_id))
+        .filter(
+            models.Task.task_status == schemas.TaskStatus.COMPLETED,
+            models.Task.task_finished >= now - timedelta(minutes=15),
+        )
+        .scalar()
+        or 0
+    )
+    completed_last_60m = (
+        db.query(func.count(models.Task.task_id))
+        .filter(
+            models.Task.task_status == schemas.TaskStatus.COMPLETED,
+            models.Task.task_finished >= now - timedelta(minutes=60),
+        )
+        .scalar()
+        or 0
+    )
+
+    if completed_last_15m > 0:
+        tasks_per_minute = round(completed_last_15m / 15.0, 2)
+    elif completed_last_60m > 0:
+        tasks_per_minute = round(completed_last_60m / 60.0, 2)
+    else:
+        tasks_per_minute = 0.0
+
+    queued_count = len(queued)
+    eta_minutes = (
+        round(queued_count / tasks_per_minute, 1)
+        if queued_count > 0 and tasks_per_minute > 0
+        else None
+    )
+    stalled = queued_count > 0 and len(running) == 0 and completed_last_15m == 0
+
+    recent_errors = (
+        db.query(models.Task)
+        .filter(models.Task.task_status == schemas.TaskStatus.ERROR)
+        .order_by(models.Task.task_created.desc(), models.Task.task_id.desc())
+        .limit(3)
+        .all()
+    )
+
+    return {
+        "total": db.query(models.Task).count(),
+        "by_status": status_counts,
+        "by_type": type_counts,
+        "running": running,
+        "queued": queued,
+        "oldest": oldest,
+        "newest": newest,
+        "ghost_tasks": {
+            "orphan_notifications": orphan_notifications,
+            "orphan_notification_examples": orphan_notification_examples,
+            "unscraped_media_without_task": unscraped_media_without_task,
+            "unknown_or_legacy_tasks": unknown_or_legacy_tasks,
+        },
+        "health": {
+            "stuck_running_count": stuck_running_count,
+            "stuck_running_longest_seconds": stuck_running_longest_seconds,
+            "oldest_queued_priority_age_seconds": oldest_queued_priority_age_seconds,
+            "oldest_queued_scrap_age_seconds": oldest_queued_scrap_age_seconds,
+            "completed_last_15m": completed_last_15m,
+            "completed_last_60m": completed_last_60m,
+            "tasks_per_minute": tasks_per_minute,
+            "eta_minutes": eta_minutes,
+            "stalled": stalled,
+            "recent_errors": recent_errors,
+        },
+    }
+

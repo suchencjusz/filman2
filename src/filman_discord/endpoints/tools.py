@@ -89,7 +89,7 @@ async def extract_links_advanced_subcommand(ctx: lightbulb.SlashContext) -> None
                     continue
 
                 async with ctx.bot.d.client_session.get(
-                    f"http://filman_server:8000/filmweb/movie/get?id={filmweb_id}"
+                    f"http://filman_server:8000/filmweb/media/{filmweb_id}"
                 ) as resp:
                     if resp.status == 200:
                         data = await resp.json()
@@ -107,7 +107,7 @@ async def extract_links_advanced_subcommand(ctx: lightbulb.SlashContext) -> None
                     continue
 
                 async with ctx.bot.d.client_session.get(
-                    f"http://filman_server:8000/filmweb/series/get?id={filmweb_id}"
+                    f"http://filman_server:8000/filmweb/media/{filmweb_id}"
                 ) as resp:
                     if resp.status == 200:
                         data = await resp.json()

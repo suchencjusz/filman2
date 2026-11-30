@@ -29,9 +29,10 @@ def test_db():
     session.add(user4)
     session.commit()
 
-    # Create filmweb movies
-    filmweb_movie1 = models.FilmWebMovie(
+    # Create filmweb media (movie & series)
+    filmweb_movie1 = models.FilmWebMedia(
         id=628,
+        media_type="film",
         title="Matrix",
         year=1999,
         poster_url="https://fwcdn.pl/fpo/06/28/628/7685907_1.10.webp",
@@ -40,12 +41,12 @@ def test_db():
     session.add(filmweb_movie1)
     session.commit()
 
-    # Create filmweb series
-    filmweb_series1 = models.FilmWebSeries(
+    filmweb_series1 = models.FilmWebMedia(
         id=430668,
+        media_type="serial",
         title="Breaking Bad",
         year=2008,
-        other_year=2013,
+        end_year=2013,
         poster_url="https://fwcdn.pl/fpo/06/68/430668/7730445_2.10.webp",
         community_rate=8.8,
     )

@@ -100,5 +100,23 @@ async def filmweb_subcommand(ctx: lightbulb.SlashContext) -> None:
     await ctx.respond(embed)
 
 
+@help_group.child
+@lightbulb.command("info", "informacje o bocie")
+@lightbulb.implements(lightbulb.SlashSubCommand)
+async def info_subcommand(ctx: lightbulb.SlashContext) -> None:
+    embed = hikari.Embed(title="`/info`", colour=0xFFC200, timestamp=datetime.now().astimezone())
+
+    embed.add_field(name="`/info basic`", value="Podstawowe informacje o bocie")
+    embed.add_field(name="`/info database`", value="Informacje o bazie danych")
+    embed.add_field(name="`/info tasks`", value="Statystyki i aktualne zadania bota")
+
+    embed.set_footer(
+        text=f"Requested by {ctx.author}",
+        icon=ctx.author.display_avatar_url,
+    )
+
+    await ctx.respond(embed)
+
+
 def load(bot: lightbulb.BotApp) -> None:
     bot.add_plugin(help_plugin)

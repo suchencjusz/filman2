@@ -72,3 +72,7 @@ bug.txt
 
 # VS Code
 .vscode/
+# OpenCode
+opencode.json
+AGENTS.md
+.clineignore

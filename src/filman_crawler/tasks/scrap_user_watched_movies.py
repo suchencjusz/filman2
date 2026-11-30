@@ -3,7 +3,7 @@ import logging
 
 import ujson
 
-from filman_server.database.schemas import FilmWebUserWatchedMovieCreate
+from filman_server.database.schemas import FilmWebUserWatchedCreate
 
 from .utils import (
     DiscordNotifications,
@@ -14,6 +14,7 @@ from .utils import (
     TaskTypes,
     Updaters,
     extract_vote_media_ids,
+    extract_watchlist_media_ids,
     fetch_filmweb_user_id,
 )
 
@@ -26,23 +27,12 @@ class Scraper:
         self.server_session = server_session
         self.fetch = Updaters(headers, self.endpoint_url, session=session).fetch
         self.server_fetch = Updaters(headers, self.endpoint_url, session=server_session).fetch
-        self._filmweb_user_id_cache: dict[str, int] = {}
 
     def _resolve_filmweb_user_id(self, filmweb_id: str) -> int | None:
-        if filmweb_id in self._filmweb_user_id_cache:
-            return self._filmweb_user_id_cache[filmweb_id]
-
-        filmweb_user_id = fetch_filmweb_user_id(filmweb_id, self.headers, session=self.session)
-        if filmweb_user_id is None:
-            return None
-
-        self._filmweb_user_id_cache[filmweb_id] = filmweb_user_id
-        return filmweb_user_id
+        return fetch_filmweb_user_id(filmweb_id, self.headers, session=self.session)
 
     def scrap(self, task: Task) -> bool:
         logging.info(f"Scraping user watched movies for user: {task.task_job}")
-
-        tasks = Tasks(self.headers, self.endpoint_url, session=self.server_session)
 
         filmweb_user_id = self._resolve_filmweb_user_id(task.task_job)
         if filmweb_user_id is None:
@@ -50,18 +40,21 @@ class Scraper:
             return False
 
         last_100_watched = f"https://www.filmweb.pl/api/v1/users/{filmweb_user_id}/votes/film"
-        user_already_watched = f"{self.endpoint_url}/filmweb/user/watched/movies/get_all"
+        user_already_watched = f"{self.endpoint_url}/filmweb/watched"
 
         try:
             logging.debug(f"Fetching user already watched movies from: {user_already_watched}")
-            user_already_watched_raw = self.server_fetch(user_already_watched, params={"filmweb_id": task.task_job})
+            user_already_watched_raw = self.server_fetch(
+                user_already_watched,
+                params={"filmweb_id": task.task_job, "media_type": "film"},
+            )
             if user_already_watched_raw is None:
                 logging.error(f"Error fetching user already watched movies for {task.task_job}")
                 return False
 
             user_already_watched_data = ujson.loads(user_already_watched_raw)
             if user_already_watched_data:
-                user_already_watched_ids = [movie["movie"]["id"] for movie in user_already_watched_data]
+                user_already_watched_ids = [item["media"]["id"] for item in user_already_watched_data]
             else:
                 user_already_watched_ids = []
 
@@ -116,13 +109,15 @@ class Scraper:
                     logging.error(f"Invalid movie rate payload for movie: {movie_id}")
                     continue
 
-                watched_movie_info = FilmWebUserWatchedMovieCreate(
+                watched_movie_info = FilmWebUserWatchedCreate(
                     id_media=movie_id,
                     filmweb_id=task.task_job,
+                    media_type="film",
                     date=datetime.datetime.fromtimestamp(movie_rate_data["timestamp"] / 1000),
                     rate=movie_rate_data.get("rate", 0),
                     comment=movie_rate_data.get("comment", None),
                     favorite=bool(movie_rate_data.get("favorite", False)),
+                    seen_in_cinema=bool(movie_rate_data.get("seenInCinema", False)),
                 )
 
                 new_movies_watched_parsed.append(watched_movie_info)
@@ -132,14 +127,12 @@ class Scraper:
 
         logging.info(f"Found {len(new_movies_watched_parsed)} new movies watched")
 
-        if len(new_movies_watched_parsed) == 0:
-            return tasks.update_task_status(task.task_id, TaskStatus.COMPLETED)
-
         logging.debug("Preparing to update data")
 
         try:
             update = self.update_data(
                 filmweb_id=task.task_job,
+                filmweb_user_id=filmweb_user_id,
                 movies_watched=new_movies_watched_parsed,
                 first_time_scrap=first_time_scrap,
                 task_id=task.task_id,
@@ -155,10 +148,26 @@ class Scraper:
             logging.error(f"Error updating movies data: {e}")
             return False
 
+    def _sync_watchlist(self, filmweb_id: str, filmweb_user_id: int) -> None:
+        try:
+            raw = self.fetch(
+                f"https://www.filmweb.pl/api/v1/user/{filmweb_user_id}/want2see/film"
+            )
+            if raw is None:
+                logging.warning(f"Error fetching watchlist for {filmweb_id}")
+                return
+            media_ids = extract_watchlist_media_ids(ujson.loads(raw))
+            filmweb = FilmWeb(self.headers, self.endpoint_url, session=self.server_session)
+            if not filmweb.sync_watchlist(filmweb_id, "film", media_ids):
+                logging.warning(f"Error syncing watchlist for {filmweb_id}")
+        except Exception as e:
+            logging.warning(f"Error syncing watchlist for {filmweb_id}: {e}")
+
     def update_data(
         self,
         filmweb_id: str,
-        movies_watched: list[FilmWebUserWatchedMovieCreate],
+        filmweb_user_id: int,
+        movies_watched: list[FilmWebUserWatchedCreate],
         first_time_scrap: bool,
         task_id: int,
     ) -> bool:
@@ -171,7 +180,17 @@ class Scraper:
         for movie in movies_watched:
 
             try:
-                if filmweb.add_watched_movie(movie):
+                if filmweb.add_watched(movie):
+                    if not filmweb.has_fresh_metadata(movie.id_media):
+                        tasks.create_task(
+                            Task(
+                                task_id=0,
+                                task_status=TaskStatus.QUEUED,
+                                task_type=TaskTypes.SCRAP_FILMWEB_MOVIE,
+                                task_job=str(movie.id_media),
+                                task_created=datetime.datetime.now(),
+                            )
+                        )
                     if first_time_scrap is False:
                         if (
                             dc_notifications.send_notification(
@@ -189,19 +208,10 @@ class Scraper:
                     logging.error(f"Error updating movie data for {filmweb_id}")
                     continue
 
-                tasks.create_task(
-                    Task(
-                        task_id=0,
-                        task_status=TaskStatus.QUEUED,
-                        task_type=TaskTypes.SCRAP_FILMWEB_MOVIE,
-                        task_job=str(movie.id_media),
-                        task_created=datetime.datetime.now(),
-                    )
-                )
-
             except Exception as e:
                 logging.error(f"Exception while updating movie data: {e}")
                 logging.error(e)
                 continue
 
+        self._sync_watchlist(filmweb_id, filmweb_user_id)
         return tasks.update_task_status(task_id, TaskStatus.COMPLETED)

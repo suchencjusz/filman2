@@ -16,6 +16,7 @@ services:
       - "8000:8000"
 
     environment:
+      - TZ=Europe/Warsaw
       - SENTRY_ENABLED=false
       - SENTRY_DSN=
       - SQLALCHEMY_DATABASE_URL=mysql://root:root1234@mariadb/filman_db
@@ -39,6 +40,7 @@ services:
 
     environment:
       - DISCORD_TOKEN=
+      - TZ=Europe/Warsaw
 
     networks:
       - db
@@ -52,6 +54,7 @@ services:
       - filman_server
 
     environment:
+      - TZ=Europe/Warsaw
       - CORE_ENDPOINT=http://filman_server:8000
       - SENTRY_ENABLED=false
       # - SENTRY_DSN=
@@ -67,5 +70,7 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - /root/.docker/config.json:/config.json
+    environment:
+      - TZ=Europe/Warsaw
     command: --interval 60 filman_server filman_discord filman_crawler
     restart: unless-stopped

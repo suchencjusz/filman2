@@ -216,6 +216,14 @@ def test_remove_user_from_guild(test_client):
     assert response.status_code == 200
     assert len(response.json()) == 3
 
+    # the same lookup must also work through the discord id
+    response = test_client.get(
+        "/users/get_all_channels",
+        params={"discord_id": test_users_data[0]["discord_id"]},
+    )
+    assert response.status_code == 200
+    assert len(response.json()) == 3
+
     # check guild members
     response = test_client.get(
         f"/discord/guild/members",

@@ -1,8 +1,8 @@
 from datetime import datetime
 from enum import Enum
-from typing import Optional
+from typing import Any, Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 #
 # USER
@@ -92,95 +92,185 @@ class LetterboxdUserMapping(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
-# MOVIES
+#
+# FILMWEB MEDIA, TAGS, WATCHED, WATCHLIST
+#
 
 
-class FilmWebMovie(BaseModel):
+class FilmWebTagBase(BaseModel):
+    type: str
+    external_id: int | None = None
+    name: str
+    model_config = ConfigDict(from_attributes=True)
+
+
+class FilmWebTag(FilmWebTagBase):
     id: int
-    title: str | None = None
-    year: int | None = None
-    poster_url: str | None = None
-    community_rate: float | None = None
-    critics_rate: float | None = None
-    model_config = ConfigDict(from_attributes=True)
 
 
-class FilmWebMovieCreate(BaseModel):
+class FilmWebMediaBase(BaseModel):
     id: int
+    media_type: str = "film"
+    sub_type: str | None = None
     title: str | None = None
+    original_title: str | None = None
+    international_title: str | None = None
     year: int | None = None
+    end_year: int | None = None
+    duration: int | None = None
+    episodes_count: int | None = None
+    seasons_count: int | None = None
     poster_url: str | None = None
+    cover_url: str | None = None
+    synopsis: str | None = None
+    site_recommends: bool = False
     community_rate: float | None = None
+    community_votes: int | None = None
+    want_to_see_count: int | None = None
+    votes_distribution: Any | None = None
     critics_rate: float | None = None
+    critics_votes: int | None = None
+    metadata_updated_at: datetime | None = None
     model_config = ConfigDict(from_attributes=True)
 
 
-class FilmWebUserWatchedMovie(BaseModel):
-    movie: FilmWebMovie
-    filmweb_id: str
-
-    date: datetime
-    rate: int | None = None
-    comment: str | None = None
-    favorite: bool
-    model_config = ConfigDict(from_attributes=True)
+class FilmWebMediaCreate(FilmWebMediaBase):
+    tags: list[FilmWebTagBase] = Field(default_factory=list)
 
 
-class FilmWebUserWatchedMovieCreate(BaseModel):
+class FilmWebMedia(FilmWebMediaBase):
+    tags: list[FilmWebTag] = Field(default_factory=list)
+
+
+class FilmWebUserWatchedCreate(BaseModel):
     id_media: int
     filmweb_id: str
-
-    date: datetime
-    rate: int | None = None
-    comment: str | None = None
-    favorite: bool
-    model_config = ConfigDict(from_attributes=True)
-
-
-# SERIES
-
-
-class FilmWebSeries(BaseModel):
-    id: int  # hell nah builtin python type...
+    media_type: str = "film"
     title: str | None = None
     year: int | None = None
-    other_year: int | None = None
+    end_year: int | None = None
     poster_url: str | None = None
-    community_rate: float | None = None
-    critics_rate: float | None = None
-    model_config = ConfigDict(from_attributes=True)
-
-
-class FilmWebSeriesCreate(BaseModel):
-    id: int
-    title: str | None = None
-    year: int | None = None
-    other_year: int | None = None
-    poster_url: str | None = None
-    community_rate: float | None = None
-    critics_rate: float | None = None
-    model_config = ConfigDict(from_attributes=True)
-
-
-class FilmWebUserWatchedSeries(BaseModel):
-    series: FilmWebSeries
-    filmweb_id: str
-
-    date: datetime
+    date: datetime | None = None
     rate: int | None = None
     comment: str | None = None
-    favorite: bool
+    favorite: bool | None = None
+    seen_in_cinema: bool = False
     model_config = ConfigDict(from_attributes=True)
 
 
-class FilmWebUserWatchedSeriesCreate(BaseModel):
+class FilmWebUserWatched(BaseModel):
+    media: FilmWebMedia
     id_media: int
     filmweb_id: str
-
-    date: datetime
+    date: datetime | None = None
     rate: int | None = None
     comment: str | None = None
-    favorite: bool
+    favorite: bool | None = None
+    seen_in_cinema: bool = False
+    updated_at: datetime | None = None
+    model_config = ConfigDict(from_attributes=True)
+
+
+class FilmWebUserWatchedCinemaUpdate(BaseModel):
+    seen_in_cinema: bool
+
+
+class FilmWebUserWatchlistCreate(BaseModel):
+    id_media: int
+    filmweb_id: str
+    media_type: str = "film"
+    title: str | None = None
+    year: int | None = None
+    poster_url: str | None = None
+    priority: int | None = None
+    date: datetime | None = None
+    model_config = ConfigDict(from_attributes=True)
+
+
+class FilmWebWatchlistSyncItem(BaseModel):
+    id_media: int
+    priority: int | None = None
+    date: datetime | None = None
+    model_config = ConfigDict(from_attributes=True)
+
+
+class FilmWebUserWatchlistSync(BaseModel):
+    """Full watchlist replacement used to mirror Filmweb deletions."""
+
+    filmweb_id: str
+    media_type: str = "film"
+    media_ids: list[int] = Field(default_factory=list)
+    items: list[FilmWebWatchlistSyncItem] = Field(default_factory=list)
+    allow_empty: bool = False
+    model_config = ConfigDict(from_attributes=True)
+
+
+class FilmWebUserWatchlist(BaseModel):
+    media: FilmWebMedia
+    id_media: int
+    filmweb_id: str
+    priority: int | None = None
+    date: datetime | None = None
+    model_config = ConfigDict(from_attributes=True)
+
+
+#
+# FILMWEB EXPORT
+#
+
+
+class FilmWebExportTags(BaseModel):
+    """Grouped media tags used by the watched/watchlist export payload."""
+
+    actors: list[str] = Field(default_factory=list)
+    directors: list[str] = Field(default_factory=list)
+    genres: list[str] = Field(default_factory=list)
+    countries: list[str] = Field(default_factory=list)
+    awards: list[str] = Field(default_factory=list)
+    by_type: dict[str, list[str]] = Field(default_factory=dict)
+    entities: dict[str, list[dict[str, Any]]] = Field(default_factory=dict)
+
+
+class FilmWebWatchedExportItem(FilmWebMediaBase):
+    """Single watched title with full media metadata and the user's own fields."""
+
+    type: str = "movie"
+    media_type: str | None = None
+    end_year: int | None = None
+    other_year: int | None = None
+    duration: int | None = None
+    tags: FilmWebExportTags = Field(default_factory=FilmWebExportTags)
+    user_rate: int | None = None
+    user_comment: str | None = None
+    comment: str | None = None
+    favorite: bool | None = None
+    seen_in_cinema: bool = False
+    date_watched: datetime | None = None
+    model_config = ConfigDict(from_attributes=True)
+
+
+class FilmWebWatchlistExportItem(FilmWebMediaBase):
+    """Single watchlist title exported for a user."""
+
+    type: str = "movie"
+    media_type: str | None = None
+    end_year: int | None = None
+    duration: int | None = None
+    tags: FilmWebExportTags = Field(default_factory=FilmWebExportTags)
+    priority: int | None = None
+    date: datetime | None = None
+    model_config = ConfigDict(from_attributes=True)
+
+
+class FilmWebWatchedExport(BaseModel):
+    """Backward-compatible watched export payload with optional full metadata."""
+
+    movies: list[FilmWebWatchedExportItem] = Field(default_factory=list)
+    series: list[FilmWebWatchedExportItem] = Field(default_factory=list)
+    items: list[FilmWebWatchedExportItem] = Field(default_factory=list)
+    watchlist: list[FilmWebWatchlistExportItem] = Field(default_factory=list)
+    total_movies: int
+    total_series: int
     model_config = ConfigDict(from_attributes=True)
 
 
@@ -195,6 +285,10 @@ class TaskTypes(str, Enum):
     SCRAP_FILMWEB_SERIES = "scrap_filmweb_series"
     SCRAP_FILMWEB_USER_WATCHED_MOVIES = "scrap_filmweb_user_watched_movies"
     SCRAP_FILMWEB_USER_WATCHED_SERIES = "scrap_filmweb_user_watched_series"
+    SCRAP_FILMWEB_USER_WATCHLIST_MOVIES = "scrap_filmweb_user_watchlist_movies"
+    SCRAP_FILMWEB_USER_WATCHLIST_SERIES = "scrap_filmweb_user_watchlist_series"
+    REFRESH_FILMWEB_USER_WATCHED_MOVIES = "refresh_filmweb_user_watched_movies"
+    REFRESH_FILMWEB_USER_WATCHED_SERIES = "refresh_filmweb_user_watched_series"
     SEND_DISCORD_NOTIFICATION = "send_discord_notification"
 
 
@@ -223,6 +317,46 @@ class TaskCreate(BaseModel):
     task_created: Optional[datetime] = None
     task_started: Optional[datetime] = None
     task_finished: Optional[datetime] = None
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TaskGhostNotificationExample(BaseModel):
+    task_id: int
+    media_id: int
+    media_type: str
+
+
+class TaskGhostTasks(BaseModel):
+    orphan_notifications: int
+    orphan_notification_examples: list[TaskGhostNotificationExample]
+    unscraped_media_without_task: int
+    unknown_or_legacy_tasks: int
+
+
+class TaskQueueHealth(BaseModel):
+    stuck_running_count: int
+    stuck_running_longest_seconds: int | None = None
+    oldest_queued_priority_age_seconds: int | None = None
+    oldest_queued_scrap_age_seconds: int | None = None
+    completed_last_15m: int
+    completed_last_60m: int
+    tasks_per_minute: float
+    eta_minutes: float | None = None
+    stalled: bool
+    recent_errors: list[Task]
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TaskSummary(BaseModel):
+    total: int
+    by_status: dict[str, int]
+    by_type: dict[str, int]
+    running: list[Task]
+    queued: list[Task]
+    oldest: list[Task]
+    newest: list[Task]
+    ghost_tasks: TaskGhostTasks
+    health: TaskQueueHealth
     model_config = ConfigDict(from_attributes=True)
 
 
