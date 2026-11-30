@@ -54,6 +54,20 @@ class Cron:
         )
 
     @staticmethod
+    def tasks_refresh_filmweb_users_movies():
+        Cron.execute_task(
+            "http://localhost:8000/tasks/new/refresh/filmweb/users/movies",
+            "tasks_refresh_filmweb_users_movies",
+        )
+
+    @staticmethod
+    def tasks_refresh_filmweb_users_series():
+        Cron.execute_task(
+            "http://localhost:8000/tasks/new/refresh/filmweb/users/series",
+            "tasks_refresh_filmweb_users_series",
+        )
+
+    @staticmethod
     def tasks_update_stuck_tasks():
         Cron.execute_task("http://localhost:8000/tasks/update/stuck/5", "tasks_update_stuck_tasks")
 
@@ -69,6 +83,10 @@ class Cron:
         # filmweb movies
         self.schedule.every(3).minutes.do(self.tasks_new_scrap_filmweb_users_movies)
         self.schedule.every(6).hours.do(self.tasks_new_scrap_filmweb_movies)
+
+        # silent refresh of already tracked watched items (rates/comments/flags)
+        self.schedule.every(2).hours.do(self.tasks_refresh_filmweb_users_movies)
+        self.schedule.every(2).hours.do(self.tasks_refresh_filmweb_users_series)
 
         # tasks mgmt
         self.schedule.every(5).minutes.do(self.tasks_update_stuck_tasks)

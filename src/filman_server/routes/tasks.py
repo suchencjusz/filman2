@@ -178,3 +178,32 @@ def create_scrap_users_series_task(db: Session = Depends(get_db)):
     if db_task is None:
         raise HTTPException(status_code=400, detail="Tasks not created! Something went wrong")
     return True
+
+
+@tasks_router.get(
+    "/new/refresh/filmweb/users/movies",
+    response_model=bool,
+    summary="Add refresh users watched movies task",
+    description="Add task to silently refresh existing watched movies (rate, comment, favorite, seen_in_cinema)",
+)
+def create_refresh_users_movies_task(db: Session = Depends(get_db)):
+    db_task = crud.create_refresh_filmweb_users_movies_task(db)
+
+    if db_task is None:
+        raise HTTPException(status_code=400, detail="Tasks not created! Something went wrong")
+    return True
+
+
+@tasks_router.get(
+    "/new/refresh/filmweb/users/series",
+    response_model=bool,
+    summary="Add refresh users watched series task",
+    description="Add task to silently refresh existing watched series (rate, comment, favorite, seen_in_cinema)",
+)
+def create_refresh_users_series_task(db: Session = Depends(get_db)):
+    db_task = crud.create_refresh_filmweb_users_series_task(db)
+
+    if db_task is None:
+        raise HTTPException(status_code=400, detail="Tasks not created! Something went wrong")
+    return True
+

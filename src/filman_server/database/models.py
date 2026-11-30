@@ -1,3 +1,5 @@
+from datetime import datetime
+
 import sqlalchemy as sa
 from sqlalchemy import (
     BIGINT,
@@ -151,6 +153,7 @@ class FilmWebUserWatched(Base):
     comment = Column(String(1024), nullable=True)
     favorite = Column(Boolean, nullable=True)
     seen_in_cinema = Column(Boolean, nullable=False, default=False, server_default=text("0"))
+    updated_at = Column(DateTime, nullable=True, default=datetime.now, onupdate=datetime.now, index=True)
 
     media = relationship("FilmWebMedia", back_populates="watched_by")
     filmweb_user_mapping = relationship("FilmWebUserMapping", back_populates="watched")

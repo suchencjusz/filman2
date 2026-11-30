@@ -167,6 +167,7 @@ class FilmWebUserWatched(BaseModel):
     comment: str | None = None
     favorite: bool | None = None
     seen_in_cinema: bool = False
+    updated_at: datetime | None = None
     model_config = ConfigDict(from_attributes=True)
 
 
@@ -206,6 +207,8 @@ class TaskTypes(str, Enum):
     SCRAP_FILMWEB_SERIES = "scrap_filmweb_series"
     SCRAP_FILMWEB_USER_WATCHED_MOVIES = "scrap_filmweb_user_watched_movies"
     SCRAP_FILMWEB_USER_WATCHED_SERIES = "scrap_filmweb_user_watched_series"
+    REFRESH_FILMWEB_USER_WATCHED_MOVIES = "refresh_filmweb_user_watched_movies"
+    REFRESH_FILMWEB_USER_WATCHED_SERIES = "refresh_filmweb_user_watched_series"
     SEND_DISCORD_NOTIFICATION = "send_discord_notification"
 
 

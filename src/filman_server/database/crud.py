@@ -417,7 +417,12 @@ def create_or_update_user_watched(
     db: Session,
     user_watched: schemas.FilmWebUserWatchedCreate,
 ) -> models.FilmWebUserWatched:
-    """Create or update a user watched record, creating base FilmWebMedia if missing."""
+    """Create or update a user watched record, creating base FilmWebMedia if missing.
+
+    ``updated_at`` is always set to the current time, even when none of the
+    rating/comment/flag values changed, so the record moves to the end of the
+    silent refresh rotation queue handled by the crawler.
+    """
     _ensure_base_media(
         db,
         id_media=user_watched.id_media,
@@ -437,6 +442,8 @@ def create_or_update_user_watched(
         .first()
     )
 
+    refreshed_at = datetime.now()
+
     if db_watched is None:
         db_watched = models.FilmWebUserWatched(
             id_media=user_watched.id_media,
@@ -446,6 +453,7 @@ def create_or_update_user_watched(
             comment=user_watched.comment,
             favorite=user_watched.favorite,
             seen_in_cinema=user_watched.seen_in_cinema,
+            updated_at=refreshed_at,
         )
         db.add(db_watched)
     else:
@@ -454,10 +462,45 @@ def create_or_update_user_watched(
         db_watched.comment = user_watched.comment
         db_watched.favorite = user_watched.favorite
         db_watched.seen_in_cinema = user_watched.seen_in_cinema
+        db_watched.updated_at = refreshed_at
 
     db.commit()
     db.refresh(db_watched)
     return db_watched
+
+
+def get_stale_user_watched_media_ids(
+    db: Session,
+    filmweb_id: str,
+    media_type: str = "film",
+    limit: int = 20,
+) -> list[int]:
+    """Return media ids of watched items refreshed the longest time ago.
+
+    Ordering is "never refreshed first, then oldest refresh first". MariaDB 10.6
+    does not support ``NULLS FIRST``, so the NULL grouping is expressed with a
+    ``CASE`` expression that works on both MariaDB and SQLite.
+    """
+    if limit <= 0:
+        return []
+
+    rows = (
+        db.query(models.FilmWebUserWatched.id_media)
+        .join(models.FilmWebMedia, models.FilmWebMedia.id == models.FilmWebUserWatched.id_media)
+        .filter(
+            models.FilmWebUserWatched.filmweb_id == filmweb_id,
+            models.FilmWebMedia.media_type == media_type,
+        )
+        .order_by(
+            case((models.FilmWebUserWatched.updated_at.is_(None), 0), else_=1),
+            models.FilmWebUserWatched.updated_at.asc(),
+            models.FilmWebUserWatched.id_media.asc(),
+        )
+        .limit(limit)
+        .all()
+    )
+
+    return [int(row[0]) for row in rows]
 
 
 def update_user_watched_cinema(
@@ -843,6 +886,26 @@ def create_scrap_filmweb_users_series_task(db: Session) -> bool:
     return _create_bulk_tasks(
         db,
         schemas.TaskTypes.SCRAP_FILMWEB_USER_WATCHED_SERIES,
+        [str(user.filmweb_id) for user in filmweb_users],
+    )
+
+
+def create_refresh_filmweb_users_movies_task(db: Session) -> bool:
+    """Queue a silent refresh of existing watched movies for every mapped user."""
+    filmweb_users = db.query(models.FilmWebUserMapping).all()
+    return _create_bulk_tasks(
+        db,
+        schemas.TaskTypes.REFRESH_FILMWEB_USER_WATCHED_MOVIES,
+        [str(user.filmweb_id) for user in filmweb_users],
+    )
+
+
+def create_refresh_filmweb_users_series_task(db: Session) -> bool:
+    """Queue a silent refresh of existing watched series for every mapped user."""
+    filmweb_users = db.query(models.FilmWebUserMapping).all()
+    return _create_bulk_tasks(
+        db,
+        schemas.TaskTypes.REFRESH_FILMWEB_USER_WATCHED_SERIES,
         [str(user.filmweb_id) for user in filmweb_users],
     )
 

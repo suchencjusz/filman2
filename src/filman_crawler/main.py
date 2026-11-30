@@ -11,6 +11,7 @@ import sentry_sdk
 from fake_useragent import UserAgent
 from sentry_sdk.integrations.logging import LoggingIntegration
 
+from filman_crawler.tasks.refresh_user_watched import Scraper as user_watched_refresh_scrapper
 from filman_crawler.tasks.scrap_movie import Scraper as movie_scrapper
 from filman_crawler.tasks.scrap_series import Scraper as series_scrapper
 from filman_crawler.tasks.scrap_user_watched_movies import Scraper as user_watched_movies_scrapper
@@ -69,6 +70,8 @@ ALLOWED_TASKS = [
     TaskTypes.SCRAP_FILMWEB_SERIES,
     TaskTypes.SCRAP_FILMWEB_USER_WATCHED_MOVIES,
     TaskTypes.SCRAP_FILMWEB_USER_WATCHED_SERIES,
+    TaskTypes.REFRESH_FILMWEB_USER_WATCHED_MOVIES,
+    TaskTypes.REFRESH_FILMWEB_USER_WATCHED_SERIES,
 ]
 
 TASK_TYPES = [task for task in ALLOWED_TASKS]
@@ -200,6 +203,22 @@ def do_task(task: Task) -> None:
                 endpoint_url=CORE_ENDPOINT,
                 session=filmweb_session,
                 server_session=server_session,
+            )
+            success = scraper.scrap(task)
+
+        elif task.task_type in (
+            TaskTypes.REFRESH_FILMWEB_USER_WATCHED_MOVIES,
+            TaskTypes.REFRESH_FILMWEB_USER_WATCHED_SERIES,
+        ):
+            media_type = (
+                "film" if task.task_type == TaskTypes.REFRESH_FILMWEB_USER_WATCHED_MOVIES else "serial"
+            )
+            scraper = user_watched_refresh_scrapper(
+                headers=HEADERS,
+                endpoint_url=CORE_ENDPOINT,
+                session=filmweb_session,
+                server_session=server_session,
+                media_type=media_type,
             )
             success = scraper.scrap(task)
 

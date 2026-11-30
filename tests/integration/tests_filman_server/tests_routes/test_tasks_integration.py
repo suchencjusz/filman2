@@ -544,3 +544,52 @@ def test_tasks_summary_orphan_notifications(test_client: TestClient):
     data = test_client.get("/tasks/summary").json()
     assert data["ghost_tasks"]["orphan_notifications"] == 0
     assert data["ghost_tasks"]["unscraped_media_without_task"] == 0
+
+
+def test_tasks_refresh_filmweb_users_watched(test_client: TestClient):
+    # No mapped users yet -> endpoint succeeds but queues nothing
+    assert test_client.get("/tasks/new/refresh/filmweb/users/movies").status_code == 200
+    assert (
+        test_client.head(
+            "/tasks/get/to_do", params={"task_types": ["refresh_filmweb_user_watched_movies"]}
+        ).status_code
+        == 404
+    )
+
+    user_resp = test_client.post("/users/create", json={"discord_id": 554433221})
+    assert user_resp.status_code == 200
+    with patch("filman_server.routes.filmweb._fetch_filmweb_user_id", return_value=4321):
+        map_resp = test_client.post(
+            "/filmweb/user/mapping/set",
+            json={"user_id": user_resp.json()["id"], "filmweb_id": "refresh_user"},
+        )
+    assert map_resp.status_code == 200
+
+    assert test_client.get("/tasks/new/refresh/filmweb/users/movies").status_code == 200
+    assert test_client.get("/tasks/new/refresh/filmweb/users/series").status_code == 200
+
+    # Duplicate while still queued/running is skipped by _create_bulk_tasks
+    assert test_client.get("/tasks/new/refresh/filmweb/users/movies").status_code == 200
+
+    movies_task = test_client.get(
+        "/tasks/get/to_do", params={"task_types": ["refresh_filmweb_user_watched_movies"]}
+    )
+    assert movies_task.status_code == 200
+    assert movies_task.json()["task_job"] == "refresh_user"
+    assert movies_task.json()["task_type"] == "refresh_filmweb_user_watched_movies"
+
+    # Only one movies task exists (deduplicated), so the queue is now empty
+    assert (
+        test_client.head(
+            "/tasks/get/to_do", params={"task_types": ["refresh_filmweb_user_watched_movies"]}
+        ).status_code
+        == 404
+    )
+
+    series_task = test_client.get(
+        "/tasks/get/to_do", params={"task_types": ["refresh_filmweb_user_watched_series"]}
+    )
+    assert series_task.status_code == 200
+    assert series_task.json()["task_job"] == "refresh_user"
+    assert series_task.json()["task_type"] == "refresh_filmweb_user_watched_series"
+

@@ -2,6 +2,7 @@ from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
+from freezegun import freeze_time
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
@@ -202,3 +203,95 @@ def test_watchlist_endpoints(test_client: TestClient):
     del_resp = test_client.delete("/filmweb/watchlist/user_fw_2/5001")
     assert del_resp.status_code == 200
     assert test_client.get("/filmweb/watchlist/user_fw_2").json() == []
+
+
+def test_watched_stale_rotation_endpoint(test_client: TestClient):
+    _create_user_with_mapping(test_client, 112233445, "user_fw_stale")
+
+    with freeze_time("2026-01-01 10:00:00"):
+        assert (
+            test_client.post(
+                "/filmweb/watched",
+                json={
+                    "id_media": 628,
+                    "filmweb_id": "user_fw_stale",
+                    "media_type": "film",
+                    "title": "Matrix",
+                    "rate": 9,
+                    "comment": "Stary komentarz",
+                },
+            ).status_code
+            == 200
+        )
+    with freeze_time("2026-01-01 11:00:00"):
+        assert (
+            test_client.post(
+                "/filmweb/watched",
+                json={
+                    "id_media": 629,
+                    "filmweb_id": "user_fw_stale",
+                    "media_type": "film",
+                    "title": "Dune",
+                    "rate": 8,
+                },
+            ).status_code
+            == 200
+        )
+    with freeze_time("2026-01-01 12:00:00"):
+        assert (
+            test_client.post(
+                "/filmweb/watched",
+                json={
+                    "id_media": 430668,
+                    "filmweb_id": "user_fw_stale",
+                    "media_type": "serial",
+                    "title": "Breaking Bad",
+                    "rate": 10,
+                },
+            ).status_code
+            == 200
+        )
+
+    # Oldest refresh first, media type filtered
+    films = test_client.get(
+        "/filmweb/user/watched/stale", params={"filmweb_id": "user_fw_stale", "media_type": "film"}
+    )
+    assert films.status_code == 200
+    assert films.json() == [628, 629]
+
+    limited = test_client.get(
+        "/filmweb/user/watched/stale",
+        params={"filmweb_id": "user_fw_stale", "media_type": "film", "limit": 1},
+    )
+    assert limited.json() == [628]
+
+    serials = test_client.get(
+        "/filmweb/user/watched/stale", params={"filmweb_id": "user_fw_stale", "media_type": "serial"}
+    )
+    assert serials.json() == [430668]
+
+    # Refresh the oldest entry -> it rotates to the end of the queue
+    with freeze_time("2026-01-01 13:00:00"):
+        assert (
+            test_client.post(
+                "/filmweb/watched",
+                json={
+                    "id_media": 628,
+                    "filmweb_id": "user_fw_stale",
+                    "media_type": "film",
+                    "title": "Matrix",
+                    "rate": 10,
+                    "comment": None,
+                },
+            ).status_code
+            == 200
+        )
+
+    rotated = test_client.get(
+        "/filmweb/user/watched/stale", params={"filmweb_id": "user_fw_stale", "media_type": "film"}
+    )
+    assert rotated.json() == [629, 628]
+
+    refreshed = test_client.get("/filmweb/watched/user_fw_stale/628")
+    assert refreshed.json()["rate"] == 10
+    assert refreshed.json()["comment"] is None

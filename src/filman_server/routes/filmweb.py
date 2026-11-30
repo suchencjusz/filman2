@@ -5,7 +5,7 @@ from urllib.parse import quote
 
 from fastapi.responses import JSONResponse
 import requests
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from fake_useragent import UserAgent
@@ -362,6 +362,35 @@ def delete_watchlist_item(
     if not deleted:
         raise HTTPException(status_code=404, detail="Watchlist item not found")
     return True
+
+
+#
+# WATCHED REFRESH ROTATION
+#
+
+
+@filmweb_router.get(
+    "/user/watched/stale",
+    response_model=List[int],
+    summary="List least recently refreshed watched media ids",
+    description=(
+        "Return media ids of a user's watched items that were refreshed the longest time ago "
+        "(items never refreshed first). Used by the crawler to silently refresh old ratings, "
+        "comments, favorites and cinema flags."
+    ),
+)
+def get_stale_watched_media_ids(
+    filmweb_id: str,
+    media_type: str = "film",
+    limit: int = Query(20, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    return crud.get_stale_user_watched_media_ids(
+        db,
+        filmweb_id=filmweb_id,
+        media_type=media_type,
+        limit=limit,
+    )
 
 
 #
