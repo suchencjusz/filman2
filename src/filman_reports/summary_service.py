@@ -1644,11 +1644,7 @@ def compute_summary(
     )
 
     # Eras, Decades & Age buckets
-    years = [p.year for p in filtered if p.year is not None]
-    avg_year = round(_mean([float(y) for y in years]), 1) if years else None
     with_year = [p for p in filtered if p.year is not None]
-    oldest_pair = min(with_year, key=lambda p: (p.year, p.title)) if with_year else None  # type: ignore[arg-type]
-    newest_pair = max(with_year, key=lambda p: (p.year, p.title)) if with_year else None  # type: ignore[arg-type]
 
     decade_acc: dict[int, list[WatchedItem]] = defaultdict(list)
     for p in with_year:
@@ -1856,13 +1852,6 @@ def compute_summary(
         "cinema": cinema,
         "watchlist": watchlist,
         "genres_and_eras": {
-            "avg_year": avg_year,
-            "oldest_title": (
-                {"title": oldest_pair.title, "year": oldest_pair.year} if oldest_pair else None
-            ),
-            "newest_title": (
-                {"title": newest_pair.title, "year": newest_pair.year} if newest_pair else None
-            ),
             "decades": decades,
             "age_buckets": age_buckets,
         },

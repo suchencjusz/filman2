@@ -180,8 +180,7 @@ class TestSummaryService(unittest.TestCase):
         self.assertEqual(len(summary["dynamics"]["monthly"]), 2)
         self.assertEqual(len(summary["dynamics"]["chapters"]), 1)
         self.assertEqual(summary["dynamics"]["chapters"][0]["count"], 4)
-        self.assertEqual(summary["genres_and_eras"]["oldest_title"]["year"], 1999)
-        self.assertEqual(summary["genres_and_eras"]["newest_title"]["year"], 2023)
+        self.assertEqual(summary["genres_and_eras"]["decades"][0]["year_start"], 1990)
 
     def test_pearson_zero_variance_returns_none(self):
         pairs = [

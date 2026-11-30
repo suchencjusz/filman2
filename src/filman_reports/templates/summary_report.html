@@ -352,7 +352,6 @@
           <span class="hint" id="record-month-hint"></span>
         </div>
         <div class="chart-box-sm"><canvas id="monthly-chart"></canvas></div>
-        <div class="stat-pills" id="era-pills"></div>
       </div>
     </section>
 
@@ -1165,12 +1164,6 @@
         const overhyped = rated.filter((item) => (itemAvg(item) || 11) <= 5 && item.community_rate != null && item.community_rate >= 7.5)
           .sort((a, b) => ((b.community_rate - itemAvg(b)) - (a.community_rate - itemAvg(a))));
 
-        const years = items.map((item) => item.year).filter((year) => year != null);
-        const avgYear = years.length ? Math.round(mean(years) * 10) / 10 : null;
-        const withYear = items.filter((item) => item.year != null);
-        const oldest = withYear.length ? withYear.reduce((a, b) => (b.year < a.year ? b : a)) : null;
-        const newest = withYear.length ? withYear.reduce((a, b) => (b.year > a.year ? b : a)) : null;
-
         const decadeMap = new Map();
         items.forEach((item) => {
           if (item.year == null) return;
@@ -1271,9 +1264,6 @@
           disagreements3,
           hiddenGems,
           overhyped,
-          avgYear,
-          oldest,
-          newest,
           decades,
           people,
           genres: genreRank,
@@ -2123,16 +2113,6 @@
 
         document.getElementById("record-month-hint").textContent =
           stats.recordMonth ? `Rekord: ${stats.recordMonth.month} (${stats.recordMonth.count})` : "";
-        document.getElementById("era-pills").innerHTML = `
-          <div class="stat-pill">
-            <strong>Średni rok produkcji</strong>
-            ${stats.avgYear ?? "—"} (${stats.oldest?.year ?? "?"} – ${stats.newest?.year ?? "?"})
-          </div>
-          <div class="stat-pill">
-            <strong>Najstarszy / Najnowszy</strong>
-            ${esc(stats.oldest?.title ?? "—")} / ${esc(stats.newest?.title ?? "—")}
-          </div>
-        `;
 
         renderMiniList("age-buckets-list", stats.ageBuckets.map((bucket) => ({ title: bucket.label, ...bucket })), (bucket) =>
           `${bucket.count} tyt. · śr. ${fmtRate(bucket.avg_rate, 2)}`
