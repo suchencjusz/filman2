@@ -355,6 +355,143 @@
       display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px;
       border: 1px dashed var(--border); background: var(--surface);
     }
+
+    /* Kartoteka Patronów i Obsady */
+    .people-vault { overflow: hidden; }
+    .wave-controller {
+      position: relative; margin: 4px 0 16px; padding: 10px 12px 2px; border: 1px solid var(--border);
+      border-radius: 10px;
+      background:
+        radial-gradient(circle at 22% 20%, rgba(212, 163, 89, 0.09), transparent 40%),
+        radial-gradient(circle at 78% 24%, rgba(56, 189, 248, 0.06), transparent 42%),
+        var(--surface-2);
+    }
+    .wave-caption {
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
+      font-size: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.07em;
+    }
+    .wave-caption strong { color: var(--amber); }
+    #people-wave-svg { display: block; width: 100%; height: 230px; overflow: visible; }
+    .wave-track {
+      fill: none; stroke: #d4a359; stroke-width: 2; stroke-linecap: round;
+      filter: drop-shadow(0 0 5px rgba(212, 163, 89, 0.35));
+    }
+    .wave-tick { stroke: rgba(212, 163, 89, 0.4); stroke-width: 1; }
+    .wave-node { cursor: pointer; }
+    .wave-node circle { stroke-width: 1.5; transition: stroke 0.15s ease, stroke-width 0.15s ease, filter 0.15s ease; }
+    .wave-node text {
+      font-size: 10.5px; font-weight: 700; fill: var(--muted); pointer-events: none;
+      paint-order: stroke; stroke: #111113; stroke-width: 3px; stroke-linejoin: round;
+    }
+    .wave-node:hover circle { stroke: var(--amber); }
+    .wave-node.active circle { stroke: #fde68a; stroke-width: 3; filter: drop-shadow(0 0 7px rgba(245, 158, 11, 0.75)); }
+    .wave-node.active text { fill: var(--text); }
+    .wave-marker {
+      pointer-events: none; transform-box: view-box; transform-origin: 0 0;
+      transition: transform 0.45s cubic-bezier(0.22, 0.9, 0.28, 1);
+    }
+    .wave-marker circle:first-child { fill: none; stroke-width: 2; }
+    .wave-marker-a circle:first-child { stroke: #d4a359; filter: drop-shadow(0 0 5px rgba(212, 163, 89, 0.8)); }
+    .wave-marker-a circle:last-child { fill: var(--amber); }
+    .wave-marker-b circle:first-child { stroke-width: 2.5; }
+    .wave-marker-b circle:last-child { fill: var(--text); }
+
+    .people-pantheon {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px; margin-bottom: 16px;
+    }
+    .pantheon-card {
+      position: relative; overflow: hidden; border: 1px solid var(--tone-border, var(--border));
+      border-radius: 10px; padding: 12px;
+      background: linear-gradient(180deg, var(--tone-bg, transparent), transparent 75%), var(--surface-2);
+      box-shadow: inset 0 0 18px var(--tone-glow, transparent);
+    }
+    .pantheon-card::before {
+      content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px;
+      background: var(--tone-gradient, linear-gradient(90deg, var(--amber), transparent));
+    }
+    .pantheon-kicker {
+      font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; font-weight: 700;
+    }
+    .pantheon-main { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+    .pantheon-medal, .roster-medal {
+      width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; flex: 0 0 auto;
+      border: 2px solid transparent;
+      background:
+        linear-gradient(var(--surface-2), var(--surface-2)) padding-box,
+        var(--medal-bg, var(--border)) border-box;
+      color: var(--text); font-size: 14px; font-weight: 800; letter-spacing: 0.03em;
+      box-shadow: 0 0 12px var(--tone-glow, transparent);
+    }
+    .pantheon-body { min-width: 0; }
+    .pantheon-name { font-size: 14px; font-weight: 700; }
+    .pantheon-value { font-size: 12px; color: #e4e4e7; margin-top: 3px; }
+    .pantheon-sub { font-size: 10px; color: var(--dim); margin-top: 2px; }
+    .session-dots { font-size: 13px; letter-spacing: 2px; color: var(--amber); white-space: nowrap; }
+    .mix-badge {
+      display: inline-flex; align-items: center; gap: 3px; padding: 1px 5px; margin-left: 4px;
+      border: 1px solid var(--border); border-radius: 999px; font-size: 9px; color: var(--muted); vertical-align: middle;
+    }
+    .mix-badge i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; }
+
+    .people-roster-head {
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
+      margin-bottom: 8px; font-size: 12px; color: var(--muted);
+    }
+    .people-roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+    .roster-card {
+      position: relative; overflow: hidden; cursor: pointer; border: 1px solid var(--tone-border, var(--border));
+      border-radius: 10px; padding: 11px;
+      background: linear-gradient(180deg, var(--tone-bg, transparent), transparent 75%), var(--surface-2);
+      box-shadow: inset 0 0 16px var(--tone-glow, transparent);
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .roster-card:hover { transform: translateY(-1px); border-color: var(--tone-color, var(--amber)); }
+    .roster-card::before {
+      content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px;
+      background: var(--tone-gradient, linear-gradient(90deg, var(--amber), transparent));
+    }
+    .roster-head { display: flex; align-items: center; gap: 10px; }
+    .roster-info { min-width: 0; flex: 1; }
+    .roster-name { font-size: 14px; font-weight: 700; line-height: 1.2; }
+    .roster-name a { color: inherit; }
+    .roster-role { font-size: 9px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.08em; margin-top: 2px; }
+    .roster-count { font-size: 10px; color: var(--muted); white-space: nowrap; }
+    .roster-rating { display: flex; align-items: center; gap: 8px; margin-top: 9px; font-size: 11px; color: var(--muted); }
+    .roster-rating-bar { flex: 1; height: 7px; border-radius: 999px; overflow: hidden; background: #27272a; }
+    .roster-rating-fill { height: 100%; border-radius: 999px; background: var(--tone-gradient, var(--amber)); }
+    .roster-pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+    .user-rate-pill {
+      display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 999px;
+      border: 1px solid color-mix(in srgb, var(--pill-color) 42%, var(--border));
+      background: color-mix(in srgb, var(--pill-color) 10%, transparent);
+      font-size: 10px; color: var(--muted); white-space: nowrap;
+    }
+    .user-rate-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--pill-color); }
+    .roster-hint { margin-top: 7px; font-size: 10px; color: var(--dim); }
+    .roster-dossier { display: none; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); cursor: default; }
+    .roster-card.expanded .roster-dossier { display: block; }
+    .dossier-list { display: flex; flex-direction: column; gap: 5px; max-height: 270px; overflow: auto; }
+    .dossier-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 6px 7px; border: 1px solid transparent; border-radius: 6px; background: var(--surface);
+    }
+    .dossier-row:hover { border-color: var(--border); }
+    .dossier-title { min-width: 0; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dossier-rates { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+    .dossier-rate { font-size: 10px; color: var(--rate-color, var(--muted)); white-space: nowrap; }
+    .dossier-target {
+      margin-top: 8px; padding: 8px 9px; border-radius: 7px; border: 1px solid rgba(56, 189, 248, 0.3);
+      background: rgba(56, 189, 248, 0.07); font-size: 11px; color: #bae6fd;
+    }
+    .dossier-target-label {
+      font-size: 9px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--accent); margin-right: 4px;
+    }
+    @media (max-width: 900px) {
+      .people-pantheon { grid-template-columns: 1fr; }
+      #people-wave-svg { height: 200px; }
+    }
     @media (max-width: 900px) {
       .revolver-hub { grid-template-columns: 1fr; }
       .revolver-drum { width: 280px; height: 280px; --chamber-radius: -100px; }
@@ -592,12 +729,31 @@
       </div>
     </section>
 
-    <section class="card" style="margin-bottom: 24px;">
+    <section class="card people-vault" id="people-section" style="margin-bottom: 24px;">
       <div class="section-title">
-        <span>Ludzie kina — aktorzy i reżyserzy</span>
-        <span class="hint">ranking najczęściej oglądanych i najwyżej ocenianych (min. 2 tytuły)</span>
+        <span>Kartoteka Patronów i Obsady</span>
+        <span class="hint">sinusoidalny wybór roli i soczewki uczestnika · spektrum barw · dossier akt</span>
       </div>
-      <div class="grid-auto" id="people-grid"></div>
+      <div class="wave-controller" id="people-wave">
+        <div class="wave-caption">
+          <span><strong>Łuk A</strong> · rola w kartotece</span>
+          <span><strong>Łuk B</strong> · soczewka kolorystyczna</span>
+        </div>
+        <svg id="people-wave-svg" viewBox="0 0 1000 230" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Sinusoidalny kontroler kartoteki">
+          <path id="people-wave-track" class="wave-track" d=""></path>
+          <g id="people-wave-ticks"></g>
+          <g id="people-wave-nodes-a"></g>
+          <g id="people-wave-nodes-b"></g>
+          <g id="people-marker-a" class="wave-marker wave-marker-a"><circle r="13"></circle><circle r="4"></circle></g>
+          <g id="people-marker-b" class="wave-marker wave-marker-b"><circle r="13"></circle><circle r="4"></circle></g>
+        </svg>
+      </div>
+      <div class="people-pantheon" id="people-pantheon"></div>
+      <div class="people-roster-head">
+        <span id="people-roster-count"></span>
+        <span class="hint">kliknij kartę, aby otworzyć teczkę akt</span>
+      </div>
+      <div class="people-roster" id="people-roster"></div>
     </section>
 
     <section class="grid-2">
@@ -1031,6 +1187,11 @@
         watchlistYearTo: null,
         activeKpi: 0,
         expanded: { opinions: false, watchlist: false, titles: false },
+        peopleRole: "directors",
+        peopleLens: "all",
+        peopleCatalog: new Map(),
+        peopleStats: null,
+        peopleUsers: [],
       };
 
       function selectedUsers() {
@@ -1955,55 +2116,420 @@
       }
 
 
-      function peopleColumn(title, ranked, color) {
-        const renderEntries = (entries, formatter) => entries.length
-          ? `<ul class="mini-list">${entries.slice(0, 6).map((entry) => `
-              <li class="mini-item">
-                <span class="mini-item-title">${personAnchor(entry)}</span>
-                <span class="mini-item-meta">${formatter(entry)}</span>
-              </li>
-            `).join("")}</ul>`
-          : `<div class="empty">Brak danych.</div>`;
-        return `
-          <div class="person-block">
-            <h3 style="color:${color}">${esc(title)}</h3>
-            <div class="mini-item-meta" style="margin-bottom:6px;">Najczęściej oglądani</div>
-            ${renderEntries(ranked.most_watched || [], (entry) => `${entry.count} tyt. · śr. ${fmtRate(entry.avg_rate, 2)}`)}
-            <div class="mini-item-meta" style="margin:10px 0 6px;">Najwyżej oceniani</div>
-            ${renderEntries(ranked.best_rated || [], (entry) => `śr. ${fmtRate(entry.avg_rate, 2)} · ${entry.count} tyt.`)}
-          </div>
-        `;
+      function hexToRgbParts(hex) {
+        const clean = String(hex || "#3f3f46").replace("#", "");
+        return [parseInt(clean.slice(0, 2), 16), parseInt(clean.slice(2, 4), 16), parseInt(clean.slice(4, 6), 16)];
+      }
+
+      function averageRgb(colors) {
+        if (!colors.length) return "#3f3f46";
+        const parts = colors.map(hexToRgbParts);
+        const channels = [0, 1, 2].map((index) => Math.round(mean(parts.map((part) => part[index]))));
+        return `rgb(${channels[0]}, ${channels[1]}, ${channels[2]})`;
+      }
+
+      function personMonogram(name) {
+        const words = String(name || "?").trim().split(/\s+/).filter(Boolean);
+        if (!words.length) return "?";
+        if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+        return `${words[0][0]}${words[1][0]}`.toUpperCase();
+      }
+
+      function buildPeopleCatalog(stats, users) {
+        const catalog = new Map();
+        ["actors", "directors"].forEach((bucket) => {
+          (stats.items || []).forEach((item) => {
+            tagEntitiesOf(item, bucket).forEach((entity) => {
+              const name = String(entity.name || "").trim();
+              if (!name) return;
+              const key = name.toLocaleLowerCase("pl");
+              let person = catalog.get(key);
+              if (!person) {
+                person = {
+                  key,
+                  name,
+                  id: entity.id ?? null,
+                  roles: new Set(),
+                  itemsByRole: { actors: new Map(), directors: new Map() },
+                };
+                catalog.set(key, person);
+              }
+              if (person.id == null && entity.id != null) person.id = entity.id;
+              person.roles.add(bucket);
+              person.itemsByRole[bucket].set(`${itemType(item)}:${item.id}`, item);
+            });
+          });
+        });
+
+        const userItemsByBucket = {};
+        users.forEach((user) => {
+          const index = { actors: new Map(), directors: new Map() };
+          userItems(user).forEach((item) => {
+            ["actors", "directors"].forEach((bucket) => {
+              tagEntitiesOf(item, bucket).forEach((entity) => {
+                const key = String(entity.name || "").trim().toLocaleLowerCase("pl");
+                if (!key) return;
+                const map = index[bucket].get(key) || new Map();
+                map.set(`${itemType(item)}:${item.id}`, item);
+                index[bucket].set(key, map);
+              });
+            });
+          });
+          userItemsByBucket[user] = index;
+        });
+
+        return Array.from(catalog.values()).map((person) => {
+          const role = state.peopleRole;
+          const roleBuckets = role === "all"
+            ? ["actors", "directors"].filter((bucket) => person.roles.has(bucket))
+            : [role];
+          let items;
+          if (role === "all") {
+            items = Array.from(new Map([...person.itemsByRole.actors, ...person.itemsByRole.directors]).values());
+          } else {
+            items = Array.from(person.itemsByRole[role].values());
+          }
+          const perUser = {};
+          users.forEach((user) => {
+            const ownItems = new Map();
+            roleBuckets.forEach((bucket) => {
+              const map = userItemsByBucket[user][bucket].get(person.key);
+              if (map) map.forEach((item, key) => ownItems.set(key, item));
+            });
+            const personalItems = Array.from(ownItems.values());
+            const rates = personalItems
+              .map((item) => item.by_user?.[user]?.rate)
+              .filter((rate) => rate != null && rate >= 1);
+            perUser[user] = {
+              count: personalItems.length,
+              avg: rates.length ? Math.round(mean(rates) * 100) / 100 : null,
+            };
+          });
+          const titleAverages = items
+            .map((item) => {
+              const rates = validRates(item, users);
+              return rates.length >= 2 ? mean(rates) : null;
+            })
+            .filter((value) => value != null);
+          const groupAvg = titleAverages.length ? Math.round(mean(titleAverages) * 100) / 100 : null;
+          const spreads = items
+            .map((item) => {
+              const rates = validRates(item, users);
+              return rates.length >= 2 ? Math.max(...rates) - Math.min(...rates) : null;
+            })
+            .filter((value) => value != null);
+          const spread = spreads.length ? Math.max(...spreads) : null;
+          const avgSpread = spreads.length ? Math.round(mean(spreads) * 100) / 100 : null;
+          const roleLabel = role === "all"
+            ? (person.roles.has("actors") && person.roles.has("directors")
+              ? "aktor / reżyser"
+              : (person.roles.has("actors") ? "aktor" : "reżyser"))
+            : (role === "actors" ? "aktor" : "reżyser");
+          return {
+            ...person,
+            items,
+            perUser,
+            groupAvg,
+            spread,
+            avgSpread,
+            roleLabel,
+            count: items.length,
+          };
+        }).filter((person) => person.items.length).sort((a, b) =>
+          (b.count - a.count) ||
+          ((b.groupAvg ?? 0) - (a.groupAvg ?? 0)) ||
+          String(a.name).localeCompare(String(b.name), "pl")
+        );
+      }
+
+      function personTone(person, users, lens, maxFrequency) {
+        const counts = Object.fromEntries(users.map((user) => [user, person.perUser[user]?.count || 0]));
+        let topUsers = [];
+        if (lens === "all") {
+          const topCount = Math.max(0, ...users.map((user) => counts[user]));
+          topUsers = topCount > 0 ? users.filter((user) => counts[user] === topCount) : [];
+        } else {
+          topUsers = [lens];
+        }
+        const mix = lens === "all" && topUsers.length > 1;
+        const colors = topUsers.map((user) => userColor(user));
+        const frequency = lens === "all" ? Math.max(0, ...users.map((user) => counts[user])) : (counts[lens] || 0);
+        const intensity = maxFrequency ? Math.max(0, Math.min(1, frequency / maxFrequency)) : 0;
+        const baseColor = colors.length ? (mix ? averageRgb(colors) : colors[0]) : "#3f3f46";
+        const toneColor = intensity < 0.12 ? "#52525b" : baseColor;
+        const borderPct = Math.round(18 + 82 * intensity);
+        const glowPct = Math.round(4 + 18 * intensity);
+        return {
+          color: toneColor,
+          mix,
+          mixUsers: topUsers,
+          intensity,
+          border: `color-mix(in srgb, ${toneColor} ${borderPct}%, transparent)`,
+          bg: `color-mix(in srgb, ${toneColor} ${Math.round(5 + 14 * intensity)}%, transparent)`,
+          glow: `color-mix(in srgb, ${toneColor} ${glowPct}%, transparent)`,
+          gradient: mix ? `linear-gradient(135deg, ${colors.join(", ")})` : `linear-gradient(90deg, ${toneColor}, transparent)`,
+          medalBg: mix ? `linear-gradient(135deg, ${colors.join(", ")})` : toneColor,
+        };
+      }
+
+      function toneStyle(tone) {
+        return [
+          `--tone-color:${tone.color}`,
+          `--tone-border:${tone.border}`,
+          `--tone-bg:${tone.bg}`,
+          `--tone-glow:${tone.glow}`,
+          `--tone-gradient:${tone.gradient}`,
+          `--medal-bg:${tone.medalBg}`,
+        ].join(";");
+      }
+
+      function mixBadgeHtml(tone) {
+        if (!tone.mix) return "";
+        const dots = tone.mixUsers.map((user) => `<i style="background:${userColor(user)}"></i>`).join("");
+        return `<span class="mix-badge" title="${esc(tone.mixUsers.join(" / "))}">Mix ${dots}</span>`;
+      }
+
+      function waveY(x) {
+        return 165 - 118 * Math.exp(-(((x - 210) / 135) ** 2)) - 112 * Math.exp(-(((x - 760) / 130) ** 2));
+      }
+
+      function renderPeopleWave(users) {
+        const track = document.getElementById("people-wave-track");
+        if (!track) return;
+        const points = [];
+        for (let x = 30; x <= 970; x += 8) points.push(`${x} ${waveY(x).toFixed(2)}`);
+        track.setAttribute("d", `M ${points.join(" L ")}`);
+
+        const roleDefs = [
+          { key: "directors", label: "🎬 Reżyserzy" },
+          { key: "actors", label: "🎭 Aktorzy" },
+          { key: "all", label: "✦ Wszyscy" },
+        ];
+        const roleXs = [140, 210, 280];
+        document.getElementById("people-wave-ticks").innerHTML = Array.from({ length: 23 }, (_, index) => {
+          const x = 50 + index * 40;
+          const y = waveY(x);
+          return `<line class="wave-tick" x1="${x}" y1="${y - 5}" x2="${x}" y2="${y + 5}"></line>`;
+        }).join("");
+        document.getElementById("people-wave-nodes-a").innerHTML = roleDefs.map((def, index) => {
+          const x = roleXs[index];
+          const y = waveY(x);
+          const active = state.peopleRole === def.key;
+          return `
+            <g class="wave-node wave-node-role ${active ? "active" : ""}" data-people-role="${def.key}" transform="translate(${x} ${y})">
+              <title>${esc(def.label)}</title>
+              <circle r="${active ? 9 : 7}" fill="#18181b" stroke="${active ? "#fde68a" : "#d4a359"}"></circle>
+              <text y="27" text-anchor="middle">${esc(def.label)}</text>
+            </g>
+          `;
+        }).join("");
+
+        const lensDefs = [
+          { key: "all", label: "✦ Wszyscy", color: "var(--amber)" },
+          ...users.map((user) => ({ key: user, label: user, color: userColor(user) })),
+        ];
+        const lensXs = lensDefs.map((_, index) =>
+          lensDefs.length === 1 ? 760 : 640 + (280 * index) / (lensDefs.length - 1)
+        );
+        document.getElementById("people-wave-nodes-b").innerHTML = lensDefs.map((def, index) => {
+          const x = lensXs[index];
+          const y = waveY(x);
+          const active = state.peopleLens === def.key;
+          const label = def.key === "all" ? def.label : (def.label.length > 9 ? `${def.label.slice(0, 8)}…` : def.label);
+          return `
+            <g class="wave-node wave-node-lens ${active ? "active" : ""}" data-people-lens="${esc(def.key)}" transform="translate(${x} ${y})">
+              <title>${esc(def.label)}</title>
+              <circle r="${active ? 9 : 7}" fill="${def.color}" stroke="${active ? "#fde68a" : "#18181b"}"></circle>
+              <text y="27" text-anchor="middle" style="fill:${def.color}">${esc(label)}</text>
+            </g>
+          `;
+        }).join("");
+
+        const roleIndex = Math.max(0, roleDefs.findIndex((def) => def.key === state.peopleRole));
+        const lensIndex = Math.max(0, lensDefs.findIndex((def) => def.key === state.peopleLens));
+        const roleX = roleXs[roleIndex];
+        const lensX = lensXs[lensIndex] ?? 760;
+        const markerA = document.getElementById("people-marker-a");
+        const markerB = document.getElementById("people-marker-b");
+        if (markerA) markerA.style.transform = `translate(${roleX}px, ${waveY(roleX)}px)`;
+        if (markerB) {
+          const lensColor = state.peopleLens === "all" ? "#f59e0b" : userColor(state.peopleLens);
+          markerB.style.transform = `translate(${lensX}px, ${waveY(lensX)}px)`;
+          markerB.querySelector("circle:first-child").setAttribute("stroke", lensColor);
+          markerB.querySelector("circle:last-child").setAttribute("fill", lensColor);
+        }
+      }
+
+      function personAnchorNode(person) {
+        return personAnchor({ id: person.id, name: person.name });
+      }
+
+      function sessionDots(count, limit = 8) {
+        const filled = Math.max(0, Math.min(limit, count));
+        return `${"●".repeat(filled)}${"○".repeat(Math.max(0, limit - filled))}`;
+      }
+
+      function renderPeoplePantheon(entries, users, maxFrequency) {
+        const container = document.getElementById("people-pantheon");
+        if (!container) return;
+        const patron = entries
+          .filter((person) => person.count >= 2 && person.groupAvg != null)
+          .sort((a, b) => (b.groupAvg - a.groupAvg) || (b.count - a.count))[0]
+          || entries.filter((person) => person.groupAvg != null).sort((a, b) => b.groupAvg - a.groupAvg)[0]
+          || null;
+        const regular = entries.slice().sort((a, b) => (b.count - a.count) || ((b.groupAvg ?? 0) - (a.groupAvg ?? 0)))[0] || null;
+        const chaos = entries
+          .filter((person) => person.spread != null)
+          .sort((a, b) => (b.spread - a.spread) || (b.avgSpread - a.avgSpread))[0] || null;
+
+        const card = (label, person, value, sub) => {
+          if (!person) {
+            return `<div class="pantheon-card"><div class="pantheon-kicker">${label}</div><div class="empty" style="padding:8px 0;">Brak danych.</div></div>`;
+          }
+          const tone = personTone(person, users, state.peopleLens, maxFrequency);
+          return `
+            <div class="pantheon-card" style="${toneStyle(tone)}">
+              <div class="pantheon-kicker">${label}</div>
+              <div class="pantheon-main">
+                <div class="pantheon-medal">${personMonogram(person.name)}</div>
+                <div class="pantheon-body">
+                  <div class="pantheon-name">${personAnchorNode(person)}${mixBadgeHtml(tone)}</div>
+                  <div class="pantheon-value">${value}</div>
+                  <div class="pantheon-sub">${sub}</div>
+                </div>
+              </div>
+            </div>
+          `;
+        };
+
+        container.innerHTML = [
+          card("Patron Ekipy", patron,
+            `śr. ${fmtRate(patron?.groupAvg, 2)}`,
+            `${patron?.count ?? 0} ${pluralPl(patron?.count ?? 0, "wspólny tytuł", "wspólne tytuły", "wspólnych tytułów")}`
+          ),
+          card("Stały Bywalec", regular,
+            `<span class="session-dots">${sessionDots(regular?.count ?? 0)}</span>`,
+            `${regular?.count ?? 0} ${pluralPl(regular?.count ?? 0, "wspólny seans", "wspólne seanse", "wspólnych seansów")}`
+          ),
+          card("Agent Chaosu", chaos,
+            `rozrzut ${chaos?.spread ?? "—"} pkt`,
+            `śr. ${fmtRate(chaos?.groupAvg, 2)} · ${chaos?.count ?? 0} tyt.`
+          ),
+        ].join("");
+      }
+
+      function renderPeopleRoster(entries, users, maxFrequency) {
+        const container = document.getElementById("people-roster");
+        if (!container) return;
+        const visible = entries.slice(0, 30);
+        document.getElementById("people-roster-count").textContent =
+          `${entries.length} ${pluralPl(entries.length, "twórca", "twórców", "twórców")} w kartotece${entries.length > visible.length ? ` · pokazano ${visible.length}` : ""}`;
+        if (!visible.length) {
+          container.innerHTML = `<div class="empty">Brak wspólnych twórców dla wybranego trybu.</div>`;
+          return;
+        }
+        container.innerHTML = visible.map((person) => {
+          const tone = personTone(person, users, state.peopleLens, maxFrequency);
+          const pills = users.map((user) => {
+            const avg = person.perUser[user]?.avg;
+            return `<span class="user-rate-pill" style="--pill-color:${userColor(user)}"><span class="dot"></span>${esc(user)} ${avg != null ? fmtRate(avg, 1) : "—"}</span>`;
+          }).join("");
+          const ratingWidth = person.groupAvg != null ? Math.max(0, Math.min(100, person.groupAvg * 10)) : 0;
+          return `
+            <article class="roster-card" data-person-key="${esc(person.key)}" style="${toneStyle(tone)}" tabindex="0">
+              <div class="roster-head">
+                <div class="roster-medal">${personMonogram(person.name)}</div>
+                <div class="roster-info">
+                  <div class="roster-name">${personAnchorNode(person)}${mixBadgeHtml(tone)}</div>
+                  <div class="roster-role">${esc(person.roleLabel)}</div>
+                </div>
+                <span class="roster-count">${person.count} ${pluralPl(person.count, "tytuł", "tytuły", "tytułów")}</span>
+              </div>
+              <div class="roster-rating">
+                <span>śr. ${fmtRate(person.groupAvg, 2)}</span>
+                <div class="roster-rating-bar"><div class="roster-rating-fill" style="width:${ratingWidth}%"></div></div>
+                <span>${person.spread != null ? `Δ ${person.spread}` : "—"}</span>
+              </div>
+              <div class="roster-pills">${pills}</div>
+              <div class="roster-hint">Kliknij, aby otworzyć dossier</div>
+              <div class="roster-dossier"></div>
+            </article>
+          `;
+        }).join("");
+      }
+
+      function findWatchlistTarget(person, users) {
+        const buckets = ["actors", "directors"].filter((bucket) => person.roles.has(bucket));
+        const candidates = datasetWatchlist.filter((item) => {
+          const itemUsers = Array.isArray(item.users) ? item.users : Object.keys(item.by_user || {});
+          if (!users.every((user) => itemUsers.includes(user))) return false;
+          const key = `${itemType(item)}:${item.id}`;
+          const alreadyWatched = datasetItems.some((watched) =>
+            `${itemType(watched)}:${watched.id}` === key && users.some((user) => watched.by_user?.[user])
+          );
+          if (alreadyWatched) return false;
+          return buckets.some((bucket) =>
+            tagEntitiesOf(item, bucket).some((entity) => String(entity.name || "").toLocaleLowerCase("pl") === person.key)
+          );
+        });
+        candidates.sort((a, b) =>
+          (watchlistWants(b, users) - watchlistWants(a, users)) ||
+          String(a.title).localeCompare(String(b.title), "pl")
+        );
+        return candidates[0] || null;
+      }
+
+      function renderPersonDossier(person, users) {
+        const dateOf = (item) => itemLastDateFor(item, users) || "";
+        const items = person.items.slice().sort((a, b) =>
+          String(dateOf(b)).localeCompare(String(dateOf(a))) || String(a.title).localeCompare(String(b.title), "pl")
+        );
+        const rows = items.map((item) => {
+          const rates = users.map((user) => {
+            const rate = item.by_user?.[user]?.rate;
+            return `<span class="dossier-rate" style="--rate-color:${userColor(user)}">${esc(user)} ${rate != null ? `${rate}★` : "—"}</span>`;
+          }).join("");
+          return `
+            <div class="dossier-row">
+              <span class="dossier-title">${titleAnchor(item)}${item.year ? ` (${item.year})` : ""}</span>
+              <span class="dossier-rates">${rates}</span>
+            </div>
+          `;
+        }).join("");
+        const target = findWatchlistTarget(person, users);
+        const targetHtml = target
+          ? `<div class="dossier-target"><span class="dossier-target-label">✦ Następny cel na watchliście:</span> ${titleAnchor(target)}${target.year ? ` (${target.year})` : ""}</div>`
+          : "";
+        return `<div class="dossier-list">${rows || `<div class="empty">Brak wspólnych tytułów.</div>`}</div>${targetHtml}`;
+      }
+
+      function togglePersonDossier(card) {
+        const expanded = card.classList.toggle("expanded");
+        if (!expanded || card.dataset.loaded === "1") return;
+        const person = state.peopleCatalog?.get(card.dataset.personKey);
+        if (!person) return;
+        card.querySelector(".roster-dossier").innerHTML = renderPersonDossier(person, state.peopleUsers || selectedUsers());
+        card.dataset.loaded = "1";
       }
 
       function renderPeople(stats, users) {
-        const container = document.getElementById("people-grid");
-        const blocks = [];
-        ["actors", "directors"].forEach((bucket) => {
-          const label = bucket === "actors" ? "Aktorzy — cała grupa" : "Reżyserzy — cała grupa";
-          blocks.push(peopleColumn(label, stats.people.group[bucket] || {}, "var(--accent)"));
-        });
-        users.forEach((user) => {
-          const userBucket = stats.people.byUser[user] || {};
-          const actorBlock = userBucket.actors || {};
-          const directorBlock = userBucket.directors || {};
-          blocks.push(`
-            <div class="person-block">
-              <h3 style="color:${userColor(user)}">${esc(user)} — aktorzy</h3>
-              ${(actorBlock.most_watched || []).slice(0, 4).map((entry) => `
-                <div class="mini-item-meta" style="justify-content:space-between;margin-bottom:4px;">
-                  <span>${personAnchor(entry)}</span><span>${entry.count} tyt. · ${fmtRate(entry.avg_rate, 2)}</span>
-                </div>
-              `).join("") || `<div class="empty">Brak danych.</div>`}
-              <h3 style="color:${userColor(user)};margin-top:10px;">${esc(user)} — reżyserzy</h3>
-              ${(directorBlock.most_watched || []).slice(0, 4).map((entry) => `
-                <div class="mini-item-meta" style="justify-content:space-between;margin-bottom:4px;">
-                  <span>${personAnchor(entry)}</span><span>${entry.count} tyt. · ${fmtRate(entry.avg_rate, 2)}</span>
-                </div>
-              `).join("") || `<div class="empty">Brak danych.</div>`}
-            </div>
-          `);
-        });
-        container.innerHTML = blocks.join("");
+        if (!["directors", "actors", "all"].includes(state.peopleRole)) state.peopleRole = "directors";
+        if (state.peopleLens !== "all" && !users.includes(state.peopleLens)) state.peopleLens = "all";
+        state.peopleStats = stats;
+        state.peopleUsers = users;
+        const entries = buildPeopleCatalog(stats, users);
+        state.peopleCatalog = new Map(entries.map((person) => [person.key, person]));
+        const maxFrequency = entries.length
+          ? Math.max(0, ...entries.map((person) => {
+              if (state.peopleLens === "all") {
+                return Math.max(0, ...users.map((user) => person.perUser[user]?.count || 0));
+              }
+              return person.perUser[state.peopleLens]?.count || 0;
+            }))
+          : 0;
+        renderPeopleWave(users);
+        renderPeoplePantheon(entries, users, maxFrequency);
+        renderPeopleRoster(entries, users, maxFrequency);
       }
 
       function computeRecommendations(users) {
@@ -3190,6 +3716,33 @@
       }
       document.getElementById("watchlist-year-from").addEventListener("input", handleWatchlistYearFilter);
       document.getElementById("watchlist-year-to").addEventListener("input", handleWatchlistYearFilter);
+
+      // Kartoteka wave + dossier controls
+      document.getElementById("people-wave").addEventListener("click", (event) => {
+        const roleNode = event.target.closest("[data-people-role]");
+        if (roleNode) {
+          state.peopleRole = roleNode.dataset.peopleRole;
+          if (state.peopleStats) renderPeople(state.peopleStats, state.peopleUsers);
+          return;
+        }
+        const lensNode = event.target.closest("[data-people-lens]");
+        if (lensNode) {
+          state.peopleLens = lensNode.dataset.peopleLens;
+          if (state.peopleStats) renderPeople(state.peopleStats, state.peopleUsers);
+        }
+      });
+      document.getElementById("people-roster").addEventListener("click", (event) => {
+        if (event.target.closest("a")) return;
+        const card = event.target.closest("[data-person-key]");
+        if (card) togglePersonDossier(card);
+      });
+      document.getElementById("people-roster").addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        const card = event.target.closest("[data-person-key]");
+        if (!card) return;
+        event.preventDefault();
+        togglePersonDossier(card);
+      });
 
       // Revolver controls
       document.getElementById("revolver-prev").addEventListener("click", () => setActiveKpi(state.activeKpi - 1));
