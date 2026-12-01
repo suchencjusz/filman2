@@ -143,6 +143,28 @@ def get_user_mapping(
     return user_mapping
 
 
+@filmweb_router.get(
+    "/user/mappings",
+    response_model=List[schemas.FilmWebUserMappingPublic],
+    summary="List all user mappings",
+    description="Local database list used by Discord autocomplete for team selection",
+)
+def get_user_mappings(db: Session = Depends(get_db)):
+    return crud.get_filmweb_user_mappings(db)
+
+
+@filmweb_router.get(
+    "/genres",
+    response_model=List[str],
+    summary="List known genre names",
+    description="Distinct genre tag names stored locally, used by Discord autocomplete",
+)
+def get_genres(db: Session = Depends(get_db)):
+    names = set(crud.get_filmweb_tag_names(db, "genre"))
+    names.update(crud.get_filmweb_tag_names(db, "genres"))
+    return sorted(names, key=str.casefold)
+
+
 @filmweb_router.delete(
     "/user/mapping/delete",
     response_model=bool,

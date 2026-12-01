@@ -612,3 +612,32 @@ def test_full_watchlist_cycle_for_sucheta348_and_tirstus(test_client: TestClient
     assert self_watchlist["shared_count"] == 2
     assert {item["id"] for item in self_watchlist["shared"]} == {930001, 930002}
 
+
+def test_local_mapping_list_and_genre_autocomplete_endpoints(test_client: TestClient):
+    ania_id = _create_user_with_mapping(test_client, 901, "ania")
+    janek_id = _create_user_with_mapping(test_client, 902, "janek")
+
+    mappings = test_client.get("/filmweb/user/mappings")
+    assert mappings.status_code == 200
+    payload = mappings.json()
+    assert {(row["filmweb_id"], row["discord_id"]) for row in payload} == {
+        ("ania", 901),
+        ("janek", 902),
+    }
+    assert {row["user_id"] for row in payload} == {ania_id, janek_id}
+
+    media_payload = {
+        "id": 930101,
+        "media_type": "film",
+        "title": "Genre Test",
+        "year": 2024,
+        "tags": [
+            {"type": "genre", "external_id": 11, "name": "Sci-Fi"},
+            {"type": "genre", "external_id": 12, "name": "Komedia"},
+        ],
+    }
+    assert test_client.post("/filmweb/media", json=media_payload).status_code == 200
+
+    genres = test_client.get("/filmweb/genres")
+    assert genres.status_code == 200
+    assert genres.json() == ["Komedia", "Sci-Fi"]

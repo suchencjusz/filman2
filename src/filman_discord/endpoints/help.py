@@ -88,6 +88,20 @@ async def filmweb_subcommand(ctx: lightbulb.SlashContext) -> None:
     )
 
     embed.add_field(
+        name="`/filmweb pick [user_1..user_4] [min_osob] [typ] [gatunek] [max_czas_min]`",
+        value=(
+            "Losuje 3 filmy/seriale z lokalnej watchlisty ekipy (bez odpytywania Filmwebu). "
+            "Wszystkie argumenty są opcjonalne — bez nich losuje z listy autora. "
+            "`min_osob` pozwala dopuścić tytuły obecne np. u 3 z 4 osób."
+        ),
+    )
+
+    embed.add_field(
+        name="`/filmweb summary user_1..user_4`",
+        value="Generuje interaktywny raport HTML/PNG wspólnych seansów (KPI, wykresy, macierz par)",
+    )
+
+    embed.add_field(
         name="`/filmweb export user:@nick format:json/csv`",
         value="Eksportuje listę obejrzanych filmów/seriali użytkownika do pliku json/csv",
     )

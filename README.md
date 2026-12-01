@@ -5,6 +5,8 @@
 🎬 Funkcje które są dostępne:
 - Informowanie o ocenach znajomych (seriale/filmy)
 - Losowanie filmu do obejrzenia (z puli znajomych)
+- `/filmweb pick` — losowanie z lokalnej watchlisty ekipy (bez odpytywania Filmwebu), z filtrami typu, gatunku, czasu i minimalnej liczby osób
+- `/filmweb summary` — interaktywny raport HTML z hubem KPI w stylu rewolwera i wykresami dla 2–5+ osób
 
 <!-- [![Bot discord](https://raw.githubusercontent.com/suchencjusz/filman2/refs/heads/main/readme/drive.png)](https://discord.com/oauth2/authorize?client_id=1182371658347065394&scope=bot&permissions=2147929152) -->
 

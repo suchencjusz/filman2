@@ -344,6 +344,9 @@ class TestSummaryService(unittest.TestCase):
             )
             recs_for_b = summary["recommendations"]["janek"]
             self.assertEqual([r["title"] for r in recs_for_b], ["Solo Ani Hit"])
+            self.assertEqual(recs_for_b[0]["group_avg"], 9.0)
+            self.assertEqual(recs_for_b[0]["recommend_count"], 1)
+            self.assertIn("ratings", recs_for_b[0])
 
     def test_three_users_group_chapters_age_buckets_and_max_days_diff(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -411,6 +414,8 @@ class TestSummaryService(unittest.TestCase):
 
             # Recommendations for piotr should include "Dla Piotra"
             self.assertEqual([r["title"] for r in summary["recommendations"]["piotr"]], ["Dla Piotra"])
+            self.assertEqual(summary["recommendations"]["piotr"][0]["group_avg"], 8.5)
+            self.assertEqual(summary["recommendations"]["piotr"][0]["recommend_count"], 2)
 
     def test_pairs_from_exports_and_group_from_exports(self):
         exp_a = {
@@ -779,13 +784,34 @@ class TestSummaryExport(unittest.TestCase):
             self.assertIn("title-link", html_content)
             self.assertIn("person-link", html_content)
             self.assertIn("opinion-card", html_content)
-            self.assertIn("Czas wspólnych filmów", html_content)
+            self.assertIn("Tyle spędziliście razem na samych filmach pełnometrażowych", html_content)
+            self.assertIn("freshness-badge", html_content)
+            self.assertIn("freshness-block", html_content)
+            self.assertIn("chapter-entry", html_content)
+            self.assertIn("timeline-gap", html_content)
+            self.assertIn("Hit rozdziału", html_content)
+            self.assertIn("formatPlRange", html_content)
             self.assertIn("mad_vs_community", html_content)
             self.assertIn("genreByUser", html_content)
             self.assertIn('legend: { display: true, position: "bottom" }', html_content)
             self.assertIn("watchlist-sort", html_content)
             self.assertIn("watchlist-year-from", html_content)
             self.assertIn("chart-box-wide", html_content)
+            self.assertIn("revolver-hub", html_content)
+            self.assertIn("revolver-rotor", html_content)
+            self.assertIn("stage-preview", html_content)
+            self.assertIn("floating-team", html_content)
+            self.assertIn("data-collapse=\"opinions\"", html_content)
+            self.assertIn("data-collapse=\"watchlist\"", html_content)
+            self.assertIn("data-collapse=\"titles\"", html_content)
+            self.assertIn("pair-matrix", html_content)
+            self.assertIn("freshness-grid", html_content)
+            self.assertIn("years-chart", html_content)
+            self.assertIn("indexAxis: \"y\"", html_content)
+            self.assertIn("pointHitRadius: 16", html_content)
+            self.assertIn('interaction: { mode: "index", intersect: false }', html_content)
+            self.assertIn("countryLabel", html_content)
+            self.assertNotIn("kpi-grid", html_content)
             self.assertIn("suggestedMax: genreSuggestedMax", html_content)
             self.assertIn("Średnia ocena", html_content)
             self.assertIn("titles-table", html_content)
@@ -804,6 +830,9 @@ class TestSummaryExport(unittest.TestCase):
             self.assertEqual(parsed["dataset"]["users"], ["ania", "janek", "piotr"])
             self.assertEqual(len(parsed["dataset"]["items"]), 1)
             self.assertEqual(len(parsed["dataset"]["items"][0]["by_user"]), 3)
+            freshness = parsed["genres_and_eras"]["freshness"]
+            self.assertEqual(set(freshness), {"ania", "janek", "piotr"})
+            self.assertEqual(freshness["ania"]["fresh_count"] + freshness["ania"]["classic_count"], 1)
 
             self.assertTrue(png_path.exists())
             with Image.open(png_path) as im:
