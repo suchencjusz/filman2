@@ -309,6 +309,7 @@ def test_export_includes_full_metadata_tags_and_watchlist(test_client: TestClien
         "end_year": None,
         "duration": 123,
         "poster_url": "/00/77/70/1_1.$.jpg",
+        "synopsis": "Opis fabuły do eksportu.",
         "community_rate": 7.4,
         "community_votes": 1000,
         "critics_rate": 7.9,
@@ -360,6 +361,7 @@ def test_export_includes_full_metadata_tags_and_watchlist(test_client: TestClien
 
     movie = data["movies"][0]
     assert movie["original_title"] == "Metadata Export"
+    assert movie["synopsis"] == "Opis fabuły do eksportu."
     assert movie["duration"] == 123
     assert movie["community_votes"] == 1000
     assert movie["critics_votes"] == 50

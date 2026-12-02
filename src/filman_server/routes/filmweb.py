@@ -520,6 +520,7 @@ def _base_media_export(media) -> dict:
         "title": media.title,
         "original_title": media.original_title,
         "international_title": media.international_title,
+        "synopsis": media.synopsis,
         "year": media.year,
         "end_year": media.end_year,
         "other_year": media.end_year,

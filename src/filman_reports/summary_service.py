@@ -249,6 +249,7 @@ class WatchedItem:
     poster_url: str | None = None
     duration_minutes: int | None = None
     community_rate: float | None = None
+    community_votes: int | None = None
     critics_rate: float | None = None
     original_title: str | None = None
     end_year: int | None = None
@@ -585,6 +586,7 @@ def _export_items_to_normalized(export_payload: dict[str, Any]) -> list[dict[str
                     "original_title": item.get("original_title"),
                     "poster_url": build_poster_url(item.get("poster_url")),
                     "community_rate": _normalize_float_rate(item.get("community_rate")),
+                    "community_votes": _as_int(item.get("community_votes")),
                     "critics_rate": _normalize_float_rate(item.get("critics_rate")),
                     "duration_minutes": _as_int(
                         item.get("duration") if item.get("duration") is not None else item.get("duration_minutes")
@@ -620,6 +622,7 @@ def _export_watchlist_to_normalized(export_payload: dict[str, Any]) -> list[dict
                 "original_title": item.get("original_title"),
                 "poster_url": build_poster_url(item.get("poster_url")),
                 "community_rate": _normalize_float_rate(item.get("community_rate")),
+                "community_votes": _as_int(item.get("community_votes")),
                 "critics_rate": _normalize_float_rate(item.get("critics_rate")),
                 "duration_minutes": _as_int(item.get("duration")),
                 "tags": _default_tags(item.get("tags") or []),
@@ -731,11 +734,9 @@ def _build_group_context(
             valid_rates = [float(rate) for rate in entry["ratings"].values() if rate is not None]
             entry["group_avg"] = round(_mean(valid_rates), 2) if valid_rates else None
             entry["recommend_count"] = len(entry["recommended_by"])
-            max_rate = max(valid_rates) if valid_rates else None
             is_worth_watching = (
                 entry["favorite"]
-                or (entry["group_avg"] is not None and entry["group_avg"] >= 7.0)
-                or (max_rate is not None and max_rate >= 8.0)
+                or (entry["group_avg"] is not None and entry["group_avg"] >= 6.5)
             )
             if is_worth_watching:
                 rec_list.append(entry)
@@ -782,6 +783,7 @@ def _intersect_group_items(
         year = next((r["year"] for r in records if r.get("year") is not None), None)
         poster_url = next((r["poster_url"] for r in records if r.get("poster_url")), None)
         comm_rate = next((r["community_rate"] for r in records if r.get("community_rate") is not None), None)
+        comm_votes = next((r.get("community_votes") for r in records if r.get("community_votes") is not None), None)
         crit_rate = next((r["critics_rate"] for r in records if r.get("critics_rate") is not None), None)
         duration = next((r.get("duration_minutes") for r in records if r.get("duration_minutes") is not None), None)
         end_year = next((r.get("end_year") for r in records if r.get("end_year") is not None), None)
@@ -818,6 +820,7 @@ def _intersect_group_items(
                 poster_url=poster_url,
                 duration_minutes=duration,
                 community_rate=comm_rate,
+                community_votes=_as_int(comm_votes),
                 critics_rate=crit_rate,
                 original_title=original_title,
                 end_year=end_year,
@@ -989,6 +992,7 @@ def _coerce_item(item: WatchedItem | WatchedPair, users: list[str]) -> WatchedIt
                 poster_url=item.poster_url,
                 duration_minutes=item.duration_minutes,
                 community_rate=item.community_rate,
+                community_votes=item.community_votes,
                 critics_rate=item.critics_rate,
                 original_title=item.original_title,
                 end_year=item.end_year,
@@ -1082,6 +1086,7 @@ def _item_to_dict(item: WatchedItem, users: list[str]) -> dict[str, Any]:
         "episodes_count": item.episodes_count,
         "seasons_count": item.seasons_count,
         "community_rate": _normalize_float_rate(item.community_rate),
+        "community_votes": _as_int(getattr(item, "community_votes", None)),
         "critics_rate": _normalize_float_rate(item.critics_rate),
         "tags": tags,
         "avg_rate": avg_rate,
@@ -1166,8 +1171,8 @@ def _compute_age_buckets(items: list[WatchedItem], users: list[str]) -> list[dic
 
 
 
-def _compute_chapters(dated_items: list[WatchedItem], users: list[str], gap_days: int = 30) -> list[dict[str, Any]]:
-    """Split chronological watch history into chapters whenever gap > 30 days."""
+def _compute_chapters(dated_items: list[WatchedItem], users: list[str], gap_days: int = 60) -> list[dict[str, Any]]:
+    """Split chronological watch history into chapters whenever gap > 60 days."""
     if not dated_items:
         return []
 
@@ -1480,6 +1485,7 @@ def _build_dataset(
                 "original_title": item.get("original_title"),
                 "poster_url": item.get("poster_url"),
                 "community_rate": item.get("community_rate"),
+                "community_votes": item.get("community_votes"),
                 "critics_rate": item.get("critics_rate"),
                 "duration_minutes": item.get("duration_minutes"),
                 "episodes_count": item.get("episodes_count"),
@@ -1489,7 +1495,7 @@ def _build_dataset(
             }
             merged[key] = entry
         else:
-            for field in ("year", "end_year", "poster_url", "community_rate", "critics_rate", "duration_minutes"):
+            for field in ("year", "end_year", "poster_url", "community_rate", "community_votes", "critics_rate", "duration_minutes"):
                 if entry.get(field) is None and item.get(field) is not None:
                     entry[field] = item.get(field)
 
@@ -1528,6 +1534,7 @@ def _build_dataset(
                     "year": item.get("year"),
                     "poster_url": item.get("poster_url"),
                     "community_rate": item.get("community_rate"),
+                    "community_votes": item.get("community_votes"),
                     "critics_rate": item.get("critics_rate"),
                     "tags": _default_tags(item.get("tags")),
                     "users": [],
@@ -1801,7 +1808,7 @@ def compute_summary(
                 (unique_dates[i] - unique_dates[i - 1]).days for i in range(1, len(unique_dates))
             )
 
-    chapters = _compute_chapters(dated, users, gap_days=30)
+    chapters = _compute_chapters(dated, users, gap_days=60)
 
     all_titles = sorted(
         all_title_dicts,
@@ -1905,7 +1912,7 @@ def compute_summary(
             "date_from": start_dt.isoformat() if start_dt else None,
             "date_to": end_dt.isoformat() if end_dt else None,
             "generated_at": datetime.now().isoformat(timespec="seconds"),
-            "report_version": "1.2.0",
+            "report_version": "1.2.1",
         },
         "basics": {
             "total_count": len(filtered),

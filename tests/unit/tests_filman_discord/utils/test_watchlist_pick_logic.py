@@ -140,6 +140,26 @@ class TestWatchlistPickCandidates(unittest.TestCase):
         )
         self.assertEqual([pick.title for pick in picks], ["Komedia filmowa"])
 
+    def test_multi_genre_filter_prefers_titles_matching_all(self) -> None:
+        participants = [
+            _participant(
+                "a",
+                [
+                    _item(1, "Dramat i Sci-Fi", genres=("Dramat", "Sci-Fi")),
+                    _item(2, "Tylko dramat", genres=("Dramat",)),
+                    _item(3, "Tylko komedia", genres=("Komedia",)),
+                ],
+            )
+        ]
+        picks = pick_candidates(participants, gatunek="Dramat, Sci-Fi", limit=10, rng=random.Random(0))
+        self.assertEqual([pick.title for pick in picks], ["Dramat i Sci-Fi", "Tylko dramat"])
+        self.assertEqual(picks[0].genre_match_count, 2)
+        self.assertEqual(picks[1].genre_match_count, 1)
+
+    def test_genre_autocomplete_continues_after_comma(self) -> None:
+        choices = build_genre_autocomplete(["Dramat", "Sci-Fi", "Komedia"], "Dramat, Sc")
+        self.assertEqual(choices, [{"name": "Sci-Fi", "value": "Dramat, Sci-Fi"}])
+
     def test_sorting_by_coverage_then_priority(self) -> None:
         participants = [
             _participant(
@@ -200,6 +220,7 @@ class TestWatchlistParsing(unittest.TestCase):
                     "duration": 120,
                     "priority": 9,
                     "poster_url": "/x/$.jpg",
+                    "synopsis": "Krótki opis fabuły.",
                     "tags": {"genres": ["Sci-Fi", "Dramat"]},
                 }
             ],
@@ -211,6 +232,7 @@ class TestWatchlistParsing(unittest.TestCase):
         self.assertEqual(participant.discord_id, 123)
         self.assertEqual(len(participant.items), 1)
         self.assertEqual(participant.items[0].genres, ("Sci-Fi", "Dramat"))
+        self.assertEqual(participant.items[0].synopsis, "Krótki opis fabuły.")
         self.assertEqual(participant.items[0].priority, 5)  # clamped to 1-5
         self.assertTrue(participant.items[0].poster_url.startswith("https://fwcdn.pl/fpo/"))
         self.assertIn(("movie", 10), participant.watched)

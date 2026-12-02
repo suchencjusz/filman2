@@ -939,7 +939,6 @@ async def summary_subcommand(
 # database API; Filmweb itself is never queried by this command.
 _WATCHLIST_PICK_SESSIONS: dict[str, dict] = {}
 _WATCHLIST_PICK_TTL_SECONDS = 3600
-_KPI_EMOJI = ("1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣")
 
 
 def _cleanup_pick_sessions() -> None:
@@ -1027,93 +1026,105 @@ def _format_duration(minutes: int | None) -> str:
     return f"{hours} h" if hours else f"{mins} min"
 
 
-def _pick_embed(session: dict) -> hikari.Embed:
-    picks = session.get("picks") or []
+def _pick_header_embed(session: dict) -> hikari.Embed:
     participants = session.get("participants") or []
     labels = " · ".join(str(participant.get("login", "?")) for participant in participants)
     filters = []
     if session.get("typ") and str(session["typ"]).casefold() not in {"wszystkie", "wszystko", "all"}:
         filters.append(str(session["typ"]))
-    if session.get("gatunek"):
-        filters.append(f"gatunek: {session['gatunek']}")
+    genres = session.get("genres") or ([session["gatunek"]] if session.get("gatunek") else [])
+    if genres:
+        filters.append(f"gatunki: {', '.join(genres)}")
     if session.get("max_czas_min"):
         filters.append(f"do {session['max_czas_min']} min")
     filters.append(f"min. osób: {session.get('required', len(participants))}/{len(participants)}")
     embed = hikari.Embed(
-        title="🎬 Watchlist pick — co obejrzeć?",
+        title="🎬 Watchlist pick",
         description=(
             f"**Ekipa:** {labels}\n"
             f"**Filtry:** {' · '.join(filters) or 'brak'}\n"
             f"*Dane wyłącznie z lokalnej bazy — bez odpytywania Filmwebu.*"
         ),
-        colour=0xD4A359,
+        colour=0xFFC200,
         timestamp=datetime.now().astimezone(),
     )
-    if not picks:
+    if not (session.get("picks") or []):
         embed.add_field(
             name="Brak kandydatów",
-            value="Spróbuj dodać więcej tytułów do watchlisty, poluzować `min_osob` albo usunąć filtry.",
+            value="Dodaj tytuły do watchlisty, poluzuj `min_osob` lub usuń część filtrów.",
             inline=False,
         )
-    for index, pick in enumerate(picks):
-        meta = ["Serial" if pick.media_type == "series" else "Film"]
-        if pick.year:
-            meta.append(str(pick.year))
-        duration = _format_duration(pick.duration_minutes)
-        if duration:
-            meta.append(duration)
-        if pick.genres:
-            meta.append(", ".join(pick.genres[:3]))
-        holders = " · ".join(
-            f"{login} {('★' * priority) if priority else '—'}" for login, priority in pick.users
-        )
-        lines = [
-            f"[Otwórz na Filmwebie]({pick.url})",
-            " · ".join(meta),
-            f"👥 **{pick.coverage_text}** · priorytet śr. **{pick.priority_avg:.2f}** (suma {pick.priority_sum})",
-            f"Ma: {holders}",
-        ]
-        embed.add_field(
-            name=f"{_KPI_EMOJI[index] if index < len(_KPI_EMOJI) else index + 1}. {_truncate(pick.title, 200)}",
-            value="\n".join(lines)[:1024],
-            inline=False,
-        )
-    votes = session.get("votes") or {}
-    if picks:
-        counts = [sum(1 for value in votes.values() if value == index) for index in range(len(picks))]
-        embed.add_field(
-            name="Głosy na żywo",
-            value=" · ".join(
-                f"{_KPI_EMOJI[index]} {count}" for index, count in enumerate(counts)
-            ) or "Brak głosów",
-            inline=False,
-        )
-        if picks[0].poster_url:
-            embed.set_thumbnail(picks[0].poster_url)
     embed.set_footer(text=f"Requested by {session.get('author_name', 'autor')}")
     return embed
 
 
+def _pick_movie_embed(pick, index: int) -> hikari.Embed:
+    meta = ["Serial" if pick.media_type == "series" else "Film"]
+    if pick.year:
+        meta.append(str(pick.year))
+    duration = _format_duration(pick.duration_minutes)
+    if duration:
+        meta.append(duration)
+    if pick.genres:
+        meta.append(", ".join(pick.genres[:4]))
+    holders = " · ".join(
+        f"{login} {('★' * priority) if priority else '—'}" for login, priority in pick.users
+    )
+    embed = hikari.Embed(
+        title=_truncate(pick.title, 240),
+        url=pick.url,
+        description=_truncate(pick.synopsis, 195) if pick.synopsis else hikari.UNDEFINED,
+        colour=0xFFC200,
+        timestamp=datetime.now().astimezone(),
+    )
+    embed.add_field(name="Metadane", value=" · ".join(meta), inline=False)
+    embed.add_field(
+        name="Pokrycie",
+        value=f"👥 **{pick.coverage_text}** · priorytet śr. **{pick.priority_avg:.2f}**\nMa: {holders}"[:1024],
+        inline=False,
+    )
+    if pick.poster_url:
+        embed.set_thumbnail(pick.poster_url)
+    embed.set_footer(text=f"Propozycja {index + 1}/3")
+    return embed
+
+
+def _pick_embeds(session: dict) -> list[hikari.Embed]:
+    picks = session.get("picks") or []
+    embeds = [_pick_header_embed(session)]
+    for index, pick in enumerate(picks[:3]):
+        embeds.append(_pick_movie_embed(pick, index))
+    return embeds
+
+
 def _pick_components(rest, session_id: str, session: dict) -> list:
-    row = rest.build_message_action_row()
-    votes = session.get("votes") or {}
-    for index, _pick in enumerate((session.get("picks") or [])[:3]):
-        count = sum(1 for value in votes.values() if value == index)
-        row.add_interactive_button(
-            hikari.ButtonStyle.SECONDARY,
-            f"wlpick:vote:{session_id}:{index}",
-            label=f"{_KPI_EMOJI[index]} ({count})",
+    selected_genres = {str(genre).casefold() for genre in (session.get("genres") or [])}
+    options = list(session.get("genre_options") or watchlist_pick_logic.COMMON_GENRES)[:25]
+    select_row = rest.build_message_action_row()
+    menu = hikari.impl.TextSelectMenuBuilder(
+        custom_id=f"wlpick:genres:{session_id}",
+        placeholder="Filtruj gatunki (0–5)",
+        min_values=0,
+        max_values=min(5, max(1, len(options))),
+    )
+    for genre in options:
+        menu.add_option(
+            str(genre)[:100],
+            str(genre)[:100],
+            is_default=str(genre).casefold() in selected_genres,
         )
-    row.add_interactive_button(
+    select_row.add_component(menu)
+    button_row = rest.build_message_action_row()
+    button_row.add_interactive_button(
         hikari.ButtonStyle.PRIMARY,
         f"wlpick:reroll:{session_id}",
         label="🎲 Losuj inne 3",
     )
-    return [row]
+    return [select_row, button_row]
 
 
 def _build_pick_view(rest, session_id: str, session: dict):
-    return _pick_embed(session), _pick_components(rest, session_id, session)
+    return _pick_embeds(session), _pick_components(rest, session_id, session)
 
 
 @tracker_group.child
@@ -1127,7 +1138,7 @@ def _build_pick_view(rest, session_id: str, session: dict):
 )
 @lightbulb.option(
     "gatunek",
-    "Konkretny gatunek, np. Komedia, Sci-Fi (opcjonalnie)",
+    "Gatunki po przecinku, np. Dramat, Sci-Fi (opcjonalnie)",
     type=str,
     required=False,
     autocomplete=True,
@@ -1189,7 +1200,7 @@ async def pick_subcommand(
     user_3: str | None = None,
     user_4: str | None = None,
     min_osob: int | None = None,
-    typ: str = "Wszystkie",
+    typ: str | None = None,
     gatunek: str | None = None,
     max_czas_min: int | None = None,
 ) -> None:
@@ -1216,6 +1227,8 @@ async def pick_subcommand(
         return
 
     required = watchlist_pick_logic.required_coverage(min_osob, len(participants))
+    selected_genres = list(watchlist_pick_logic.parse_genre_filter(gatunek))
+    genre_options = await _fetch_local_genres(client_session)
     session_data = {
         "author_id": ctx.author.id,
         "author_name": getattr(ctx.author, "username", str(ctx.author.id)),
@@ -1227,6 +1240,8 @@ async def pick_subcommand(
         "min_osob": min_osob,
         "typ": typ,
         "gatunek": gatunek,
+        "genres": selected_genres,
+        "genre_options": genre_options or list(watchlist_pick_logic.COMMON_GENRES),
         "max_czas_min": max_czas_min,
         "required": required,
         "votes": {},
@@ -1243,8 +1258,10 @@ async def pick_subcommand(
     session_data["picks"] = picks
     session_id = uuid.uuid4().hex
     _WATCHLIST_PICK_SESSIONS[session_id] = session_data
-    embed, components = _build_pick_view(ctx.bot.rest, session_id, session_data)
-    await ctx.respond(embed=embed, components=components)
+    embeds, components = _build_pick_view(ctx.bot.rest, session_id, session_data)
+    await ctx.respond(embeds=embeds, components=components)
+
+
 def _interaction_client_session(interaction):
     app = getattr(interaction, "app", None)
     app_data = getattr(app, "d", None)
@@ -1283,10 +1300,10 @@ async def _respond_component_error(interaction, message: str) -> None:
 
 
 async def _update_pick_message(interaction, session_id: str, session: dict) -> None:
-    embed, components = _build_pick_view(interaction.app.rest, session_id, session)
+    embeds, components = _build_pick_view(interaction.app.rest, session_id, session)
     await interaction.create_initial_response(
         hikari.ResponseType.MESSAGE_UPDATE,
-        embed=embed,
+        embeds=embeds,
         components=components,
     )
 
@@ -1306,15 +1323,19 @@ async def _handle_watchlist_pick_component(event: hikari.InteractionCreateEvent)
         await _respond_component_error(interaction, "Ta sesja losowania wygasła — uruchom `/filmweb pick` ponownie.")
         return
 
-    if kind == "vote" and len(parts) == 4:
-        try:
-            index = int(parts[3])
-        except ValueError:
-            return
-        if not 0 <= index < len(session.get("picks") or []):
-            return
-        session["votes"] = dict(session.get("votes") or {})
-        session["votes"][interaction.user.id] = index
+    if kind == "genres":
+        session["genres"] = [str(value) for value in (interaction.values or [])]
+        session["gatunek"] = ", ".join(session["genres"])
+        picks = watchlist_pick_logic.pick_candidates(
+            session.get("participant_watchlists") or [],
+            min_osob=session.get("min_osob"),
+            typ=session.get("typ"),
+            gatunek=session.get("gatunek"),
+            max_czas_min=session.get("max_czas_min"),
+            limit=3,
+            rng=random.Random(),
+        )
+        session["picks"] = picks
         await _update_pick_message(interaction, session_id, session)
         return
 
@@ -1323,11 +1344,12 @@ async def _handle_watchlist_pick_component(event: hikari.InteractionCreateEvent)
             await _respond_component_error(interaction, "Tylko autor komendy może wylosować inne propozycje.")
             return
         current_ids = [pick.id for pick in session.get("picks") or []]
+        genre_filter = ", ".join(session.get("genres") or []) or session.get("gatunek")
         picks = watchlist_pick_logic.pick_candidates(
             session.get("participant_watchlists") or [],
             min_osob=session.get("min_osob"),
             typ=session.get("typ"),
-            gatunek=session.get("gatunek"),
+            gatunek=genre_filter,
             max_czas_min=session.get("max_czas_min"),
             limit=3,
             rng=random.Random(),
@@ -1338,7 +1360,7 @@ async def _handle_watchlist_pick_component(event: hikari.InteractionCreateEvent)
                 session.get("participant_watchlists") or [],
                 min_osob=session.get("min_osob"),
                 typ=session.get("typ"),
-                gatunek=session.get("gatunek"),
+                gatunek=genre_filter,
                 max_czas_min=session.get("max_czas_min"),
                 limit=3,
                 rng=random.Random(),

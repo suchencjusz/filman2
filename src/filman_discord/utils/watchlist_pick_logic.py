@@ -70,6 +70,7 @@ class WatchlistEntry:
     genres: tuple[str, ...] = ()
     poster_url: str | None = None
     community_rate: float | None = None
+    synopsis: str | None = None
     priority: int | None = None
 
 
@@ -96,6 +97,8 @@ class PickCandidate:
     genres: tuple[str, ...]
     poster_url: str | None
     community_rate: float | None
+    synopsis: str | None
+    matched_genres: tuple[str, ...]
     coverage: int
     total: int
     users: tuple[tuple[str, int | None], ...]
@@ -109,6 +112,10 @@ class PickCandidate:
     @property
     def coverage_pct(self) -> float:
         return round((self.coverage / self.total) * 100.0, 1) if self.total else 0.0
+
+    @property
+    def genre_match_count(self) -> int:
+        return len(self.matched_genres)
 
     @property
     def url(self) -> str:
@@ -207,6 +214,7 @@ def watchlist_from_export(
                 genres=_genres_from_tags(raw.get("tags")),
                 poster_url=build_poster_url(raw.get("poster_url")),
                 community_rate=_as_float(raw.get("community_rate")),
+                synopsis=str(raw.get("synopsis") or "").strip() or None,
                 priority=_as_priority(raw.get("priority")),
             )
         )
@@ -256,6 +264,7 @@ def watchlist_from_watchlist_rows(
                 genres=_genres_from_tags(media.get("tags") or row.get("tags")),
                 poster_url=build_poster_url(media.get("poster_url") or row.get("poster_url")),
                 community_rate=_as_float(media.get("community_rate") or row.get("community_rate")),
+                synopsis=str(media.get("synopsis") or row.get("synopsis") or "").strip() or None,
                 priority=_as_priority(row.get("priority")),
             )
         )
@@ -351,7 +360,11 @@ def build_genre_autocomplete(
     limit: int = 25,
 ) -> list[dict[str, str]]:
     """Return genre autocomplete choices, falling back to a common list."""
-    needle = str(query or "").strip().casefold()
+    raw = str(query or "")
+    last_comma = raw.rfind(",")
+    prefix = raw[:last_comma].strip() if last_comma >= 0 else ""
+    needle = raw[last_comma + 1 :].strip().casefold()
+    selected = {part.strip().casefold() for part in prefix.split(",") if part.strip()}
     source = [str(genre) for genre in genres if str(genre).strip()]
     if not source:
         source = list(COMMON_GENRES)
@@ -359,7 +372,10 @@ def build_genre_autocomplete(
     for genre in sorted(dict.fromkeys(source), key=str.casefold):
         if needle and needle not in genre.casefold():
             continue
-        choices.append({"name": genre[:100], "value": genre[:100]})
+        if genre.casefold() in selected:
+            continue
+        value = f"{prefix}, {genre}" if prefix else genre
+        choices.append({"name": genre[:100], "value": value[:100]})
         if len(choices) >= limit:
             break
     return choices
@@ -385,11 +401,24 @@ def _type_matches(media_type: str, typ: str | None) -> bool:
     return wanted is None or media_type == wanted
 
 
-def _genre_matches(genres: Sequence[str], gatunek: str | None) -> bool:
-    needle = str(gatunek or "").strip().casefold()
-    if not needle:
-        return True
-    return any(needle == genre.casefold() for genre in genres)
+def parse_genre_filter(gatunek: str | None) -> tuple[str, ...]:
+    """Split the comma-separated genre filter, preserving order."""
+    return tuple(
+        dict.fromkeys(
+            part.strip() for part in str(gatunek or "").split(",") if part.strip()
+        )
+    )
+
+
+def matched_genres(genres: Sequence[str], gatunek: str | None) -> tuple[str, ...]:
+    """Return selected genres present in the title, preserving filter order."""
+    wanted = parse_genre_filter(gatunek)
+    if not wanted:
+        return ()
+    available = {genre.casefold(): genre for genre in genres}
+    return tuple(genre for genre in wanted if genre.casefold() in available)
+
+
 def pick_candidates(
     participants: Sequence[ParticipantWatchlist],
     min_osob: int | None = None,
@@ -436,7 +465,8 @@ def pick_candidates(
             continue
         if not _type_matches(media_type, typ):
             continue
-        if not _genre_matches(item.genres, gatunek):
+        matched = matched_genres(item.genres, gatunek)
+        if parse_genre_filter(gatunek) and not matched:
             continue
         if max_czas_min is not None and (item.duration_minutes is None or item.duration_minutes > max_czas_min):
             continue
@@ -453,6 +483,8 @@ def pick_candidates(
                 genres=item.genres,
                 poster_url=item.poster_url,
                 community_rate=item.community_rate,
+                synopsis=item.synopsis,
+                matched_genres=matched,
                 coverage=coverage,
                 total=len(participants),
                 users=tuple(users),
@@ -466,10 +498,10 @@ def pick_candidates(
     candidates.sort(
         key=lambda candidate: (
             -candidate.coverage,
+            -candidate.genre_match_count,
             -candidate.priority_avg,
             -candidate.priority_sum,
             -(candidate.community_rate or 0.0),
-            candidate.title.casefold(),
         )
     )
     return candidates[: max(1, limit)]
@@ -496,6 +528,8 @@ __all__ = [
     "build_genre_autocomplete",
     "build_user_autocomplete",
     "filmweb_url",
+    "matched_genres",
+    "parse_genre_filter",
     "pick_candidates",
     "required_coverage",
     "resolve_participants",

@@ -92,7 +92,8 @@ async def filmweb_subcommand(ctx: lightbulb.SlashContext) -> None:
         value=(
             "Losuje 3 filmy/seriale z lokalnej watchlisty ekipy (bez odpytywania Filmwebu). "
             "Wszystkie argumenty są opcjonalne — bez nich losuje z listy autora. "
-            "`min_osob` pozwala dopuścić tytuły obecne np. u 3 z 4 osób."
+            "`min_osob` pozwala dopuścić tytuły obecne np. u 3 z 4 osób, a `gatunek` "
+            "przyjmuje kilka wartości po przecinku; menu pod wynikami filtruje gatunki na żywo."
         ),
     )
 

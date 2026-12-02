@@ -373,17 +373,25 @@
     .wave-caption strong { color: var(--amber); }
     #people-wave-svg { display: block; width: 100%; height: 230px; overflow: visible; }
     .wave-track {
-      fill: none; stroke: #d4a359; stroke-width: 2; stroke-linecap: round;
-      filter: drop-shadow(0 0 5px rgba(212, 163, 89, 0.35));
+      fill: none; stroke: #d4a359; stroke-width: 3; stroke-linecap: round;
+      filter: drop-shadow(0 0 7px rgba(212, 163, 89, 0.35));
     }
+    .wave-belly { stroke: none; transition: fill 0.25s ease, opacity 0.25s ease; opacity: 0.75; }
+    .wave-belly-a { fill: rgba(212, 163, 89, 0.1); }
+    .wave-belly-b { fill: rgba(56, 189, 248, 0.06); }
     .wave-tick { stroke: rgba(212, 163, 89, 0.4); stroke-width: 1; }
     .wave-node { cursor: pointer; }
     .wave-node circle { stroke-width: 1.5; transition: stroke 0.15s ease, stroke-width 0.15s ease, filter 0.15s ease; }
-    .wave-node text {
-      font-size: 10.5px; font-weight: 700; fill: var(--muted); pointer-events: none;
-      paint-order: stroke; stroke: #111113; stroke-width: 3px; stroke-linejoin: round;
+    .wave-node rect {
+      fill: #111113; stroke: var(--border); stroke-width: 1;
+      transition: fill 0.15s ease, stroke 0.15s ease, filter 0.15s ease;
     }
+    .wave-node text {
+      font-size: 10px; font-weight: 700; fill: var(--muted); pointer-events: none;
+    }
+    .wave-node:hover rect { stroke: var(--amber); }
     .wave-node:hover circle { stroke: var(--amber); }
+    .wave-node.active rect { fill: rgba(245, 158, 11, 0.18); stroke: #fde68a; filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.45)); }
     .wave-node.active circle { stroke: #fde68a; stroke-width: 3; filter: drop-shadow(0 0 7px rgba(245, 158, 11, 0.75)); }
     .wave-node.active text { fill: var(--text); }
     .wave-marker {
@@ -487,6 +495,38 @@
     .dossier-target-label {
       font-size: 9px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
       color: var(--accent); margin-right: 4px;
+    }
+
+    .section-subtitle { font-size: 12px; font-weight: 700; color: var(--muted); margin: 12px 0 7px; }
+    .crowd-mini-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 12px; }
+    .timeline-gap { display: flex; align-items: center; }
+    .chapter-card { cursor: pointer; }
+    .chapter-dossier {
+      display: none; margin-top: 9px; padding-top: 9px; border-top: 1px dashed var(--border);
+      cursor: default; max-height: 300px; overflow: auto;
+    }
+    .chapter-card.expanded .chapter-dossier { display: block; }
+    .chapter-archive {
+      margin-top: 16px; padding: 12px 14px; border: 1px dashed var(--border);
+      border-radius: 9px; background: rgba(255, 255, 255, 0.018);
+    }
+    .chapter-archive-head { font-size: 13px; font-weight: 700; margin-bottom: 7px; }
+    .recommendations-stack { display: flex; flex-direction: column; gap: 14px; }
+    .rec-panel {
+      border: 1px solid var(--border); border-left: 3px solid var(--rec-color, var(--amber));
+      border-radius: 10px; padding: 11px 12px; background: var(--surface-2);
+    }
+    .rec-panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 700; margin-bottom: 9px; }
+    .rec-track-wrap { overflow: hidden; }
+    .rec-track { display: flex; gap: 10px; width: max-content; animation: recMarquee 46s linear infinite; }
+    .rec-panel:hover .rec-track { animation-play-state: paused; }
+    .rec-track .poster-card { flex: 0 0 190px; }
+    @keyframes recMarquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+    @media (prefers-reduced-motion: reduce) {
+      .rec-track { animation: none; overflow-x: auto; }
+    }
+    @media (max-width: 900px) {
+      .crowd-mini-grid { grid-template-columns: 1fr; }
     }
     @media (max-width: 900px) {
       .people-pantheon { grid-template-columns: 1fr; }
@@ -740,6 +780,8 @@
           <span><strong>Łuk B</strong> · soczewka kolorystyczna</span>
         </div>
         <svg id="people-wave-svg" viewBox="0 0 1000 230" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Sinusoidalny kontroler kartoteki">
+          <path id="people-wave-belly-a" class="wave-belly wave-belly-a" d=""></path>
+          <path id="people-wave-belly-b" class="wave-belly wave-belly-b" d=""></path>
           <path id="people-wave-track" class="wave-track" d=""></path>
           <g id="people-wave-ticks"></g>
           <g id="people-wave-nodes-a"></g>
@@ -775,42 +817,42 @@
       </div>
     </section>
 
-    <section class="grid-2">
-      <div class="card">
-        <div class="section-title">
-          <span>Wy vs Społeczność i Krytycy</span>
-          <span class="hint" id="crowd-hint">tło: Społeczność i Krytycy · przód: uczestnicy</span>
-        </div>
-        <div class="chart-box-sm"><canvas id="crowd-chart"></canvas></div>
-        <div class="stat-pills" id="hipster-pills"></div>
+    <section class="card" style="margin-bottom: 24px;">
+      <div class="section-title">
+        <span>Wy vs Społeczność i Krytycy — hantelki na tle tłumu</span>
+        <span class="hint" id="crowd-hint">przedział Społeczność–Krytycy · punkty uczestników · Top 12 rozbieżności</span>
       </div>
-      <div class="card">
-        <div class="section-title">
-          <span>Aktywność miesięczna</span>
-          <span class="hint" id="record-month-hint"></span>
+      <div class="stat-pills" id="crowd-distance-pills"></div>
+      <div class="chart-box-wide chart-box-horizontal" id="crowd-chart-box" style="height:420px;"><canvas id="crowd-chart"></canvas></div>
+      <div class="crowd-mini-grid">
+        <div>
+          <div class="section-subtitle">Niedocenione przez tłum (Wasze perełki)</div>
+          <ul class="mini-list" id="crowd-underrated-list"></ul>
         </div>
-        <div class="chart-box-sm"><canvas id="monthly-chart"></canvas></div>
+        <div>
+          <div class="section-subtitle">Przecenione przez tłum (Wasze rozczarowania)</div>
+          <ul class="mini-list" id="crowd-overrated-list"></ul>
+        </div>
       </div>
+      <div class="stat-pills" id="hipster-pills"></div>
+    </section>
+
+    <section class="card" style="margin-bottom: 24px;">
+      <div class="section-title">
+        <span>Aktywność miesięczna</span>
+        <span class="hint" id="record-month-hint"></span>
+      </div>
+      <div class="chart-box-wide" style="height:220px;"><canvas id="monthly-chart"></canvas></div>
     </section>
 
 
-    <section class="grid-2">
-      <div class="card">
-        <div class="section-title">
-          <span>Gatunki — popularność i średnia ocena</span>
-          <span class="hint">tylko wspólnie obejrzane tytuły · oś Y: średnia ocena · X: gatunek (liczba tytułów)</span>
-        </div>
-        <div class="chart-box-md"><canvas id="genres-chart"></canvas></div>
-        <div class="stat-pills" id="genre-pills"></div>
+    <section class="card" style="margin-bottom: 24px;">
+      <div class="section-title">
+        <span>Gatunki — popularność i średnia ocena</span>
+        <span class="hint">tylko wspólnie obejrzane tytuły · oś Y: średnia ocena · X: gatunek (liczba tytułów)</span>
       </div>
-      <div class="card">
-        <div class="section-title">
-          <span>Kraje produkcji</span>
-          <span class="hint" id="countries-hint"></span>
-        </div>
-        <div class="chart-box-md"><canvas id="country-chart"></canvas></div>
-        <div class="stat-pills" id="country-pills"></div>
-      </div>
+      <div class="chart-box-md"><canvas id="genres-chart"></canvas></div>
+      <div class="stat-pills" id="genre-pills"></div>
     </section>
 
     <section class="card awards-disabled" style="margin-bottom: 24px;">
@@ -826,15 +868,31 @@
     <section class="grid-2">
       <div class="card">
         <div class="section-title">
-          <span>Świeżynki vs Wykopaliska</span>
-          <span class="hint">profil uczestnika · świeżynki z ostatnich 3 lat vs klasyka</span>
+          <span>Nowości vs Klasyka / Mainstream vs Nisza</span>
+          <span class="hint" id="freshness-hint">profil uczestnika · wybierz próg porównania</span>
+        </div>
+        <div class="controls freshness-controls">
+          <div class="filter-group" id="freshness-mode-group">
+            <button class="btn active" data-freshness-mode="recency">Nowości vs Klasyka</button>
+            <button class="btn" data-freshness-mode="votes">Mainstream vs Nisza</button>
+          </div>
+          <div class="filter-group" id="freshness-threshold-group"></div>
         </div>
         <div class="freshness-grid" id="freshness-grid"></div>
       </div>
       <div class="card">
         <div class="section-title">
           <span>Rozdziały historii</span>
-          <span class="hint">pionowa oś czasu · przerwy między okresami, gatunek, średnia i hit rozdziału</span>
+          <span class="hint">pionowa oś czasu · przerwy, dossier tytułów, archiwum bez daty</span>
+        </div>
+        <div class="controls">
+          <div class="filter-group" id="chapter-gap-group">
+            <button class="btn" data-chapter-gap="30">30 dni</button>
+            <button class="btn active" data-chapter-gap="60">60 dni</button>
+            <button class="btn" data-chapter-gap="90">90 dni</button>
+            <button class="btn" data-chapter-gap="quarter">Kwartały</button>
+          </div>
+          <span class="hint" id="chapters-summary"></span>
         </div>
         <div class="chapters-timeline" id="chapters-list"></div>
       </div>
@@ -844,17 +902,18 @@
       <div class="card">
         <div class="section-title">
           <span>Dekady premiery</span>
-          <span class="hint">układ poziomy · etykiety wyeksponowane</span>
+          <span class="hint">układ poziomy · średnia ocena ekipy w tooltipie</span>
         </div>
         <div class="chart-box-wide chart-box-horizontal" id="decade-chart-box"><canvas id="decade-chart"></canvas></div>
         <div class="hint" id="decade-hint" style="margin-top:8px;">rozkład wspólnie obejrzanych tytułów</div>
       </div>
       <div class="card">
         <div class="section-title">
-          <span>Lata premiery</span>
-          <span class="hint">pełna oś czasu premier wspólnych seansów</span>
+          <span>Kraje produkcji</span>
+          <span class="hint" id="countries-hint"></span>
         </div>
-        <div class="chart-box-wide chart-box-horizontal" id="years-chart-box"><canvas id="years-chart"></canvas></div>
+        <div class="chart-box-md"><canvas id="country-chart"></canvas></div>
+        <div class="stat-pills" id="country-pills"></div>
       </div>
     </section>
 
@@ -915,7 +974,7 @@
         <span>Warte nadrobienia</span>
         <span class="hint">najwyżej ocenione tytuły obejrzane przez innych, których dany uczestnik jeszcze nie widział</span>
       </div>
-      <div class="grid-auto" id="recommendations-grid"></div>
+      <div class="recommendations-stack" id="recommendations-grid"></div>
     </section>
 
     <section class="card" style="margin-bottom: 24px;">
@@ -1089,11 +1148,17 @@
         return tagsOf(item, bucket).map((name) => ({ id: null, name: String(name) }));
       };
       const itemType = (item) => item.type || item.media_type || "movie";
+      const groupMeanRate = (item, users) => {
+        const values = users
+          .map((user) => item.by_user?.[user]?.rate)
+          .filter((value) => value != null && value >= 1);
+        return values.length >= 2 ? Math.round(mean(values) * 100) / 100 : null;
+      };
       const itemSpreadFor = (item, users) => {
         const values = users
           .map((user) => item.by_user?.[user]?.rate)
           .filter((value) => value != null && value >= 1);
-        return values.length === users.length ? Math.max(...values) - Math.min(...values) : null;
+        return values.length >= 2 ? Math.max(...values) - Math.min(...values) : null;
       };
       const COUNTRY_NAME_TO_ISO = {
         "polska": "PL", "usa": "US", "stany zjednoczone": "US", "wielka brytania": "GB",
@@ -1189,6 +1254,12 @@
         expanded: { opinions: false, watchlist: false, titles: false },
         peopleRole: "directors",
         peopleLens: "all",
+        freshnessMode: "recency",
+        freshnessThreshold: "3",
+        freshnessStats: null,
+        chapterGap: "60",
+        chapterStats: null,
+        chapterUsers: [],
         peopleCatalog: new Map(),
         peopleStats: null,
         peopleUsers: [],
@@ -1688,7 +1759,7 @@
         });
 
 
-        const itemAvg = (item) => sharedItemRate(item, users);
+        const itemAvg = (item) => groupMeanRate(item, users);
         const itemSpread = (item) => {
           // Spread is valid whenever at least two selected participants rated
           // the title — not only when every participant did.
@@ -1734,22 +1805,6 @@
             avg_rate: rates.length ? Math.round(mean(rates) * 100) / 100 : null,
           };
         });
-        const yearMap = new Map();
-        items.forEach((item) => {
-          if (item.year == null) return;
-          const year = Number(item.year);
-          if (!yearMap.has(year)) yearMap.set(year, []);
-          yearMap.get(year).push(item);
-        });
-        const years = Array.from(yearMap.entries()).sort((a, b) => a[0] - b[0]).map(([year, subset]) => {
-          const rates = subset.map((item) => itemAvg(item)).filter((value) => value != null);
-          return {
-            year,
-            count: subset.length,
-            avg_rate: rates.length ? Math.round(mean(rates) * 100) / 100 : null,
-          };
-        });
-
         const genreMaps = {};
         const genreTotals = new Map();
         users.forEach((user) => {
@@ -1835,7 +1890,6 @@
           hiddenGems,
           overhyped,
           decades,
-          years,
           scatterPoints,
           people,
           genres: genreRank,
@@ -1851,19 +1905,44 @@
       }
 
 
-      function computeFreshness(items, users) {
+      const FRESHNESS_THRESHOLDS = {
+        recency: [
+          { value: "3", label: "≤ 3 lata" },
+          { value: "5", label: "≤ 5 lat" },
+          { value: "10", label: "≤ 10 lat" },
+          { value: "2000", label: "Klasyka < 2000" },
+        ],
+        votes: [
+          { value: "1000", label: "< 1 000 ocen" },
+          { value: "5000", label: "< 5 000 ocen" },
+          { value: "25000", label: "< 25 000 ocen" },
+        ],
+      };
+
+      function computeFreshness(items, users, mode, threshold) {
         const referenceYear = new Date().getFullYear();
+        const isVotes = mode === "votes";
         return users.map((user) => {
           const fresh = [];
           const classic = [];
           items.forEach((item) => {
             const record = item.by_user?.[user];
-            if (!record || item.year == null) return;
-            const watchedDate = record.date || itemLastDateFor(item, users);
-            const reference = watchedDate ? Number(String(watchedDate).slice(0, 4)) : referenceYear;
-            const age = Math.max(0, reference - Number(item.year));
+            if (!record) return;
+            let subtle;
+            if (isVotes) {
+              const votes = Number(item.community_votes);
+              subtle = Number.isFinite(votes) && votes < Number(threshold) ? "niche" : "mainstream";
+            } else if (String(threshold) === "2000") {
+              if (item.year == null) return;
+              subtle = Number(item.year) < 2000 ? "classic" : "new";
+            } else {
+              if (item.year == null) return;
+              const watchedDate = record.date || itemLastDateFor(item, users);
+              const reference = watchedDate ? Number(String(watchedDate).slice(0, 4)) : referenceYear;
+              subtle = Math.max(0, reference - Number(item.year)) <= Number(threshold) ? "new" : "classic";
+            }
             const entry = { item, rate: record.rate };
-            if (age <= 3) fresh.push(entry);
+            if (subtle === "new" || subtle === "niche") fresh.push(entry);
             else classic.push(entry);
           });
           const byRate = (entries) => entries
@@ -1873,7 +1952,6 @@
             const rates = entries.map((entry) => entry.rate).filter((rate) => rate != null);
             return rates.length ? Math.round(mean(rates) * 100) / 100 : null;
           };
-          const total = fresh.length + classic.length;
           return {
             user,
             fresh,
@@ -1882,34 +1960,54 @@
             classicCount: classic.length,
             freshAvg: avg(fresh),
             classicAvg: avg(classic),
-            ratio: total ? Math.round((fresh.length / total) * 1000) / 10 : 0,
             freshTop: byRate(fresh).slice(0, 3),
             classicTop: byRate(classic).slice(0, 3),
+            isVotes,
           };
         });
+      }
+
+      function renderFreshnessControls() {
+        const modeGroup = document.getElementById("freshness-mode-group");
+        const thresholdGroup = document.getElementById("freshness-threshold-group");
+        if (!modeGroup || !thresholdGroup) return;
+        modeGroup.querySelectorAll("[data-freshness-mode]").forEach((button) => {
+          button.classList.toggle("active", button.dataset.freshnessMode === state.freshnessMode);
+        });
+        thresholdGroup.innerHTML = FRESHNESS_THRESHOLDS[state.freshnessMode].map((entry) => `
+          <button class="btn ${String(entry.value) === String(state.freshnessThreshold) ? "active" : ""}"
+            data-freshness-threshold="${entry.value}">${entry.label}</button>
+        `).join("");
       }
 
       function renderFreshness(users, stats) {
         const container = document.getElementById("freshness-grid");
         if (!container) return;
-        const rows = computeFreshness(stats.items || [], users);
+        state.freshnessStats = stats;
+        renderFreshnessControls();
+        const rows = computeFreshness(stats.items || [], users, state.freshnessMode, state.freshnessThreshold);
         if (!rows.length) {
           container.innerHTML = `<div class="empty">Brak danych o rocznikach tytułów.</div>`;
           return;
         }
+        const isVotes = state.freshnessMode === "votes";
+        const firstLabel = isVotes ? "Nisza" : "Nowości";
+        const secondLabel = isVotes ? "Mainstream" : "Klasyka";
+        const firstIcon = isVotes ? "💎" : "🍿";
+        const secondIcon = isVotes ? "📺" : "🏛️";
         container.innerHTML = rows.map((row) => {
           const total = row.freshCount + row.classicCount;
-          const freshPart = total ? Math.max(0, Math.min(100, (row.freshCount / total) * 100)) : 0;
-          const classicPart = total ? 100 - freshPart : 0;
+          const firstPart = total ? Math.max(0, Math.min(100, (row.freshCount / total) * 100)) : 0;
+          const secondPart = total ? 100 - firstPart : 0;
           const delta = row.freshAvg != null && row.classicAvg != null ? row.freshAvg - row.classicAvg : null;
           let profileClass = "neutral";
           let profileText = "⚖️ Równy gust";
           if (delta != null && delta >= 0.3) {
             profileClass = "fresh";
-            profileText = `🎬 Łowca premier (+${delta.toFixed(2)} pkt)`;
+            profileText = isVotes ? `💎 Odkrywca nisz (+${delta.toFixed(2)} pkt)` : `🎬 Łowca premier (+${delta.toFixed(2)} pkt)`;
           } else if (delta != null && delta <= -0.3) {
             profileClass = "classic";
-            profileText = `🏛️ Koneser klasyki (+${Math.abs(delta).toFixed(2)} pkt)`;
+            profileText = isVotes ? `📺 Wyznawca mainstreamu (+${Math.abs(delta).toFixed(2)} pkt)` : `🏛️ Koneser klasyki (+${Math.abs(delta).toFixed(2)} pkt)`;
           }
           const exampleRow = (entry) => `
             <div class="freshness-row">
@@ -1928,6 +2026,19 @@
               </div>
             </div>
           `;
+          const thresholdText = isVotes
+            ? `${Number(state.freshnessThreshold).toLocaleString("pl")} ocen`
+            : (String(state.freshnessThreshold) === "2000" ? "rok 2000" : `${state.freshnessThreshold} lat`);
+          const thresholdDef = FRESHNESS_THRESHOLDS[state.freshnessMode].find(
+            (entry) => String(entry.value) === String(state.freshnessThreshold)
+          );
+          const thresholdLabel = thresholdDef?.label || thresholdText;
+          const firstSubtitle = isVotes
+            ? `< ${thresholdText}`
+            : (String(state.freshnessThreshold) === "2000" ? "≥ 2000" : thresholdLabel);
+          const secondSubtitle = isVotes
+            ? `≥ ${thresholdText}`
+            : (String(state.freshnessThreshold) === "2000" ? "< 2000" : `> ${thresholdText}`);
           return `
             <article class="freshness-card">
               <div class="freshness-head">
@@ -1935,20 +2046,24 @@
                 <span class="freshness-badge ${profileClass}">${profileText}</span>
               </div>
               <div>
-                <div class="freshness-bar" title="Świeżynki: ${Math.round(freshPart)}% · Wykopaliska: ${Math.round(classicPart)}%">
-                  <span class="fresh-part" style="width:${freshPart}%"></span>
-                  <span class="classic-part" style="width:${classicPart}%"></span>
+                <div class="freshness-bar" title="${firstLabel}: ${Math.round(firstPart)}% · ${secondLabel}: ${Math.round(secondPart)}%">
+                  <span class="fresh-part" style="width:${firstPart}%"></span>
+                  <span class="classic-part" style="width:${secondPart}%"></span>
                 </div>
                 <div class="freshness-bar-labels">
-                  <span>🍿 Świeżynki: ${Math.round(freshPart)}% (${row.freshCount})</span>
-                  <span>🏛️ Wykopaliska: ${Math.round(classicPart)}% (${row.classicCount})</span>
+                  <span>${firstIcon} ${firstLabel}: ${Math.round(firstPart)}% (${row.freshCount})</span>
+                  <span>${secondIcon} ${secondLabel}: ${Math.round(secondPart)}% (${row.classicCount})</span>
                 </div>
               </div>
-              ${block("🍿 Świeżynki", "ostatnie 3 lata", row.freshAvg, row.freshTop)}
-              ${block("🏛️ Wykopaliska", "starsze niż 3 lata", row.classicAvg, row.classicTop)}
+              ${block(`${firstIcon} ${firstLabel}`, firstSubtitle, row.freshAvg, row.freshTop)}
+              ${block(`${secondIcon} ${secondLabel}`, secondSubtitle, row.classicAvg, row.classicTop)}
             </article>
           `;
         }).join("");
+        const hint = document.getElementById("freshness-hint");
+        if (hint) hint.textContent = isVotes
+          ? "profil uczestnika · mainstream vs nisza wg liczby ocen"
+          : "profil uczestnika · nowości vs klasyka wg roku premiery";
       }
 
       const PL_MONTHS = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
@@ -1992,18 +2107,117 @@
         return Math.round((current - previous) / 86400000);
       }
 
-      function renderChapters(stats) {
+      function chapterItemDate(item, users) {
+        return itemLastDateFor(item, users);
+      }
+
+      function chapterRate(item, users) {
+        const shared = sharedItemRate(item, users);
+        if (shared != null) return shared;
+        const rates = validRates(item, users);
+        return rates.length >= 2 ? mean(rates) : null;
+      }
+
+      function chapterDossierRows(items, users) {
+        return items.slice().sort((a, b) =>
+          String(chapterItemDate(b, users) || "").localeCompare(String(chapterItemDate(a, users) || ""))
+          || String(a.title).localeCompare(String(b.title), "pl")
+        ).map((item) => {
+          const rates = users.map((user) => {
+            const rate = item.by_user?.[user]?.rate;
+            return `<span class="dossier-rate" style="--rate-color:${userColor(user)}">${esc(user)} ${rate != null ? `${rate}★` : "—"}</span>`;
+          }).join("");
+          return `<div class="dossier-row"><span class="dossier-title">${titleAnchor(item)}${item.year ? ` (${item.year})` : ""}</span><span class="dossier-rates">${rates}</span></div>`;
+        }).join("");
+      }
+
+      function summarizeChapter(items, users, index = 0) {
+        const rates = items.map((item) => chapterRate(item, users)).filter((value) => value != null);
+        const best = rates.length
+          ? items.reduce((winner, item) => {
+              const rate = chapterRate(item, users);
+              return rate != null && (!winner || rate > winner.rate) ? { item, rate } : winner;
+            }, null)
+          : null;
+        const genreCounts = new Map();
+        items.forEach((item) => {
+          tagsOf(item, "genres").forEach((genre) => {
+            genreCounts.set(genre, (genreCounts.get(genre) || 0) + 1);
+          });
+        });
+        const dominant = Array.from(genreCounts.entries())
+          .sort((a, b) => (b[1] - a[1]) || a[0].localeCompare(b[0], "pl"))[0]?.[0] || null;
+        return {
+          index,
+          items,
+          count: items.length,
+          avg_rate: rates.length ? Math.round(mean(rates) * 100) / 100 : null,
+          dominant_genre: dominant,
+          best_title: best ? { ...best.item, avg_rate: Math.round(best.rate * 100) / 100 } : null,
+          dossierRows: chapterDossierRows(items, users),
+        };
+      }
+
+      function buildChapterGroups(items, users, gapSetting) {
+        const dated = items.map((item) => ({ item, date: chapterItemDate(item, users) }))
+          .filter((entry) => entry.date)
+          .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+        if (!dated.length) return [];
+        if (gapSetting === "quarter") {
+          const quarters = new Map();
+          dated.forEach((entry) => {
+            const month = Number(String(entry.date).slice(5, 7));
+            const key = `${String(entry.date).slice(0, 4)}-Q${Math.floor((month - 1) / 3) + 1}`;
+            if (!quarters.has(key)) quarters.set(key, []);
+            quarters.get(key).push(entry);
+          });
+          return Array.from(quarters.entries()).sort((a, b) => a[0].localeCompare(b[0])).map(([, entries]) => ({
+            items: entries.map((entry) => entry.item),
+            date_from: entries[0].date,
+            date_to: entries[entries.length - 1].date,
+          }));
+        }
+        const gap = Number(gapSetting) || 60;
+        const groups = [];
+        let current = [dated[0]];
+        for (const entry of dated.slice(1)) {
+          const previous = current[current.length - 1];
+          const days = breakDaysBetween(previous.date, entry.date);
+          if (days != null && days > gap) {
+            groups.push(current);
+            current = [entry];
+          } else {
+            current.push(entry);
+          }
+        }
+        groups.push(current);
+        return groups.map((entries) => ({
+          items: entries.map((entry) => entry.item),
+          date_from: entries[0].date,
+          date_to: entries[entries.length - 1].date,
+        }));
+      }
+
+      function renderChapters(stats, chapterUsers = null) {
         const container = document.getElementById("chapters-list");
         if (!container) return;
-        if (!stats.chapters.length) {
-          container.innerHTML = `<div class="empty">Brak datowanych seansów do zbudowania rozdziałów.</div>`;
-          return;
-        }
-        container.innerHTML = stats.chapters.map((chapter, index) => {
-          const previous = index > 0 ? stats.chapters[index - 1] : null;
-          const gapDays = previous ? breakDaysBetween(previous.date_to, chapter.date_from) : null;
-          const gapHtml = gapDays != null && gapDays > 0
-            ? `<div class="timeline-gap"><span>⏸ przerwa ${formatBreakLabel(gapDays)}</span></div>`
+        state.chapterStats = stats;
+        const users = chapterUsers && chapterUsers.length ? chapterUsers : (state.peopleUsers.length ? state.peopleUsers : selectedUsers());
+        state.chapterUsers = users;
+        const undated = (stats.items || []).filter((item) => !chapterItemDate(item, users));
+        const datedItems = (stats.items || []).filter((item) => chapterItemDate(item, users));
+        const groups = buildChapterGroups(stats.items || [], users, state.chapterGap);
+        const summary = document.getElementById("chapters-summary");
+        if (summary) summary.textContent = `${datedItems.length} na osi czasu · ${undated.length} bez daty`;
+        const chapterHtml = groups.map((group, index) => {
+          const chapter = summarizeChapter(group.items, users, index + 1);
+          const previous = index > 0 ? groups[index - 1] : null;
+          const gapDays = previous ? breakDaysBetween(previous.date_to, group.date_from) : null;
+          const gapHeight = gapDays != null && gapDays > 0
+            ? Math.max(28, Math.min(190, Math.round(Math.sqrt(gapDays) * 9)))
+            : 0;
+          const gapHtml = gapHeight
+            ? `<div class="timeline-gap" style="height:${gapHeight}px"><span>⏸ przerwa ${formatBreakLabel(gapDays)}</span></div>`
             : "";
           const best = chapter.best_title;
           const bestHtml = best
@@ -2012,8 +2226,8 @@
           return `
             ${gapHtml}
             <div class="chapter-entry">
-              <span class="chapter-date">${formatPlRange(chapter.date_from, chapter.date_to)}</span>
-              <article class="chapter-card">
+              <span class="chapter-date">${formatPlRange(group.date_from, group.date_to)}</span>
+              <article class="chapter-card" data-chapter-key="${index}" tabindex="0">
                 <div class="chapter-head">
                   <span class="chapter-title">Rozdział ${chapter.index}</span>
                   <span class="badge">${chapter.count} ${pluralPl(chapter.count, "tytuł", "tytuły", "tytułów")}</span>
@@ -2022,14 +2236,24 @@
                   ${chapter.dominant_genre ? `<span class="badge">🎭 ${esc(chapter.dominant_genre)}</span>` : ""}
                   <span>śr. ocena ekipy: ${fmtRate(chapter.avg_rate, 2)}</span>
                 </div>
-                <div class="chapter-hit">
-                  <span class="chapter-hit-label">Hit rozdziału</span>
-                  ${bestHtml}
-                </div>
+                <div class="chapter-hit"><span class="chapter-hit-label">Hit rozdziału</span>${bestHtml}</div>
+                <div class="chapter-dossier">${chapter.dossierRows}</div>
               </article>
             </div>
           `;
         }).join("");
+        const archive = undated.length ? summarizeChapter(undated, users) : null;
+        const archiveHtml = archive ? `
+          <div class="chapter-archive">
+            <div class="chapter-archive-head">🗄️ Archiwum bez daty seansu (${archive.count} ${pluralPl(archive.count, "tytuł", "tytuły", "tytułów")})</div>
+            <div class="chapter-meta">
+              ${archive.dominant_genre ? `<span class="badge">🎭 ${esc(archive.dominant_genre)}</span>` : ""}
+              <span>śr. ocena ekipy: ${fmtRate(archive.avg_rate, 2)}</span>
+            </div>
+            <div class="chapter-hit"><span class="chapter-hit-label">Hit archiwum</span>${archive.best_title ? titleAnchor(archive.best_title) : "—"}</div>
+          </div>
+        ` : "";
+        container.innerHTML = (groups.length ? chapterHtml : `<div class="empty">Brak datowanych seansów do zbudowania rozdziałów.</div>`) + archiveHtml;
       }
 
       function renderInlineUserMetrics(item, users, includeCrowd = false) {
@@ -2251,9 +2475,9 @@
         } else {
           topUsers = [lens];
         }
-        const mix = lens === "all" && topUsers.length > 1;
         const colors = topUsers.map((user) => userColor(user));
         const frequency = lens === "all" ? Math.max(0, ...users.map((user) => counts[user])) : (counts[lens] || 0);
+        const mix = lens === "all" && topUsers.length > 1 && frequency > 1;
         const intensity = maxFrequency ? Math.max(0, Math.min(1, frequency / maxFrequency)) : 0;
         const baseColor = colors.length ? (mix ? averageRgb(colors) : colors[0]) : "#3f3f46";
         const toneColor = intensity < 0.12 ? "#52525b" : baseColor;
@@ -2299,13 +2523,20 @@
         const points = [];
         for (let x = 30; x <= 970; x += 8) points.push(`${x} ${waveY(x).toFixed(2)}`);
         track.setAttribute("d", `M ${points.join(" L ")}`);
+        const bellyPath = (start, end) => {
+          const belly = [];
+          for (let x = start; x <= end; x += 8) belly.push(`${x} ${waveY(x).toFixed(2)}`);
+          return `M ${start} 210 L ${belly.join(" L ")} L ${end} 210 Z`;
+        };
+        document.getElementById("people-wave-belly-a").setAttribute("d", bellyPath(40, 370));
+        document.getElementById("people-wave-belly-b").setAttribute("d", bellyPath(590, 960));
 
         const roleDefs = [
           { key: "directors", label: "🎬 Reżyserzy" },
           { key: "actors", label: "🎭 Aktorzy" },
           { key: "all", label: "✦ Wszyscy" },
         ];
-        const roleXs = [140, 210, 280];
+        const roleXs = [110, 210, 310];
         document.getElementById("people-wave-ticks").innerHTML = Array.from({ length: 23 }, (_, index) => {
           const x = 50 + index * 40;
           const y = waveY(x);
@@ -2319,31 +2550,42 @@
             <g class="wave-node wave-node-role ${active ? "active" : ""}" data-people-role="${def.key}" transform="translate(${x} ${y})">
               <title>${esc(def.label)}</title>
               <circle r="${active ? 9 : 7}" fill="#18181b" stroke="${active ? "#fde68a" : "#d4a359"}"></circle>
-              <text y="27" text-anchor="middle">${esc(def.label)}</text>
+              <rect x="-47" y="8" width="94" height="23" rx="11"></rect>
+              <text y="24" text-anchor="middle" style="font-size:10px">${esc(def.label)}</text>
             </g>
           `;
         }).join("");
 
         const lensDefs = [
-          { key: "all", label: "✦ Wszyscy", color: "var(--amber)" },
+          { key: "all", label: "✦ Wszyscy (Mix)", color: "var(--amber)" },
           ...users.map((user) => ({ key: user, label: user, color: userColor(user) })),
         ];
         const lensXs = lensDefs.map((_, index) =>
           lensDefs.length === 1 ? 760 : 640 + (280 * index) / (lensDefs.length - 1)
         );
+        const lensPillWidth = lensDefs.length > 1
+          ? Math.max(46, Math.min(92, (280 / (lensDefs.length - 1)) - 2))
+          : 92;
         document.getElementById("people-wave-nodes-b").innerHTML = lensDefs.map((def, index) => {
           const x = lensXs[index];
           const y = waveY(x);
           const active = state.peopleLens === def.key;
-          const label = def.key === "all" ? def.label : (def.label.length > 9 ? `${def.label.slice(0, 8)}…` : def.label);
+          const fit = def.label.length > 7
+            ? `textLength="${Math.max(24, lensPillWidth - 8)}" lengthAdjust="spacingAndGlyphs"`
+            : "";
           return `
             <g class="wave-node wave-node-lens ${active ? "active" : ""}" data-people-lens="${esc(def.key)}" transform="translate(${x} ${y})">
               <title>${esc(def.label)}</title>
               <circle r="${active ? 9 : 7}" fill="${def.color}" stroke="${active ? "#fde68a" : "#18181b"}"></circle>
-              <text y="27" text-anchor="middle" style="fill:${def.color}">${esc(label)}</text>
+              <rect x="${-lensPillWidth / 2}" y="8" width="${lensPillWidth}" height="23" rx="11"></rect>
+              <text y="24" text-anchor="middle" ${fit} style="font-size:9px;fill:${def.color}">${esc(def.label)}</text>
             </g>
           `;
         }).join("");
+        const roleBelly = document.getElementById("people-wave-belly-a");
+        const lensBelly = document.getElementById("people-wave-belly-b");
+        if (roleBelly) roleBelly.style.fill = state.peopleRole === "actors" ? "rgba(56, 189, 248, 0.11)" : "rgba(212, 163, 89, 0.13)";
+        if (lensBelly) lensBelly.style.fill = state.peopleLens === "all" ? "rgba(245, 158, 11, 0.11)" : hexToRgba(userColor(state.peopleLens), 0.11);
 
         const roleIndex = Math.max(0, roleDefs.findIndex((def) => def.key === state.peopleRole));
         const lensIndex = Math.max(0, lensDefs.findIndex((def) => def.key === state.peopleLens));
@@ -2569,7 +2811,7 @@
             entry.max_rate = rates.length ? Math.max(...rates) : null;
             return entry;
           }).filter((entry) =>
-            entry.favorite || (entry.group_avg != null && entry.group_avg >= 7) || (entry.max_rate != null && entry.max_rate >= 8)
+            entry.favorite || (entry.group_avg != null && entry.group_avg >= 6.5)
           ).sort((a, b) =>
             ((b.group_avg ?? 0) - (a.group_avg ?? 0)) ||
             (b.recommend_count - a.recommend_count) ||
@@ -2577,7 +2819,7 @@
             ((b.rate || 0) - (a.rate || 0)) ||
             String(a.title).localeCompare(String(b.title), "pl")
           );
-          result[target] = list.slice(0, 6);
+          result[target] = list.slice(0, 15);
         });
         return result;
       }
@@ -2586,15 +2828,22 @@
         const container = document.getElementById("recommendations-grid");
         const recommendations = computeRecommendations(users);
         container.innerHTML = users.map((user, index) => `
-          <div>
-            <div class="section-title" style="font-size: 13px;">
-              <span style="color:${userColor(user)}">Dla ${esc(user)}</span>
+          <div class="rec-panel" style="--rec-color:${userColor(user)}">
+            <div class="rec-panel-head">
+              <span>Dla: ${esc(user)}</span>
+              <span class="hint">${(recommendations[user] || []).length} propozycji · przewiń lub najedź, aby zatrzymać</span>
             </div>
-            <div class="poster-grid" id="rec-grid-${index}"></div>
+            <div class="rec-track-wrap">
+              <div class="rec-track" id="rec-track-${index}"></div>
+            </div>
           </div>
         `).join("");
         users.forEach((user, index) => {
-          renderPosterCards(`rec-grid-${index}`, recommendations[user] || [], "rec", users);
+          renderPosterCards(`rec-track-${index}`, recommendations[user] || [], "rec", users);
+          const track = document.getElementById(`rec-track-${index}`);
+          if (track && (recommendations[user] || []).length > 1) {
+            track.innerHTML = track.innerHTML + track.innerHTML;
+          }
         });
       }
 
@@ -2820,7 +3069,7 @@
           if (key.startsWith("user:")) return row.by_user?.[key.slice(5)]?.rate ?? null;
           if (key === "type") return itemType(row);
           if (key === "date") return itemLastDateFor(row, users);
-          if (key === "avg_rate") return sharedItemRate(row, users);
+          if (key === "avg_rate") return groupMeanRate(row, users);
           if (key === "spread") return itemSpreadFor(row, users);
           return row[key];
         };
@@ -2859,7 +3108,7 @@
             const cinema = record.seen_in_cinema ? ` <span title="kino">🎟</span>` : "";
             return `<td class="num">${record.rate != null ? record.rate : "—"}${heart}${cinema}</td>`;
           }).join("");
-          const avg = sharedItemRate(item, users);
+          const avg = groupMeanRate(item, users);
           const spread = itemSpreadFor(item, users);
           return `
             <tr>
@@ -3017,61 +3266,116 @@
         });
 
 
-        // 3. You vs community & critics
+        // 3. "Hantelki na tle tłumu" — community/critics interval + participant points
         destroyChart("crowd");
-        const movieCrowd = stats.crowd.movies, seriesCrowd = stats.crowd.series;
+        const crowdTitles = stats.items
+          .filter((item) => item.community_rate != null && item.critics_rate != null)
+          .slice()
+          .sort((a, b) =>
+            (Math.abs(Number(b.community_rate) - Number(b.critics_rate)) - Math.abs(Number(a.community_rate) - Number(a.critics_rate)))
+            || String(a.title).localeCompare(String(b.title), "pl")
+          )
+          .slice(0, 12);
+        const crowdLabels = crowdTitles.map((item) => String(item.title).length > 34 ? `${String(item.title).slice(0, 33)}…` : item.title);
+        const crowdIntervals = crowdTitles.map((item) => [
+          Math.min(Number(item.community_rate), Number(item.critics_rate)),
+          Math.max(Number(item.community_rate), Number(item.critics_rate)),
+        ]);
+        const crowdMeans = crowdTitles.map((item) => {
+          const rates = validRates(item, users);
+          return rates.length >= 2 ? mean(rates) : null;
+        });
+        const crowdPointDataset = (label, color, values, radius = 6) => ({
+          type: "line",
+          label,
+          data: values,
+          showLine: false,
+          borderWidth: 0,
+          pointRadius: radius,
+          pointHoverRadius: 9,
+          pointHitRadius: 16,
+          backgroundColor: color,
+          borderColor: color,
+        });
         const crowdDatasets = [
           {
-            label: "Społeczność",
-            data: [movieCrowd.mean_community, seriesCrowd.mean_community],
-            backgroundColor: hexToRgba(COLOR_COMM, 0.22),
-            borderColor: hexToRgba(COLOR_COMM, 0.7),
+            type: "bar",
+            label: "Przedział Społeczność–Krytycy",
+            data: crowdIntervals,
+            backgroundColor: hexToRgba("#71717a", 0.22),
+            borderColor: hexToRgba("#a1a1aa", 0.55),
             borderWidth: 1,
             grouped: false,
-            order: 2,
-            barPercentage: 0.92,
-            categoryPercentage: 0.85,
-            borderRadius: 4,
-          },
-          {
-            label: "Krytycy",
-            data: [movieCrowd.mean_critics, seriesCrowd.mean_critics],
-            backgroundColor: hexToRgba(COLOR_CRIT, 0.22),
-            borderColor: hexToRgba(COLOR_CRIT, 0.7),
-            borderWidth: 1,
-            grouped: false,
-            order: 2,
-            barPercentage: 0.92,
-            categoryPercentage: 0.85,
-            borderRadius: 4,
-          },
-          ...users.map((user) => ({
-            label: user,
-            data: [movieCrowd.by_user[user]?.mean, seriesCrowd.by_user[user]?.mean],
-            backgroundColor: userColor(user),
-            grouped: true,
-            order: 1,
+            order: 4,
             barPercentage: 0.55,
-            borderRadius: 4,
-          })),
+            categoryPercentage: 0.85,
+            borderRadius: 5,
+          },
+          crowdPointDataset("Społeczność", COLOR_COMM, crowdTitles.map((item) => Number(item.community_rate)), 5),
+          crowdPointDataset("Krytycy", COLOR_CRIT, crowdTitles.map((item) => Number(item.critics_rate)), 5),
+          ...users.map((user) => crowdPointDataset(
+            user,
+            userColor(user),
+            crowdTitles.map((item) => item.by_user?.[user]?.rate ?? null),
+          )),
+          crowdPointDataset("Średnia ekipy", "#f59e0b", crowdMeans, 7),
         ];
         charts.crowd = new Chart(document.getElementById("crowd-chart"), {
           type: "bar",
-          data: { labels: ["Filmy", "Seriale"], datasets: crowdDatasets },
+          data: { labels: crowdLabels, datasets: crowdDatasets },
           options: {
+            indexAxis: "y",
             responsive: true,
             maintainAspectRatio: false,
             interaction: { mode: "index", intersect: false },
             hover: { mode: "index", intersect: false },
-            scales: { y: { min: 0, max: 10 } },
+            scales: {
+              x: { min: 1, max: 10, title: { display: true, text: "Ocena" } },
+              y: { ticks: { autoSkip: false, font: { size: 12, weight: "600" } }, grid: { display: false } },
+            },
             plugins: {
+              legend: { display: true, position: "bottom", labels: { boxWidth: 12 } },
               tooltip: {
                 mode: "index",
                 intersect: false,
-                bodySpacing: 4,
+                callbacks: {
+                  title: (context) => crowdTitles[context[0].dataIndex]?.title || "",
+                  label: (context) => {
+                    if (Array.isArray(context.raw)) return `${context.dataset.label}: ${context.raw[0].toFixed(1)}–${context.raw[1].toFixed(1)}`;
+                    return `${context.dataset.label}: ${fmtRate(context.raw, 2)}`;
+                  },
+                },
               },
             },
           },
+        });
+        document.getElementById("crowd-distance-pills").innerHTML = users.map((user) => {
+          const row = stats.crowd.overall.by_user[user] || {};
+          return `<div class="stat-pill"><strong style="color:${userColor(user)}">${esc(user)}:</strong> ${fmtSigned(row.vs_community)} pkt vs Społeczność · ${fmtSigned(row.vs_critics)} pkt vs Krytycy</div>`;
+        }).join("");
+        const crowdContrast = stats.items
+          .filter((item) => item.community_rate != null)
+          .map((item) => {
+            const rates = validRates(item, users);
+            const avg = rates.length >= 2 ? mean(rates) : null;
+            return { item, avg, community: Number(item.community_rate) };
+          })
+          .filter((entry) => entry.avg != null);
+        const underrated = crowdContrast
+          .filter((entry) => entry.avg >= 7 && entry.community < entry.avg)
+          .sort((a, b) => (b.avg - b.community) - (a.avg - a.community))
+          .slice(0, 3);
+        const overrated = crowdContrast
+          .filter((entry) => entry.community >= 7 && entry.avg < entry.community)
+          .sort((a, b) => (b.community - b.avg) - (a.community - a.avg))
+          .slice(0, 3);
+        renderMiniList("crowd-underrated-list", underrated.map((entry) => entry.item), (item) => {
+          const entry = underrated.find((row) => row.item === item);
+          return `Nasza: ${fmtRate(entry?.avg, 1)} · Społ: ${fmtRate(item.community_rate, 1)}`;
+        });
+        renderMiniList("crowd-overrated-list", overrated.map((entry) => entry.item), (item) => {
+          const entry = overrated.find((row) => row.item === item);
+          return `Nasza: ${fmtRate(entry?.avg, 1)} · Społ: ${fmtRate(item.community_rate, 1)}`;
         });
 
         // 4. Monthly activity with a smoothed trend line
@@ -3250,53 +3554,6 @@
           },
         });
 
-        // 8. Release years (horizontal, one bar per year)
-        destroyChart("years");
-        const yearsBox = document.getElementById("years-chart-box");
-        if (yearsBox) yearsBox.style.height = `${Math.max(300, Math.min(1500, stats.years.length * 28))}px`;
-        charts.years = new Chart(document.getElementById("years-chart"), {
-          type: "bar",
-          data: {
-            labels: stats.years.map((entry) => String(entry.year)),
-            datasets: [{
-              label: "Liczba tytułów",
-              data: stats.years.map((entry) => entry.count),
-              backgroundColor: hexToRgba("#d4a359", 0.78),
-              borderColor: "#d4a359",
-              borderWidth: 1,
-              borderRadius: 5,
-              barThickness: 14,
-            }],
-          },
-          options: {
-            indexAxis: "y",
-            responsive: true,
-            maintainAspectRatio: false,
-            interaction: { mode: "index", intersect: false },
-            plugins: {
-              legend: { display: false },
-              tooltip: {
-                callbacks: {
-                  label: (context) => {
-                    const entry = stats.years[context.dataIndex] || {};
-                    return `${entry.count} tyt. · śr. ${fmtRate(entry.avg_rate, 2)}`;
-                  },
-                },
-              },
-            },
-            scales: {
-              x: { beginAtZero: true, ticks: { precision: 0 } },
-              y: {
-                ticks: {
-                  autoSkip: false,
-                  font: { size: 13, weight: "700" },
-                  padding: 6,
-                },
-                grid: { display: false },
-              },
-            },
-          },
-        });
       }
 
 
@@ -3553,7 +3810,7 @@
           stats.recordMonth ? `Rekord: ${stats.recordMonth.month} (${stats.recordMonth.count})` : "";
 
         renderFreshness(users, stats);
-        renderChapters(stats);
+        renderChapters(stats, users);
         renderPairMatrix(stats, users);
 
         renderPeople(stats, users);
@@ -3742,6 +3999,41 @@
         if (!card) return;
         event.preventDefault();
         togglePersonDossier(card);
+      });
+
+      // Freshness, chapter and crowd controls
+      document.getElementById("freshness-mode-group").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-freshness-mode]");
+        if (!button) return;
+        state.freshnessMode = button.dataset.freshnessMode;
+        state.freshnessThreshold = state.freshnessMode === "votes" ? "5000" : "3";
+        if (state.freshnessStats) renderFreshness(selectedUsers(), state.freshnessStats);
+      });
+      document.getElementById("freshness-threshold-group").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-freshness-threshold]");
+        if (!button) return;
+        state.freshnessThreshold = button.dataset.freshnessThreshold;
+        if (state.freshnessStats) renderFreshness(selectedUsers(), state.freshnessStats);
+      });
+      document.getElementById("chapter-gap-group").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-chapter-gap]");
+        if (!button) return;
+        state.chapterGap = button.dataset.chapterGap;
+        document.querySelectorAll("#chapter-gap-group .btn").forEach((element) => element.classList.remove("active"));
+        button.classList.add("active");
+        if (state.chapterStats) renderChapters(state.chapterStats, state.chapterUsers);
+      });
+      document.getElementById("chapters-list").addEventListener("click", (event) => {
+        if (event.target.closest("a")) return;
+        const card = event.target.closest("[data-chapter-key]");
+        if (card) card.classList.toggle("expanded");
+      });
+      document.getElementById("chapters-list").addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        const card = event.target.closest("[data-chapter-key]");
+        if (!card) return;
+        event.preventDefault();
+        card.classList.toggle("expanded");
       });
 
       // Revolver controls

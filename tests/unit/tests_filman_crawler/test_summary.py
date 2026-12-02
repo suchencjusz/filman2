@@ -448,6 +448,7 @@ class TestSummaryService(unittest.TestCase):
             "duration": 120,
             "poster_url": "/00/01/02/3_1.$.jpg",
             "community_rate": 6.0,
+            "community_votes": 12345,
             "critics_rate": 5.5,
             "user_rate": 9,
             "user_comment": "Świetne",
@@ -560,6 +561,7 @@ class TestSummaryService(unittest.TestCase):
         self.assertEqual(dataset_ids, {1, 2, 4, 5})
         shared = next(item for item in dataset["items"] if item["id"] == 1)
         self.assertEqual(shared["tags"]["actors"], ["Aktor A"])
+        self.assertEqual(shared["community_votes"], 12345)
         self.assertTrue(shared["by_user"]["ania"]["seen_in_cinema"])
         self.assertEqual(shared["by_user"]["ania"]["comment"], "Świetne")
         self.assertEqual({item["id"] for item in dataset["watchlist"]}, {3, 6})
@@ -771,7 +773,7 @@ class TestSummaryExport(unittest.TestCase):
             self.assertIn("https://cdn.jsdelivr.net/npm/chart.js", html_content)
             self.assertIn("date-diff-group", html_content)
             self.assertIn("grouped: false", html_content)
-            self.assertIn("barPercentage: 0.92", html_content)
+            self.assertIn("barPercentage: 0.55", html_content)
             self.assertIn("flex-wrap: nowrap", html_content)
             self.assertIn("Warte nadrobienia", html_content)
             self.assertIn("team-bar", html_content)
@@ -814,7 +816,14 @@ class TestSummaryExport(unittest.TestCase):
             self.assertIn("data-collapse=\"titles\"", html_content)
             self.assertIn("pair-matrix", html_content)
             self.assertIn("freshness-grid", html_content)
-            self.assertIn("years-chart", html_content)
+            self.assertIn("Nowości vs Klasyka", html_content)
+            self.assertIn("Mainstream vs Nisza", html_content)
+            self.assertIn("chapter-gap-group", html_content)
+            self.assertIn("crowd-distance-pills", html_content)
+            self.assertIn("Przedział Społeczność–Krytycy", html_content)
+            self.assertIn("recommendations-stack", html_content)
+            self.assertNotIn("years-chart", html_content)
+            self.assertIn("community_votes", html_content)
             self.assertIn("indexAxis: \"y\"", html_content)
             self.assertIn("pointHitRadius: 16", html_content)
             self.assertIn('interaction: { mode: "index", intersect: false }', html_content)

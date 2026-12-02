@@ -360,8 +360,15 @@ def _ensure_base_media(
         poster_url=poster_url,
         metadata_updated_at=None,
     )
-    db.add(db_media)
-    db.flush()
+    try:
+        with db.begin_nested():
+            db.add(db_media)
+            db.flush()
+    except IntegrityError:
+        # Another crawler worker inserted the same media id concurrently.
+        db_media = get_media_by_id(db, id_media)
+        if db_media is None:
+            raise
     return db_media
 
 
