@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 import os
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from itertools import combinations
@@ -249,6 +249,7 @@ class WatchedItem:
     poster_url: str | None = None
     duration_minutes: int | None = None
     community_rate: float | None = None
+    community_votes: int | None = None
     critics_rate: float | None = None
     original_title: str | None = None
     end_year: int | None = None
@@ -585,6 +586,7 @@ def _export_items_to_normalized(export_payload: dict[str, Any]) -> list[dict[str
                     "original_title": item.get("original_title"),
                     "poster_url": build_poster_url(item.get("poster_url")),
                     "community_rate": _normalize_float_rate(item.get("community_rate")),
+                    "community_votes": _as_int(item.get("community_votes")),
                     "critics_rate": _normalize_float_rate(item.get("critics_rate")),
                     "duration_minutes": _as_int(
                         item.get("duration") if item.get("duration") is not None else item.get("duration_minutes")
@@ -620,6 +622,7 @@ def _export_watchlist_to_normalized(export_payload: dict[str, Any]) -> list[dict
                 "original_title": item.get("original_title"),
                 "poster_url": build_poster_url(item.get("poster_url")),
                 "community_rate": _normalize_float_rate(item.get("community_rate")),
+                "community_votes": _as_int(item.get("community_votes")),
                 "critics_rate": _normalize_float_rate(item.get("critics_rate")),
                 "duration_minutes": _as_int(item.get("duration")),
                 "tags": _default_tags(item.get("tags") or []),
@@ -684,7 +687,10 @@ def _build_group_context(
         }
 
 
-    # Recommendations per user: top 6 titles rated >= 8 or favorite=True by others that user hasn't seen
+    # Recommendations per user: titles the target has not seen yet that the
+    # remaining active participants watched and rated highly.  Candidates are
+    # ranked by the group's average rating first and by the number of people
+    # recommending the title second.
     recommendations: dict[str, list[dict[str, Any]]] = {}
     for target_user in users:
         seen_by_target = keys_by_user[target_user]
@@ -696,8 +702,9 @@ def _build_group_context(
                 key = (it["type"], it["id"])
                 if key in seen_by_target:
                     continue
-                is_strong = (it.get("rate") is not None and it["rate"] >= 8) or it.get("favorite")
-                if not is_strong:
+                rate = _normalize_rate(it.get("rate"))
+                favorite = bool(it.get("favorite"))
+                if rate is None and not favorite:
                     continue
                 if key not in candidates_map:
                     candidates_map[key] = {
@@ -708,25 +715,38 @@ def _build_group_context(
                         "poster_url": it["poster_url"],
                         "community_rate": it["community_rate"],
                         "critics_rate": it["critics_rate"],
-                        "rate": it["rate"],
-                        "favorite": it["favorite"],
-                        "recommended_by": [other_user],
+                        "duration_minutes": it.get("duration_minutes"),
+                        "rate": rate,
+                        "favorite": favorite,
+                        "recommended_by": [],
+                        "ratings": {},
                     }
-                else:
-                    existing = candidates_map[key]
-                    existing["recommended_by"].append(other_user)
-                    if it.get("favorite"):
-                        existing["favorite"] = True
-                    if it.get("rate") is not None and (existing["rate"] is None or it["rate"] > existing["rate"]):
-                        existing["rate"] = it["rate"]
+                existing = candidates_map[key]
+                existing["recommended_by"].append(other_user)
+                existing["ratings"][other_user] = rate
+                if favorite:
+                    existing["favorite"] = True
+                if rate is not None and (existing["rate"] is None or rate > existing["rate"]):
+                    existing["rate"] = rate
 
-        rec_list = list(candidates_map.values())
+        rec_list: list[dict[str, Any]] = []
+        for entry in candidates_map.values():
+            valid_rates = [float(rate) for rate in entry["ratings"].values() if rate is not None]
+            entry["group_avg"] = round(_mean(valid_rates), 2) if valid_rates else None
+            entry["recommend_count"] = len(entry["recommended_by"])
+            is_worth_watching = (
+                entry["favorite"]
+                or (entry["group_avg"] is not None and entry["group_avg"] >= 6.5)
+            )
+            if is_worth_watching:
+                rec_list.append(entry)
+
         rec_list.sort(
             key=lambda it: (
+                -(it["group_avg"] or 0.0),
+                -it["recommend_count"],
                 0 if it["favorite"] else 1,
-                -len(it["recommended_by"]),
                 -(it["rate"] or 0),
-                -(it["community_rate"] or 0.0),
                 it["title"],
             )
         )
@@ -763,6 +783,7 @@ def _intersect_group_items(
         year = next((r["year"] for r in records if r.get("year") is not None), None)
         poster_url = next((r["poster_url"] for r in records if r.get("poster_url")), None)
         comm_rate = next((r["community_rate"] for r in records if r.get("community_rate") is not None), None)
+        comm_votes = next((r.get("community_votes") for r in records if r.get("community_votes") is not None), None)
         crit_rate = next((r["critics_rate"] for r in records if r.get("critics_rate") is not None), None)
         duration = next((r.get("duration_minutes") for r in records if r.get("duration_minutes") is not None), None)
         end_year = next((r.get("end_year") for r in records if r.get("end_year") is not None), None)
@@ -799,6 +820,7 @@ def _intersect_group_items(
                 poster_url=poster_url,
                 duration_minutes=duration,
                 community_rate=comm_rate,
+                community_votes=_as_int(comm_votes),
                 critics_rate=crit_rate,
                 original_title=original_title,
                 end_year=end_year,
@@ -970,6 +992,7 @@ def _coerce_item(item: WatchedItem | WatchedPair, users: list[str]) -> WatchedIt
                 poster_url=item.poster_url,
                 duration_minutes=item.duration_minutes,
                 community_rate=item.community_rate,
+                community_votes=item.community_votes,
                 critics_rate=item.critics_rate,
                 original_title=item.original_title,
                 end_year=item.end_year,
@@ -1063,6 +1086,7 @@ def _item_to_dict(item: WatchedItem, users: list[str]) -> dict[str, Any]:
         "episodes_count": item.episodes_count,
         "seasons_count": item.seasons_count,
         "community_rate": _normalize_float_rate(item.community_rate),
+        "community_votes": _as_int(getattr(item, "community_votes", None)),
         "critics_rate": _normalize_float_rate(item.critics_rate),
         "tags": tags,
         "avg_rate": avg_rate,
@@ -1147,8 +1171,8 @@ def _compute_age_buckets(items: list[WatchedItem], users: list[str]) -> list[dic
 
 
 
-def _compute_chapters(dated_items: list[WatchedItem], users: list[str], gap_days: int = 30) -> list[dict[str, Any]]:
-    """Split chronological watch history into chapters whenever gap > 30 days."""
+def _compute_chapters(dated_items: list[WatchedItem], users: list[str], gap_days: int = 60) -> list[dict[str, Any]]:
+    """Split chronological watch history into chapters whenever gap > 60 days."""
     if not dated_items:
         return []
 
@@ -1165,13 +1189,20 @@ def _compute_chapters(dated_items: list[WatchedItem], users: list[str], gap_days
     for idx, ch_items in enumerate(groups, start=1):
         ch_rates: list[float] = []
         best_item: tuple[float, WatchedItem] | None = None
+        genre_counter: Counter[str] = Counter()
         for it in ch_items:
+            for genre in dict.fromkeys(_item_tags(it, "genres")):
+                genre_counter[genre] += 1
             u_rates = [it.by_user[u].rate for u in users if u in it.by_user and it.by_user[u].rate is not None]
             if len(u_rates) == len(users):
                 avg = _mean([float(r) for r in u_rates])  # type: ignore[arg-type]
                 ch_rates.append(avg)
                 if best_item is None or avg > best_item[0]:
                     best_item = (avg, it)
+
+        dominant_genre = None
+        if genre_counter:
+            dominant_genre = sorted(genre_counter.items(), key=lambda item: (-item[1], item[0].lower()))[0][0]
 
         chapters.append(
             {
@@ -1180,10 +1211,14 @@ def _compute_chapters(dated_items: list[WatchedItem], users: list[str], gap_days
                 "date_to": ch_items[-1].watch_date.isoformat() if ch_items[-1].watch_date else None,
                 "count": len(ch_items),
                 "avg_rate": round(_mean(ch_rates), 2) if ch_rates else None,
+                "dominant_genre": dominant_genre,
                 "best_title": (
                     {
+                        "id": best_item[1].media_id,
                         "title": best_item[1].title,
+                        "type": best_item[1].media_type,
                         "year": best_item[1].year,
+                        "poster_url": build_poster_url(best_item[1].poster_url),
                         "avg_rate": round(best_item[0], 2),
                     }
                     if best_item is not None
@@ -1192,6 +1227,76 @@ def _compute_chapters(dated_items: list[WatchedItem], users: list[str], gap_days
             }
         )
     return chapters
+
+
+def _compute_freshness(
+    items_by_user: dict[str, list[dict[str, Any]]] | None,
+    users: list[str],
+    reference_date: date | None = None,
+    fresh_years: int = 3,
+) -> dict[str, dict[str, Any]]:
+    """Split each participant's watch history into fresh (<= 3 years) and classic titles.
+
+    The age of a title is measured from its release year to the day the
+    participant watched it (falling back to the report reference date when a
+    watch date is missing).  The result powers the per-user "Świeżynki vs
+    Wykopaliska" comparison cards.
+    """
+    reference = reference_date or date.today()
+    result: dict[str, dict[str, Any]] = {}
+
+    for user in users:
+        fresh: list[dict[str, Any]] = []
+        classic: list[dict[str, Any]] = []
+        for item in (items_by_user or {}).get(user, []):
+            year = _as_int(item.get("year"))
+            if year is None:
+                continue
+            watched_on = _parse_date(item.get("watch_date") or item.get("date"))
+            reference_year = watched_on.year if watched_on is not None else reference.year
+            age = max(0, reference_year - year)
+            rate = _normalize_rate(item.get("rate"))
+            entry = {
+                "id": item.get("id"),
+                "title": item.get("title") or "(brak tytułu)",
+                "type": item.get("type", "movie"),
+                "year": year,
+                "rate": rate,
+                "poster_url": build_poster_url(item.get("poster_url")),
+            }
+            if age <= fresh_years:
+                fresh.append(entry)
+            else:
+                classic.append(entry)
+
+        def _top_rated(entries: list[dict[str, Any]], limit: int = 3) -> list[dict[str, Any]]:
+            ordered = sorted(
+                entries,
+                key=lambda entry: (
+                    -(entry["rate"] if entry["rate"] is not None else -1),
+                    entry["title"].lower(),
+                ),
+            )
+            return ordered[:limit]
+
+        def _avg(entries: list[dict[str, Any]]) -> float | None:
+            rates = [float(entry["rate"]) for entry in entries if entry["rate"] is not None]
+            return round(_mean(rates), 2) if rates else None
+
+        total = len(fresh) + len(classic)
+        result[user] = {
+            "fresh_count": len(fresh),
+            "classic_count": len(classic),
+            "total": total,
+            "fresh_avg": _avg(fresh),
+            "classic_avg": _avg(classic),
+            "fresh_ratio_pct": round((len(fresh) / total) * 100.0, 1) if total else 0.0,
+            "fresh_top": _top_rated(fresh),
+            "classic_top": _top_rated(classic),
+            "fresh_years": fresh_years,
+        }
+
+    return result
 
 
 def _rank_tag_stats(
@@ -1380,6 +1485,7 @@ def _build_dataset(
                 "original_title": item.get("original_title"),
                 "poster_url": item.get("poster_url"),
                 "community_rate": item.get("community_rate"),
+                "community_votes": item.get("community_votes"),
                 "critics_rate": item.get("critics_rate"),
                 "duration_minutes": item.get("duration_minutes"),
                 "episodes_count": item.get("episodes_count"),
@@ -1389,7 +1495,7 @@ def _build_dataset(
             }
             merged[key] = entry
         else:
-            for field in ("year", "end_year", "poster_url", "community_rate", "critics_rate", "duration_minutes"):
+            for field in ("year", "end_year", "poster_url", "community_rate", "community_votes", "critics_rate", "duration_minutes"):
                 if entry.get(field) is None and item.get(field) is not None:
                     entry[field] = item.get(field)
 
@@ -1428,6 +1534,7 @@ def _build_dataset(
                     "year": item.get("year"),
                     "poster_url": item.get("poster_url"),
                     "community_rate": item.get("community_rate"),
+                    "community_votes": item.get("community_votes"),
                     "critics_rate": item.get("critics_rate"),
                     "tags": _default_tags(item.get("tags")),
                     "users": [],
@@ -1644,11 +1751,7 @@ def compute_summary(
     )
 
     # Eras, Decades & Age buckets
-    years = [p.year for p in filtered if p.year is not None]
-    avg_year = round(_mean([float(y) for y in years]), 1) if years else None
     with_year = [p for p in filtered if p.year is not None]
-    oldest_pair = min(with_year, key=lambda p: (p.year, p.title)) if with_year else None  # type: ignore[arg-type]
-    newest_pair = max(with_year, key=lambda p: (p.year, p.title)) if with_year else None  # type: ignore[arg-type]
 
     decade_acc: dict[int, list[WatchedItem]] = defaultdict(list)
     for p in with_year:
@@ -1705,7 +1808,7 @@ def compute_summary(
                 (unique_dates[i] - unique_dates[i - 1]).days for i in range(1, len(unique_dates))
             )
 
-    chapters = _compute_chapters(dated, users, gap_days=30)
+    chapters = _compute_chapters(dated, users, gap_days=60)
 
     all_titles = sorted(
         all_title_dicts,
@@ -1796,6 +1899,7 @@ def compute_summary(
     countries = {"most_watched": countries_most[:12], "best_rated": countries_best[:12]}
     cinema = _compute_cinema(all_titles, users)
     watchlist = _compute_watchlist(users, watchlist_by_user)
+    freshness = _compute_freshness(items_by_user, users, reference_date=reference_date)
 
     dataset = _build_dataset(users, items_by_user, watchlist_by_user, filtered)
     dataset_awards = [item for item in dataset["items"] if _item_tags(item, "awards")]
@@ -1808,6 +1912,7 @@ def compute_summary(
             "date_from": start_dt.isoformat() if start_dt else None,
             "date_to": end_dt.isoformat() if end_dt else None,
             "generated_at": datetime.now().isoformat(timespec="seconds"),
+            "report_version": "1.2.1",
         },
         "basics": {
             "total_count": len(filtered),
@@ -1856,15 +1961,9 @@ def compute_summary(
         "cinema": cinema,
         "watchlist": watchlist,
         "genres_and_eras": {
-            "avg_year": avg_year,
-            "oldest_title": (
-                {"title": oldest_pair.title, "year": oldest_pair.year} if oldest_pair else None
-            ),
-            "newest_title": (
-                {"title": newest_pair.title, "year": newest_pair.year} if newest_pair else None
-            ),
             "decades": decades,
             "age_buckets": age_buckets,
+            "freshness": freshness,
         },
         "dynamics": {
             "monthly": monthly,

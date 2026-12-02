@@ -5,9 +5,13 @@ import asyncio
 import io
 import json
 import csv
+import random
+import time
+import uuid
 import hikari
 import lightbulb
 
+from filman_discord.utils import watchlist_pick_logic
 from filman_discord.utils.filmweb_last10_logic import last10, last_n_media
 from filman_discord.utils.filmweb_w2s_logic import MediaType, process_media
 from filman_discord.utils.star_counter import star_emoji_counter
@@ -931,5 +935,441 @@ async def summary_subcommand(
     )
 
 
+# Local ``/filmweb pick`` sessions.  Everything is resolved against the local
+# database API; Filmweb itself is never queried by this command.
+_WATCHLIST_PICK_SESSIONS: dict[str, dict] = {}
+_WATCHLIST_PICK_TTL_SECONDS = 3600
+
+
+def _cleanup_pick_sessions() -> None:
+    now = time.time()
+    for session_id, session in list(_WATCHLIST_PICK_SESSIONS.items()):
+        if now - session.get("created_at", 0) > _WATCHLIST_PICK_TTL_SECONDS:
+            _WATCHLIST_PICK_SESSIONS.pop(session_id, None)
+
+
+def _truncate(value: object, limit: int) -> str:
+    text = str(value or "")
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+async def _fetch_local_mappings(client_session) -> list[dict]:
+    if client_session is None:
+        raise watchlist_pick_logic.WatchlistPickError("Brak połączenia z lokalnym API.")
+    async with client_session.get("http://filman_server:8000/filmweb/user/mappings") as resp:
+        if not resp.ok:
+            raise watchlist_pick_logic.WatchlistPickError(
+                f"Nie udało się pobrać listy użytkowników (HTTP {resp.status})."
+            )
+        data = await resp.json()
+        return data if isinstance(data, list) else []
+
+
+async def _fetch_local_genres(client_session) -> list[str]:
+    if client_session is None:
+        return list(watchlist_pick_logic.COMMON_GENRES)
+    try:
+        async with client_session.get("http://filman_server:8000/filmweb/genres") as resp:
+            if not resp.ok:
+                return list(watchlist_pick_logic.COMMON_GENRES)
+            data = await resp.json()
+            return [str(value) for value in data] if isinstance(data, list) else []
+    except Exception:
+        return list(watchlist_pick_logic.COMMON_GENRES)
+
+
+async def _fetch_participant_local(client_session, mapping: dict):
+    """Load one participant's watchlist from the local server API."""
+    login = str(mapping.get("filmweb_id") or "")
+    discord_id = mapping.get("discord_id")
+    params: dict[str, object] = {"discord_id": discord_id} if discord_id else {"filmweb_id": login}
+    async with client_session.get(
+        "http://filman_server:8000/filmweb/user/watched/export", params=params
+    ) as resp:
+        if resp.ok:
+            payload = await resp.json()
+            return watchlist_pick_logic.watchlist_from_export(
+                payload,
+                login=login,
+                discord_id=discord_id,
+            )
+        if resp.status != 404:
+            raise watchlist_pick_logic.WatchlistPickError(
+                f"Nie udało się pobrać watchlisty {login} (HTTP {resp.status})."
+            )
+
+    # A user without watched titles still may have a watchlist worth drawing from.
+    async with client_session.get(f"http://filman_server:8000/filmweb/watchlist/{login}") as resp:
+        if resp.ok:
+            rows = await resp.json()
+            return watchlist_pick_logic.watchlist_from_watchlist_rows(
+                rows if isinstance(rows, list) else [],
+                login=login,
+                discord_id=discord_id,
+            )
+        if resp.status == 404:
+            return watchlist_pick_logic.ParticipantWatchlist(
+                login=login,
+                discord_id=discord_id,
+            )
+        raise watchlist_pick_logic.WatchlistPickError(
+            f"Nie udało się pobrać watchlisty {login} (HTTP {resp.status})."
+        )
+
+
+def _format_duration(minutes: int | None) -> str:
+    if not minutes:
+        return ""
+    hours, mins = divmod(int(minutes), 60)
+    if hours and mins:
+        return f"{hours} h {mins} min"
+    return f"{hours} h" if hours else f"{mins} min"
+
+
+def _pick_header_embed(session: dict) -> hikari.Embed:
+    participants = session.get("participants") or []
+    labels = " · ".join(str(participant.get("login", "?")) for participant in participants)
+    filters = []
+    if session.get("typ") and str(session["typ"]).casefold() not in {"wszystkie", "wszystko", "all"}:
+        filters.append(str(session["typ"]))
+    genres = session.get("genres") or ([session["gatunek"]] if session.get("gatunek") else [])
+    if genres:
+        filters.append(f"gatunki: {', '.join(genres)}")
+    if session.get("max_czas_min"):
+        filters.append(f"do {session['max_czas_min']} min")
+    filters.append(f"min. osób: {session.get('required', len(participants))}/{len(participants)}")
+    embed = hikari.Embed(
+        title="🎬 Watchlist pick",
+        description=(
+            f"**Ekipa:** {labels}\n"
+            f"**Filtry:** {' · '.join(filters) or 'brak'}\n"
+            f"*Dane wyłącznie z lokalnej bazy — bez odpytywania Filmwebu.*"
+        ),
+        colour=0xFFC200,
+        timestamp=datetime.now().astimezone(),
+    )
+    if not (session.get("picks") or []):
+        embed.add_field(
+            name="Brak kandydatów",
+            value="Dodaj tytuły do watchlisty, poluzuj `min_osob` lub usuń część filtrów.",
+            inline=False,
+        )
+    embed.set_footer(text=f"Requested by {session.get('author_name', 'autor')}")
+    return embed
+
+
+def _pick_movie_embed(pick, index: int) -> hikari.Embed:
+    meta = ["Serial" if pick.media_type == "series" else "Film"]
+    if pick.year:
+        meta.append(str(pick.year))
+    duration = _format_duration(pick.duration_minutes)
+    if duration:
+        meta.append(duration)
+    if pick.genres:
+        meta.append(", ".join(pick.genres[:4]))
+    holders = " · ".join(
+        f"{login} {('★' * priority) if priority else '—'}" for login, priority in pick.users
+    )
+    embed = hikari.Embed(
+        title=_truncate(pick.title, 240),
+        url=pick.url,
+        description=_truncate(pick.synopsis, 195) if pick.synopsis else hikari.UNDEFINED,
+        colour=0xFFC200,
+        timestamp=datetime.now().astimezone(),
+    )
+    embed.add_field(name="Metadane", value=" · ".join(meta), inline=False)
+    embed.add_field(
+        name="Pokrycie",
+        value=f"👥 **{pick.coverage_text}** · priorytet śr. **{pick.priority_avg:.2f}**\nMa: {holders}"[:1024],
+        inline=False,
+    )
+    if pick.poster_url:
+        embed.set_thumbnail(pick.poster_url)
+    embed.set_footer(text=f"Propozycja {index + 1}/3")
+    return embed
+
+
+def _pick_embeds(session: dict) -> list[hikari.Embed]:
+    picks = session.get("picks") or []
+    embeds = [_pick_header_embed(session)]
+    for index, pick in enumerate(picks[:3]):
+        embeds.append(_pick_movie_embed(pick, index))
+    return embeds
+
+
+def _pick_components(rest, session_id: str, session: dict) -> list:
+    selected_genres = {str(genre).casefold() for genre in (session.get("genres") or [])}
+    options = list(session.get("genre_options") or watchlist_pick_logic.COMMON_GENRES)[:25]
+    select_row = rest.build_message_action_row()
+    menu = hikari.impl.TextSelectMenuBuilder(
+        custom_id=f"wlpick:genres:{session_id}",
+        placeholder="Filtruj gatunki (0–5)",
+        min_values=0,
+        max_values=min(5, max(1, len(options))),
+    )
+    for genre in options:
+        menu.add_option(
+            str(genre)[:100],
+            str(genre)[:100],
+            is_default=str(genre).casefold() in selected_genres,
+        )
+    select_row.add_component(menu)
+    button_row = rest.build_message_action_row()
+    button_row.add_interactive_button(
+        hikari.ButtonStyle.PRIMARY,
+        f"wlpick:reroll:{session_id}",
+        label="🎲 Losuj inne 3",
+    )
+    return [select_row, button_row]
+
+
+def _build_pick_view(rest, session_id: str, session: dict):
+    return _pick_embeds(session), _pick_components(rest, session_id, session)
+
+
+@tracker_group.child
+@lightbulb.option(
+    "max_czas_min",
+    "Maksymalny czas trwania w minutach, np. 120 (opcjonalnie)",
+    type=int,
+    required=False,
+    min_value=15,
+    max_value=600,
+)
+@lightbulb.option(
+    "gatunek",
+    "Gatunki po przecinku, np. Dramat, Sci-Fi (opcjonalnie)",
+    type=str,
+    required=False,
+    autocomplete=True,
+)
+@lightbulb.option(
+    "typ",
+    "Film, serial czy wszystko naraz (domyślnie: wszystko)",
+    type=str,
+    required=False,
+    choices=["Wszystkie", "Filmy", "Seriale"],
+    default="Wszystkie",
+)
+@lightbulb.option(
+    "min_osob",
+    "U ilu osób tytuł musi być na liście (np. 3 z 4). Puste = u wszystkich",
+    type=int,
+    required=False,
+    min_value=1,
+    max_value=5,
+)
+@lightbulb.option(
+    "user_4",
+    "Znajomy do seansu (opcjonalnie — Ty jesteś dodany automatycznie)",
+    type=str,
+    required=False,
+    autocomplete=True,
+)
+@lightbulb.option(
+    "user_3",
+    "Znajomy do seansu (opcjonalnie — Ty jesteś dodany automatycznie)",
+    type=str,
+    required=False,
+    autocomplete=True,
+)
+@lightbulb.option(
+    "user_2",
+    "Znajomy do seansu (opcjonalnie — Ty jesteś dodany automatycznie)",
+    type=str,
+    required=False,
+    autocomplete=True,
+)
+@lightbulb.option(
+    "user_1",
+    "Znajomy do seansu (opcjonalnie — Ty jesteś dodany automatycznie)",
+    type=str,
+    required=False,
+    autocomplete=True,
+)
+@lightbulb.command(
+    "pick",
+    "wylosuj film lub serial z lokalnej watchlisty ekipy",
+    pass_options=True,
+)
+@lightbulb.implements(lightbulb.SlashSubCommand)
+async def pick_subcommand(
+    ctx: lightbulb.SlashContext,
+    user_1: str | None = None,
+    user_2: str | None = None,
+    user_3: str | None = None,
+    user_4: str | None = None,
+    min_osob: int | None = None,
+    typ: str | None = None,
+    gatunek: str | None = None,
+    max_czas_min: int | None = None,
+) -> None:
+    """Draw shared watchlist propositions from the local database only."""
+    _cleanup_pick_sessions()
+    client_session = getattr(getattr(ctx.bot, "d", None), "client_session", None)
+    try:
+        mappings = await _fetch_local_mappings(client_session)
+        participants = watchlist_pick_logic.resolve_participants(
+            ctx.author.id,
+            [user_1, user_2, user_3, user_4],
+            mappings,
+        )
+    except watchlist_pick_logic.WatchlistPickError as exc:
+        await ctx.respond(str(exc), flags=hikari.MessageFlag.EPHEMERAL)
+        return
+
+    participant_watchlists = []
+    try:
+        for mapping in participants:
+            participant_watchlists.append(await _fetch_participant_local(client_session, mapping))
+    except watchlist_pick_logic.WatchlistPickError as exc:
+        await ctx.respond(str(exc), flags=hikari.MessageFlag.EPHEMERAL)
+        return
+
+    required = watchlist_pick_logic.required_coverage(min_osob, len(participants))
+    selected_genres = list(watchlist_pick_logic.parse_genre_filter(gatunek))
+    genre_options = await _fetch_local_genres(client_session)
+    session_data = {
+        "author_id": ctx.author.id,
+        "author_name": getattr(ctx.author, "username", str(ctx.author.id)),
+        "participants": [
+            {"login": mapping.get("filmweb_id"), "discord_id": mapping.get("discord_id")}
+            for mapping in participants
+        ],
+        "participant_watchlists": participant_watchlists,
+        "min_osob": min_osob,
+        "typ": typ,
+        "gatunek": gatunek,
+        "genres": selected_genres,
+        "genre_options": genre_options or list(watchlist_pick_logic.COMMON_GENRES),
+        "max_czas_min": max_czas_min,
+        "required": required,
+        "votes": {},
+        "created_at": time.time(),
+    }
+    picks = watchlist_pick_logic.pick_candidates(
+        participant_watchlists,
+        min_osob=min_osob,
+        typ=typ,
+        gatunek=gatunek,
+        max_czas_min=max_czas_min,
+        limit=3,
+    )
+    session_data["picks"] = picks
+    session_id = uuid.uuid4().hex
+    _WATCHLIST_PICK_SESSIONS[session_id] = session_data
+    embeds, components = _build_pick_view(ctx.bot.rest, session_id, session_data)
+    await ctx.respond(embeds=embeds, components=components)
+
+
+def _interaction_client_session(interaction):
+    app = getattr(interaction, "app", None)
+    app_data = getattr(app, "d", None)
+    return getattr(app_data, "client_session", None)
+
+
+@pick_subcommand.autocomplete("user_1", "user_2", "user_3", "user_4")
+async def _pick_user_autocomplete(option, interaction):
+    try:
+        mappings = await _fetch_local_mappings(_interaction_client_session(interaction))
+    except Exception:
+        return []
+    choices = watchlist_pick_logic.build_user_autocomplete(mappings, str(option.value or ""))
+    return [
+        hikari.impl.AutocompleteChoiceBuilder(name=choice["name"], value=choice["value"])
+        for choice in choices
+    ]
+
+
+@pick_subcommand.autocomplete("gatunek")
+async def _pick_genre_autocomplete(option, interaction):
+    genres = await _fetch_local_genres(_interaction_client_session(interaction))
+    choices = watchlist_pick_logic.build_genre_autocomplete(genres, str(option.value or ""))
+    return [
+        hikari.impl.AutocompleteChoiceBuilder(name=choice["name"], value=choice["value"])
+        for choice in choices
+    ]
+
+
+async def _respond_component_error(interaction, message: str) -> None:
+    await interaction.create_initial_response(
+        hikari.ResponseType.MESSAGE_CREATE,
+        content=message,
+        flags=hikari.MessageFlag.EPHEMERAL,
+    )
+
+
+async def _update_pick_message(interaction, session_id: str, session: dict) -> None:
+    embeds, components = _build_pick_view(interaction.app.rest, session_id, session)
+    await interaction.create_initial_response(
+        hikari.ResponseType.MESSAGE_UPDATE,
+        embeds=embeds,
+        components=components,
+    )
+
+
+async def _handle_watchlist_pick_component(event: hikari.InteractionCreateEvent) -> None:
+    interaction = event.interaction
+    if not isinstance(interaction, hikari.ComponentInteraction):
+        return
+    parts = str(interaction.custom_id or "").split(":")
+    if len(parts) < 3 or parts[0] != "wlpick":
+        return
+
+    _cleanup_pick_sessions()
+    kind, session_id = parts[1], parts[2]
+    session = _WATCHLIST_PICK_SESSIONS.get(session_id)
+    if session is None:
+        await _respond_component_error(interaction, "Ta sesja losowania wygasła — uruchom `/filmweb pick` ponownie.")
+        return
+
+    if kind == "genres":
+        session["genres"] = [str(value) for value in (interaction.values or [])]
+        session["gatunek"] = ", ".join(session["genres"])
+        picks = watchlist_pick_logic.pick_candidates(
+            session.get("participant_watchlists") or [],
+            min_osob=session.get("min_osob"),
+            typ=session.get("typ"),
+            gatunek=session.get("gatunek"),
+            max_czas_min=session.get("max_czas_min"),
+            limit=3,
+            rng=random.Random(),
+        )
+        session["picks"] = picks
+        await _update_pick_message(interaction, session_id, session)
+        return
+
+    if kind == "reroll":
+        if interaction.user.id != session.get("author_id"):
+            await _respond_component_error(interaction, "Tylko autor komendy może wylosować inne propozycje.")
+            return
+        current_ids = [pick.id for pick in session.get("picks") or []]
+        genre_filter = ", ".join(session.get("genres") or []) or session.get("gatunek")
+        picks = watchlist_pick_logic.pick_candidates(
+            session.get("participant_watchlists") or [],
+            min_osob=session.get("min_osob"),
+            typ=session.get("typ"),
+            gatunek=genre_filter,
+            max_czas_min=session.get("max_czas_min"),
+            limit=3,
+            rng=random.Random(),
+            exclude_ids=current_ids,
+        )
+        if not picks:
+            picks = watchlist_pick_logic.pick_candidates(
+                session.get("participant_watchlists") or [],
+                min_osob=session.get("min_osob"),
+                typ=session.get("typ"),
+                gatunek=genre_filter,
+                max_czas_min=session.get("max_czas_min"),
+                limit=3,
+                rng=random.Random(),
+            )
+        session["picks"] = picks
+        session["votes"] = {}
+        await _update_pick_message(interaction, session_id, session)
+
+
 def load(bot: lightbulb.BotApp) -> None:
     bot.add_plugin(tracker_plugin)
+    bot.subscribe(hikari.InteractionCreateEvent, _handle_watchlist_pick_component)
