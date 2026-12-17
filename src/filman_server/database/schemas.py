@@ -44,6 +44,15 @@ class FilmWebUserMappingCreate(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class FilmWebUserMappingPublic(BaseModel):
+    """Mapping exposed to local Discord autocomplete helpers."""
+
+    user_id: int
+    discord_id: int | None = None
+    filmweb_id: str
+    model_config = ConfigDict(from_attributes=True)
+
+
 # class UserPreferencesCreate(BaseModel):
 #     discord_color: str
 

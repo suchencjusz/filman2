@@ -24,7 +24,7 @@ async def info_basic_command(ctx: lightbulb.SlashContext) -> None:
 
     embed.add_field(
         name="Wersja i ostatnia aktualizacja",
-        value="`1.2.0` - `2026-11-30`",
+        value="`1.2.1` - `2026-12-17`",
     )
 
     embed.add_field(
@@ -44,12 +44,11 @@ async def info_basic_command(ctx: lightbulb.SlashContext) -> None:
     )
 
     embed.add_field(
-        name="🆕 Ostatnie zmiany (1.2.0)",
+        name="🆕 Ostatnie zmiany (1.2.1)",
         value=(
-            "• interaktywny raport HTML z wykresami gatunków, krajów i aktywności\n"
-            "• sekcja „Pojedynek opinii” i wspólna watchlista z sortowaniem oraz filtrem lat\n"
-            "• obsługa 3–5 użytkowników w jednym raporcie\n"
-            "• zoptymalizowany harmonogram scrapowania i natychmiastowe kolejkowanie metadanych"
+            "• nowy układ raportu: historia „razem / osobno”, roczniki z różnicami gustów\n"
+            "• czytelniejsze wykresy i szybsze przewijanie „Warte nadrobienia”\n"
+            "• ulepszone kadrowanie plakatów w obrazku PNG"
         ),
         inline=False,
     )

@@ -10,8 +10,8 @@ from pathlib import Path
 
 from PIL import Image
 
-from filman_crawler.summary_export import export_summary
-from filman_crawler.summary_service import (
+from filman_reports.summary_export import _plural_pl, export_png, export_summary
+from filman_reports.summary_service import (
     UserWatchEntry,
     WatchedItem,
     WatchedPair,
@@ -132,8 +132,6 @@ class TestSummaryService(unittest.TestCase):
         self.assertEqual(summary["ratings"]["agreement_pct"], 0.0)
         self.assertIsNone(summary["ratings"]["pearson_r"])
         self.assertEqual(summary["ratings"]["bias"]["harsher_by"], 0.0)
-        self.assertEqual(summary["dynamics"]["longest_gap_days"], 0)
-        self.assertEqual(summary["dynamics"]["chapters"], [])
         self.assertEqual(summary["titles"], [])
 
     def test_pearson_bias_quadrants_and_dynamics(self):
@@ -175,13 +173,6 @@ class TestSummaryService(unittest.TestCase):
             summary["extremes"]["biggest_disagreements_3"][0]["title"], "Kontrowersyjny Serial"
         )
 
-        # Longest gap: 2026-01-20 -> 2026-02-15 = 26 days (all within 30 days -> 1 chapter)
-        self.assertEqual(summary["dynamics"]["longest_gap_days"], 26)
-        self.assertEqual(len(summary["dynamics"]["monthly"]), 2)
-        self.assertEqual(len(summary["dynamics"]["chapters"]), 1)
-        self.assertEqual(summary["dynamics"]["chapters"][0]["count"], 4)
-        self.assertEqual(summary["genres_and_eras"]["oldest_title"]["year"], 1999)
-        self.assertEqual(summary["genres_and_eras"]["newest_title"]["year"], 2023)
 
     def test_pearson_zero_variance_returns_none(self):
         pairs = [
@@ -345,8 +336,11 @@ class TestSummaryService(unittest.TestCase):
             )
             recs_for_b = summary["recommendations"]["janek"]
             self.assertEqual([r["title"] for r in recs_for_b], ["Solo Ani Hit"])
+            self.assertEqual(recs_for_b[0]["group_avg"], 9.0)
+            self.assertEqual(recs_for_b[0]["recommend_count"], 1)
+            self.assertIn("ratings", recs_for_b[0])
 
-    def test_three_users_group_chapters_age_buckets_and_max_days_diff(self):
+    def test_three_users_group_and_max_days_diff(self):
         with tempfile.TemporaryDirectory() as tmp:
             db_path = Path(tmp) / "test3.db"
             conn = sqlite3.connect(db_path)
@@ -401,17 +395,10 @@ class TestSummaryService(unittest.TestCase):
             self.assertEqual(summary["favorites"]["shared_count"], 1)
             self.assertEqual(summary["favorites"]["any_count"], 2)
 
-            # Age buckets
-            buckets = {b["label"]: b["count"] for b in summary["genres_and_eras"]["age_buckets"]}
-            self.assertEqual(buckets["0–1 lat"], 1)
-            self.assertEqual(buckets["16+ lat"], 1)
-
-            # Chapters: 2026-01-01 and 2026-03-11 (> 30 days gap -> 2 chapters)
-            self.assertEqual(len(summary["dynamics"]["chapters"]), 2)
-            self.assertEqual(summary["dynamics"]["chapters"][0]["best_title"]["title"], "Świeżynka")
-
             # Recommendations for piotr should include "Dla Piotra"
             self.assertEqual([r["title"] for r in summary["recommendations"]["piotr"]], ["Dla Piotra"])
+            self.assertEqual(summary["recommendations"]["piotr"][0]["group_avg"], 8.5)
+            self.assertEqual(summary["recommendations"]["piotr"][0]["recommend_count"], 2)
 
     def test_pairs_from_exports_and_group_from_exports(self):
         exp_a = {
@@ -444,6 +431,7 @@ class TestSummaryService(unittest.TestCase):
             "duration": 120,
             "poster_url": "/00/01/02/3_1.$.jpg",
             "community_rate": 6.0,
+            "community_votes": 12345,
             "critics_rate": 5.5,
             "user_rate": 9,
             "user_comment": "Świetne",
@@ -556,6 +544,7 @@ class TestSummaryService(unittest.TestCase):
         self.assertEqual(dataset_ids, {1, 2, 4, 5})
         shared = next(item for item in dataset["items"] if item["id"] == 1)
         self.assertEqual(shared["tags"]["actors"], ["Aktor A"])
+        self.assertEqual(shared["community_votes"], 12345)
         self.assertTrue(shared["by_user"]["ania"]["seen_in_cinema"])
         self.assertEqual(shared["by_user"]["ania"]["comment"], "Świetne")
         self.assertEqual({item["id"] for item in dataset["watchlist"]}, {3, 6})
@@ -767,27 +756,92 @@ class TestSummaryExport(unittest.TestCase):
             self.assertIn("https://cdn.jsdelivr.net/npm/chart.js", html_content)
             self.assertIn("date-diff-group", html_content)
             self.assertIn("grouped: false", html_content)
-            self.assertIn("barPercentage: 0.92", html_content)
+            self.assertIn("crowdRowBars", html_content)
+            self.assertIn("crowdRight", html_content)
             self.assertIn("flex-wrap: nowrap", html_content)
             self.assertIn("Warte nadrobienia", html_content)
             self.assertIn("team-bar", html_content)
             self.assertIn("user-pills", html_content)
             self.assertIn("data-pair", html_content)
-            self.assertIn("genres-chart", html_content)
+            self.assertIn("genre-board", html_content)
+            self.assertNotIn("genres-chart", html_content)
             self.assertIn("country-chart", html_content)
             self.assertIn("watchlist-list", html_content)
             self.assertIn("cinema-outings-list", html_content)
             self.assertIn("title-link", html_content)
             self.assertIn("person-link", html_content)
             self.assertIn("opinion-card", html_content)
-            self.assertIn("Czas wspólnych filmów", html_content)
+            self.assertIn("Tyle spędziliście razem na samych filmach pełnometrażowych", html_content)
+            self.assertIn("Ludzie ekipy", html_content)
+            self.assertIn("people-table", html_content)
+            self.assertIn("data-people-sort", html_content)
+            self.assertIn("people-search", html_content)
+            self.assertIn("Ulubiony", html_content)
+            self.assertIn("Najczęstszy", html_content)
+            self.assertIn("Najbardziej dzieli", html_content)
+            self.assertIn("dossier-target", html_content)
+            self.assertNotIn("people-wave", html_content)
+            self.assertNotIn("roster-card", html_content)
+            self.assertNotIn("people-grid", html_content)
+            self.assertIn("novelty-card", html_content)
+            self.assertIn("Jak szybko łapiecie nowości", html_content)
+            self.assertIn("niche-card", html_content)
+            self.assertIn("Mainstream czy nisza", html_content)
+            self.assertNotIn("freshness", html_content)
+            self.assertIn("Wasza historia", html_content)
+            self.assertIn("history-heatmap", html_content)
+            self.assertIn("history-highlights", html_content)
+            self.assertIn("data-history-mode", html_content)
+            self.assertIn("data-history-period=\"month\"", html_content)
+            self.assertIn("TOGETHER_DAYS", html_content)
+            self.assertIn("period-row", html_content)
+            self.assertIn("formatPlRange", html_content)
+            self.assertNotIn("Rozdziały historii", html_content)
+            self.assertNotIn("chapter-gap-group", html_content)
+            self.assertNotIn("monthly-chart", html_content)
             self.assertIn("mad_vs_community", html_content)
-            self.assertIn("genreByUser", html_content)
-            self.assertIn('legend: { display: true, position: "bottom" }', html_content)
+            self.assertIn("data-genre-sort", html_content)
+            self.assertIn("data-genre-toggle", html_content)
+            self.assertNotIn("genreByUser", html_content)
             self.assertIn("watchlist-sort", html_content)
             self.assertIn("watchlist-year-from", html_content)
             self.assertIn("chart-box-wide", html_content)
-            self.assertIn("suggestedMax: genreSuggestedMax", html_content)
+            self.assertIn("revolver-hub", html_content)
+            self.assertIn("revolver-rotor", html_content)
+            self.assertIn("stage-preview", html_content)
+            self.assertIn("floating-team", html_content)
+            self.assertIn("data-collapse=\"opinions\"", html_content)
+            self.assertIn("data-collapse=\"watchlist\"", html_content)
+            self.assertIn("data-collapse=\"titles\"", html_content)
+            self.assertIn("pair-matrix", html_content)
+            self.assertIn("novelty-grid", html_content)
+            self.assertIn("data-niche-threshold", html_content)
+            self.assertNotIn("Nowości vs Klasyka", html_content)
+            self.assertIn("crowd-distance-pills", html_content)
+            self.assertIn("crowd-mode-group", html_content)
+            self.assertIn("data-crowd-mode", html_content)
+            self.assertNotIn("crowd-underrated-list", html_content)
+            self.assertIn("data-release-view", html_content)
+            self.assertNotIn("release-users-toggle", html_content)
+            self.assertIn("rec-counter", html_content)
+            self.assertIn("floating-team-avatars", html_content)
+            self.assertIn("data-release-clear", html_content)
+            self.assertIn("data-rec-nav", html_content)
+            self.assertNotIn("recMarquee", html_content)
+            self.assertIn("pop-chart", html_content)
+            self.assertIn("recommendations-stack", html_content)
+            self.assertNotIn("years-chart", html_content)
+            self.assertIn("Roczniki premier", html_content)
+            self.assertIn("release-chart", html_content)
+            self.assertIn("year-bin-group", html_content)
+            self.assertNotIn("Dekady premiery", html_content)
+            self.assertNotIn("decade-chart", html_content)
+            self.assertIn("community_votes", html_content)
+            self.assertIn("indexAxis: \"y\"", html_content)
+            self.assertIn("pointHitRadius: 16", html_content)
+            self.assertIn('interaction: { mode: "index", intersect: false }', html_content)
+            self.assertIn("countryLabel", html_content)
+            self.assertNotIn("kpi-grid", html_content)
             self.assertIn("Średnia ocena", html_content)
             self.assertIn("titles-table", html_content)
             self.assertIn("summaryWatchlistShared", html_content)
@@ -810,6 +864,42 @@ class TestSummaryExport(unittest.TestCase):
             with Image.open(png_path) as im:
                 self.assertEqual(im.size, (900, 1200))
                 self.assertEqual(im.format, "PNG")
+
+    def test_export_png_tolerates_missing_and_null_data(self):
+        broken = {
+            "meta": {"participants": ["a", "b", "c", "d", "e"]},
+            "basics": {"total_count": None, "movies_count": None, "total_duration_minutes": "n/a"},
+            "ratings": {"agreement_pct": None, "rated_count": None},
+            "cinema": {"pct": None, "shared_outing_count": None},
+            "genres": {"most_watched": [{"name": None}]},
+            "people": None,
+            "extremes": {"top_3": [{"id": None, "title": None, "by_user": None}]},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            for index, payload in enumerate(({}, broken)):
+                path = export_png(payload, Path(tmp) / f"card{index}.png")
+                with Image.open(path) as im:
+                    self.assertEqual(im.size, (900, 1200))
+
+    def test_export_png_crops_posters_instead_of_stretching(self):
+        buf = io.BytesIO()
+        landscape = Image.new("RGB", (400, 200), (255, 255, 255))
+        landscape.paste((255, 0, 0), (0, 0, 100, 200))  # left quarter red, would be squeezed if stretched
+        landscape.save(buf, format="PNG")
+        summary = {
+            "meta": {"participants": ["ania", "janek"], "generated_at": "2026-01-01T00:00:00"},
+            "extremes": {"top_3": [{"id": 1, "title": "Film", "poster_url": "/a/1.jpg", "avg_rate": 8.0, "by_user": {}}]},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = export_png(summary, Path(tmp) / "card.png", poster_fetcher=lambda url: buf.getvalue())
+            with Image.open(path) as im:
+                # A centre crop of a 2:1 image into a portrait slot drops the red edge entirely.
+                self.assertEqual(im.getpixel((100, 700))[:3], (255, 255, 255))
+
+    def test_plural_pl_forms(self):
+        forms = ("film", "filmy", "filmów")
+        self.assertEqual([_plural_pl(n, *forms) for n in (1, 2, 5, 12, 22, 112, 0)],
+                         ["film", "filmy", "filmów", "filmów", "filmy", "filmów", "filmów"])
 
 
 if __name__ == "__main__":

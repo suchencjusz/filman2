@@ -1,7 +1,7 @@
 import logging
 import os
 from datetime import datetime, timedelta
-from typing import Iterable
+from typing import Any, Iterable
 
 from sqlalchemy import case, func, or_
 from sqlalchemy.exc import IntegrityError
@@ -360,8 +360,15 @@ def _ensure_base_media(
         poster_url=poster_url,
         metadata_updated_at=None,
     )
-    db.add(db_media)
-    db.flush()
+    try:
+        with db.begin_nested():
+            db.add(db_media)
+            db.flush()
+    except IntegrityError:
+        # Another crawler worker inserted the same media id concurrently.
+        db_media = get_media_by_id(db, id_media)
+        if db_media is None:
+            raise
     return db_media
 
 
@@ -387,6 +394,37 @@ def get_filmweb_user_mapping(
 
 
 # sets filmweb user nickname to corelate with discord user (main user in db)
+def get_filmweb_user_mappings(db: Session) -> list[dict[str, Any]]:
+    """Return every Filmweb mapping together with its Discord owner id."""
+    rows = (
+        db.query(models.FilmWebUserMapping, models.User.discord_id)
+        .join(models.User, models.User.id == models.FilmWebUserMapping.user_id)
+        .order_by(models.FilmWebUserMapping.id.asc())
+        .all()
+    )
+    return [
+        {
+            "user_id": mapping.user_id,
+            "discord_id": discord_id,
+            "filmweb_id": mapping.filmweb_id,
+        }
+        for mapping, discord_id in rows
+        if mapping.filmweb_id
+    ]
+
+
+def get_filmweb_tag_names(db: Session, tag_type: str) -> list[str]:
+    """Return distinct tag names of one type (e.g. all genre names)."""
+    rows = (
+        db.query(models.FilmWebTag.name)
+        .filter(models.FilmWebTag.type == tag_type)
+        .distinct()
+        .order_by(models.FilmWebTag.name.asc())
+        .all()
+    )
+    return [str(row[0]) for row in rows if row and row[0]]
+
+
 def set_filmweb_user_mapping(
     db: Session, mapping: schemas.FilmWebUserMappingCreate
 ) -> models.FilmWebUserMapping | None:
