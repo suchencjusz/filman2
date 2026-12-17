@@ -280,46 +280,43 @@
     }
     .pair-matrix-note strong { color: var(--text); }
 
-    /* Freshness comparison cards */
-    .freshness-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
-    .freshness-card {
+    /* Nowości i nisza */
+    .novelty-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
+    .novelty-card {
       background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 14px;
       display: flex; flex-direction: column; gap: 12px;
     }
-    .freshness-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
-    .freshness-user { font-size: 15px; font-weight: 700; }
-    .freshness-badge {
-      display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 999px;
-      border: 1px solid var(--border); background: var(--surface); color: var(--muted);
-      font-size: 11px; font-weight: 700; white-space: nowrap;
+    .novelty-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+    .novelty-user { font-size: 15px; font-weight: 700; }
+    .novelty-badge {
+      padding: 4px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface);
+      font-size: 11px; font-weight: 700; color: var(--text); white-space: nowrap;
     }
-    .freshness-badge.fresh { color: #6ee7b7; border-color: rgba(52, 211, 153, 0.4); background: rgba(52, 211, 153, 0.1); }
-    .freshness-badge.classic { color: #fcd34d; border-color: rgba(245, 158, 11, 0.4); background: rgba(245, 158, 11, 0.1); }
-    .freshness-badge.neutral { color: var(--muted); }
-    .freshness-bar {
-      height: 14px; border-radius: 999px; overflow: hidden; background: #1f2937;
-      display: flex; border: 1px solid var(--border);
+    .novelty-median strong { font-size: 22px; }
+    .novelty-median span { font-size: 12px; color: var(--muted); margin-left: 6px; }
+    .novelty-bar {
+      display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: #1f2937; border: 1px solid var(--border);
     }
-    .freshness-bar .fresh-part { display: block; height: 100%; background: linear-gradient(90deg, #6ee7b7, #34d399); transition: width 0.3s ease; }
-    .freshness-bar .classic-part { display: block; height: 100%; background: linear-gradient(90deg, #f59e0b, #d4a359); transition: width 0.3s ease; }
-    .freshness-bar-labels { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--muted); }
-    .freshness-block {
-      display: flex; flex-direction: column; gap: 8px; padding: 10px;
-      border: 1px solid var(--border); border-radius: 9px; background: var(--surface);
+    .novelty-bar > i { display: block; height: 100%; background: var(--seg); }
+    .novelty-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .novelty-cell { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font-size: 11px; color: var(--muted); }
+    .novelty-cell b { display: flex; align-items: center; gap: 6px; color: var(--text); font-size: 12px; margin-bottom: 3px; }
+    .novelty-cell b i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--seg); }
+    .novelty-best { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted); }
+    .novelty-best em { font-style: normal; color: var(--dim); text-transform: uppercase; font-size: 9px; letter-spacing: 0.08em; margin-right: 6px; }
+    .novelty-note { font-size: 10px; color: var(--dim); }
+    .niche-split { display: flex; height: 18px; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); background: #1f2937; }
+    .niche-split .niche-part { background: linear-gradient(90deg, #7c3aed, #a78bfa); }
+    .niche-split .main-part { background: linear-gradient(90deg, #0284c7, #38bdf8); }
+    .niche-legend { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--muted); margin-top: 6px; }
+    .niche-users { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+    .niche-user-row {
+      display: grid; grid-template-columns: minmax(70px, 1fr) 64px 84px minmax(110px, 1.4fr); gap: 8px; align-items: center;
+      padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); font-size: 12px;
     }
-    .freshness-block-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-    .freshness-block-title { font-size: 12px; font-weight: 700; color: var(--text); }
-    .freshness-block-title small { font-size: 10px; font-weight: 400; color: var(--dim); }
-    .freshness-block-avg { font-size: 12px; color: var(--muted); white-space: nowrap; }
-    .freshness-block-avg strong { color: var(--text); }
-    .freshness-rows { display: flex; flex-direction: column; gap: 5px; }
-    .freshness-row {
-      display: flex; justify-content: space-between; align-items: center; gap: 8px;
-      padding: 6px 8px; border-radius: 6px; background: var(--surface-2); border: 1px solid transparent;
-    }
-    .freshness-row:hover { border-color: var(--border); }
-    .freshness-row-title { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .freshness-rate { font-size: 11px; color: var(--amber); border-color: rgba(245, 158, 11, 0.3); white-space: nowrap; }
+    .niche-user-row.head { background: none; border-color: transparent; padding-bottom: 0; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--dim); }
+    .niche-user-row .num { text-align: right; padding: 0; border: none; }
+    .niche-notes { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; font-size: 12px; color: var(--muted); }
 
     /* Wasza historia */
     .heat-table { border-collapse: separate; border-spacing: 3px; table-layout: fixed; width: 100%; font-size: 11px; }
@@ -773,23 +770,6 @@
       <ul class="mini-list" id="awards-list" style="margin-top: 12px;"></ul>
     </section>
 
-    <section class="grid-2">
-      <div class="card">
-        <div class="section-title">
-          <span>Nowości vs Klasyka / Mainstream vs Nisza</span>
-          <span class="hint" id="freshness-hint">profil uczestnika · wybierz próg porównania</span>
-        </div>
-        <div class="controls freshness-controls">
-          <div class="filter-group" id="freshness-mode-group">
-            <button class="btn active" data-freshness-mode="recency">Nowości vs Klasyka</button>
-            <button class="btn" data-freshness-mode="votes">Mainstream vs Nisza</button>
-          </div>
-          <div class="filter-group" id="freshness-threshold-group"></div>
-        </div>
-        <div class="freshness-grid" id="freshness-grid"></div>
-      </div>
-    </section>
-
     <section class="card" id="release-section" style="margin-bottom: 24px;">
       <div class="section-title">
         <span>Roczniki premier</span>
@@ -808,14 +788,36 @@
       <div class="stat-pills" id="release-insights"></div>
     </section>
 
+    <section class="card" id="novelty-section" style="margin-bottom: 24px;">
+      <div class="section-title">
+        <span>Jak szybko łapiecie nowości</span>
+        <span class="hint" id="novelty-hint">wiek tytułu = rok seansu − rok premiery</span>
+      </div>
+      <div class="novelty-grid" id="novelty-grid"></div>
+    </section>
+
     <section class="grid-2">
       <div class="card">
         <div class="section-title">
           <span>Kraje produkcji</span>
           <span class="hint" id="countries-hint"></span>
         </div>
-        <div class="chart-box-md"><canvas id="country-chart"></canvas></div>
+        <div class="chart-box-md" style="max-width: 380px; margin: 0 auto;"><canvas id="country-chart"></canvas></div>
         <div class="stat-pills" id="country-pills"></div>
+      </div>
+      <div class="card" id="niche-card">
+        <div class="section-title">
+          <span>Mainstream czy nisza?</span>
+          <span class="hint" id="niche-hint"></span>
+        </div>
+        <div class="controls">
+          <div class="filter-group" id="niche-threshold-group">
+            <button class="btn" data-niche-threshold="1000">&lt; 1 000 ocen</button>
+            <button class="btn" data-niche-threshold="5000">&lt; 5 000 ocen</button>
+            <button class="btn" data-niche-threshold="25000">&lt; 25 000 ocen</button>
+          </div>
+        </div>
+        <div id="niche-body"></div>
       </div>
     </section>
 
@@ -1156,9 +1158,8 @@
         expanded: { opinions: false, watchlist: false, titles: false },
         peopleRole: "directors",
         peopleLens: "all",
-        freshnessMode: "recency",
-        freshnessThreshold: "3",
-        freshnessStats: null,
+        nicheThreshold: "5000",
+        nicheCtx: null,
         historyPeriod: "quarter",
         historyFocus: null,
         historyOpen: new Set(),
@@ -1708,165 +1709,176 @@
       }
 
 
-      const FRESHNESS_THRESHOLDS = {
-        recency: [
-          { value: "3", label: "≤ 3 lata" },
-          { value: "5", label: "≤ 5 lat" },
-          { value: "10", label: "≤ 10 lat" },
-          { value: "2000", label: "Klasyka < 2000" },
-        ],
-        votes: [
-          { value: "1000", label: "< 1 000 ocen" },
-          { value: "5000", label: "< 5 000 ocen" },
-          { value: "25000", label: "< 25 000 ocen" },
-        ],
-      };
+      const NOVELTY_BUCKETS = [
+        { key: "same", label: "Rok premiery", color: "#34d399", test: (age) => age <= 0 },
+        { key: "recent", label: "1–5 lat", color: "#38bdf8", test: (age) => age >= 1 && age <= 5 },
+        { key: "mid", label: "6–20 lat", color: "#a78bfa", test: (age) => age >= 6 && age <= 20 },
+        { key: "old", label: "ponad 20 lat", color: "#f59e0b", test: (age) => age > 20 },
+      ];
 
-      function computeFreshness(items, users, mode, threshold) {
-        const referenceYear = new Date().getFullYear();
-        const isVotes = mode === "votes";
+      const ageLabel = (years) => years <= 0 ? "w roku premiery" : `${years} ${pluralPl(years, "rok", "lata", "lat")}`;
+
+      function computeNovelty(stats, users) {
         return users.map((user) => {
-          const fresh = [];
-          const classic = [];
-          items.forEach((item) => {
+          const entries = [];
+          let skipped = 0;
+          (stats.items || []).forEach((item) => {
             const record = item.by_user?.[user];
-            if (!record) return;
-            let subtle;
-            if (isVotes) {
-              const votes = Number(item.community_votes);
-              subtle = Number.isFinite(votes) && votes < Number(threshold) ? "niche" : "mainstream";
-            } else if (String(threshold) === "2000") {
-              if (item.year == null) return;
-              subtle = Number(item.year) < 2000 ? "classic" : "new";
-            } else {
-              if (item.year == null) return;
-              const watchedDate = record.date || itemLastDateFor(item, users);
-              const reference = watchedDate ? Number(String(watchedDate).slice(0, 4)) : referenceYear;
-              subtle = Math.max(0, reference - Number(item.year)) <= Number(threshold) ? "new" : "classic";
-            }
-            const entry = { item, rate: record.rate };
-            if (subtle === "new" || subtle === "niche") fresh.push(entry);
-            else classic.push(entry);
+            if (!record || item.year == null) return;
+            const date = record.date || itemLastDateFor(item, users);
+            if (!date) { skipped++; return; }
+            entries.push({
+              item,
+              age: Math.max(0, Number(String(date).slice(0, 4)) - Number(item.year)),
+              rate: record.rate != null && record.rate >= 1 ? record.rate : null,
+            });
           });
-          const byRate = (entries) => entries
-            .slice()
-            .sort((a, b) => ((b.rate ?? -1) - (a.rate ?? -1)) || String(a.item.title).localeCompare(String(b.item.title), "pl"));
-          const avg = (entries) => {
-            const rates = entries.map((entry) => entry.rate).filter((rate) => rate != null);
-            return rates.length ? Math.round(mean(rates) * 100) / 100 : null;
-          };
+          const ages = entries.map((entry) => entry.age).sort((a, b) => a - b);
+          const median = ages.length
+            ? Math.round(ages.length % 2 ? ages[(ages.length - 1) / 2] : (ages[ages.length / 2 - 1] + ages[ages.length / 2]) / 2)
+            : null;
+          const best = (subset) => subset.filter((entry) => entry.rate != null)
+            .sort((a, b) => (b.rate - a.rate) || String(a.item.title).localeCompare(String(b.item.title), "pl"))[0] || null;
+          const groups = NOVELTY_BUCKETS.map((bucket) => {
+            const subset = entries.filter((entry) => bucket.test(entry.age));
+            const rates = subset.map((entry) => entry.rate).filter((rate) => rate != null);
+            return { ...bucket, count: subset.length, avg: rates.length ? mean(rates) : null };
+          });
           return {
             user,
-            fresh,
-            classic,
-            freshCount: fresh.length,
-            classicCount: classic.length,
-            freshAvg: avg(fresh),
-            classicAvg: avg(classic),
-            freshTop: byRate(fresh).slice(0, 3),
-            classicTop: byRate(classic).slice(0, 3),
-            isVotes,
+            total: entries.length,
+            skipped,
+            median,
+            groups,
+            recentPct: entries.length ? Math.round((entries.filter((entry) => entry.age <= 5).length / entries.length) * 100) : null,
+            bestNew: best(entries.filter((entry) => entry.age <= 5)),
+            bestOld: best(entries.filter((entry) => entry.age >= 6)),
           };
         });
       }
 
-      function renderFreshnessControls() {
-        const modeGroup = document.getElementById("freshness-mode-group");
-        const thresholdGroup = document.getElementById("freshness-threshold-group");
-        if (!modeGroup || !thresholdGroup) return;
-        modeGroup.querySelectorAll("[data-freshness-mode]").forEach((button) => {
-          button.classList.toggle("active", button.dataset.freshnessMode === state.freshnessMode);
-        });
-        thresholdGroup.innerHTML = FRESHNESS_THRESHOLDS[state.freshnessMode].map((entry) => `
-          <button class="btn ${String(entry.value) === String(state.freshnessThreshold) ? "active" : ""}"
-            data-freshness-threshold="${entry.value}">${entry.label}</button>
-        `).join("");
-      }
-
-      function renderFreshness(users, stats) {
-        const container = document.getElementById("freshness-grid");
+      function renderNovelty(stats, users) {
+        const container = document.getElementById("novelty-grid");
         if (!container) return;
-        state.freshnessStats = stats;
-        renderFreshnessControls();
-        const rows = computeFreshness(stats.items || [], users, state.freshnessMode, state.freshnessThreshold);
-        if (!rows.length) {
-          container.innerHTML = `<div class="empty">Brak danych o rocznikach tytułów.</div>`;
+        const rows = computeNovelty(stats, users);
+        if (!rows.some((row) => row.total)) {
+          container.innerHTML = `<div class="empty">Brak danych o rocznikach i datach seansów.</div>`;
           return;
         }
-        const isVotes = state.freshnessMode === "votes";
-        const firstLabel = isVotes ? "Nisza" : "Nowości";
-        const secondLabel = isVotes ? "Mainstream" : "Klasyka";
-        const firstIcon = isVotes ? "💎" : "🍿";
-        const secondIcon = isVotes ? "📺" : "🏛️";
         container.innerHTML = rows.map((row) => {
-          const total = row.freshCount + row.classicCount;
-          const firstPart = total ? Math.max(0, Math.min(100, (row.freshCount / total) * 100)) : 0;
-          const secondPart = total ? 100 - firstPart : 0;
-          const delta = row.freshAvg != null && row.classicAvg != null ? row.freshAvg - row.classicAvg : null;
-          let profileClass = "neutral";
-          let profileText = "⚖️ Równy gust";
-          if (delta != null && delta >= 0.3) {
-            profileClass = "fresh";
-            profileText = isVotes ? `💎 Odkrywca nisz (+${delta.toFixed(2)} pkt)` : `🎬 Łowca premier (+${delta.toFixed(2)} pkt)`;
-          } else if (delta != null && delta <= -0.3) {
-            profileClass = "classic";
-            profileText = isVotes ? `📺 Wyznawca mainstreamu (+${Math.abs(delta).toFixed(2)} pkt)` : `🏛️ Koneser klasyki (+${Math.abs(delta).toFixed(2)} pkt)`;
+          if (!row.total) {
+            return `<article class="novelty-card"><div class="novelty-head"><span class="novelty-user" style="color:${userColor(row.user)}">${esc(row.user)}</span></div><div class="empty">Brak datowanych seansów.</div></article>`;
           }
-          const exampleRow = (entry) => `
-            <div class="freshness-row">
-              <span class="freshness-row-title">${titleAnchor(entry.item)}${entry.item.year ? ` (${entry.item.year})` : ""}</span>
-              <span class="badge freshness-rate">${entry.rate != null ? `${entry.rate}★` : "—"}</span>
+          const profile = row.median <= 2 ? "🎬 Łowca premier" : (row.median >= 15 ? "📼 Archeolog kina" : "🎞️ Złoty środek");
+          const segments = row.groups.filter((group) => group.count).map((group) =>
+            `<i style="--seg:${group.color};width:${(group.count / row.total) * 100}%" title="${esc(group.label)}: ${group.count}"></i>`
+          ).join("");
+          const cells = row.groups.map((group) => `
+            <div class="novelty-cell" style="--seg:${group.color}">
+              <b><i></i>${esc(group.label)}</b>
+              ${group.count} ${pluralPl(group.count, "tytuł", "tytuły", "tytułów")} (${Math.round((group.count / row.total) * 100)}%)<br>
+              śr. ocena ${fmtRate(group.avg, 2)}
             </div>
-          `;
-          const block = (title, subtitle, average, entries) => `
-            <div class="freshness-block">
-              <div class="freshness-block-head">
-                <span class="freshness-block-title">${title} <small>${subtitle}</small></span>
-                <span class="freshness-block-avg">śr. <strong>${fmtRate(average, 2)}</strong></span>
-              </div>
-              <div class="freshness-rows">
-                ${entries.map(exampleRow).join("") || `<div class="empty">Brak tytułów w tej grupie.</div>`}
-              </div>
-            </div>
-          `;
-          const thresholdText = isVotes
-            ? `${Number(state.freshnessThreshold).toLocaleString("pl")} ocen`
-            : (String(state.freshnessThreshold) === "2000" ? "rok 2000" : `${state.freshnessThreshold} lat`);
-          const thresholdDef = FRESHNESS_THRESHOLDS[state.freshnessMode].find(
-            (entry) => String(entry.value) === String(state.freshnessThreshold)
-          );
-          const thresholdLabel = thresholdDef?.label || thresholdText;
-          const firstSubtitle = isVotes
-            ? `< ${thresholdText}`
-            : (String(state.freshnessThreshold) === "2000" ? "≥ 2000" : thresholdLabel);
-          const secondSubtitle = isVotes
-            ? `≥ ${thresholdText}`
-            : (String(state.freshnessThreshold) === "2000" ? "< 2000" : `> ${thresholdText}`);
+          `).join("");
+          const bestLine = (label, entry) => entry
+            ? `<div><em>${label}</em>${titleAnchor(entry.item)} (${entry.item.year}) · ${entry.rate}★</div>`
+            : "";
           return `
-            <article class="freshness-card">
-              <div class="freshness-head">
-                <span class="freshness-user" style="color:${userColor(row.user)}">${esc(row.user)}</span>
-                <span class="freshness-badge ${profileClass}">${profileText}</span>
+            <article class="novelty-card">
+              <div class="novelty-head">
+                <span class="novelty-user" style="color:${userColor(row.user)}">${esc(row.user)}</span>
+                <span class="novelty-badge">${profile}</span>
               </div>
-              <div>
-                <div class="freshness-bar" title="${firstLabel}: ${Math.round(firstPart)}% · ${secondLabel}: ${Math.round(secondPart)}%">
-                  <span class="fresh-part" style="width:${firstPart}%"></span>
-                  <span class="classic-part" style="width:${secondPart}%"></span>
-                </div>
-                <div class="freshness-bar-labels">
-                  <span>${firstIcon} ${firstLabel}: ${Math.round(firstPart)}% (${row.freshCount})</span>
-                  <span>${secondIcon} ${secondLabel}: ${Math.round(secondPart)}% (${row.classicCount})</span>
-                </div>
-              </div>
-              ${block(`${firstIcon} ${firstLabel}`, firstSubtitle, row.freshAvg, row.freshTop)}
-              ${block(`${secondIcon} ${secondLabel}`, secondSubtitle, row.classicAvg, row.classicTop)}
+              <div class="novelty-median"><strong>${ageLabel(row.median)}</strong><span>mediana wieku tytułu w dniu seansu · ${row.recentPct}% to tytuły do 5 lat od premiery</span></div>
+              <div class="novelty-bar">${segments}</div>
+              <div class="novelty-legend">${cells}</div>
+              <div class="novelty-best">${bestLine("Najlepsza nowość (do 5 lat)", row.bestNew)}${bestLine("Najlepszy klasyk (6+ lat)", row.bestOld)}</div>
+              ${row.skipped ? `<div class="novelty-note">Pominięto ${row.skipped} ${pluralPl(row.skipped, "tytuł", "tytuły", "tytułów")} bez daty seansu.</div>` : ""}
             </article>
           `;
         }).join("");
-        const hint = document.getElementById("freshness-hint");
-        if (hint) hint.textContent = isVotes
-          ? "profil uczestnika · mainstream vs nisza wg liczby ocen"
-          : "profil uczestnika · nowości vs klasyka wg roku premiery";
+        const hint = document.getElementById("novelty-hint");
+        if (hint) {
+          const total = rows.reduce((sum, row) => sum + row.total, 0);
+          const recent = rows.reduce((sum, row) => sum + Math.round(((row.recentPct || 0) / 100) * row.total), 0);
+          hint.textContent = `wiek tytułu = rok seansu − rok premiery${total ? ` · razem ${Math.round((recent / total) * 100)}% seansów to tytuły do 5 lat od premiery` : ""}`;
+        }
+      }
+
+      function renderNiche(stats, users) {
+        state.nicheCtx = { stats, users };
+        const body = document.getElementById("niche-body");
+        if (!body) return;
+        document.querySelectorAll("#niche-threshold-group [data-niche-threshold]").forEach((button) => {
+          button.classList.toggle("active", button.dataset.nicheThreshold === String(state.nicheThreshold));
+        });
+        const threshold = Number(state.nicheThreshold);
+        const withVotes = (stats.items || []).filter((item) => item.community_votes != null && Number.isFinite(Number(item.community_votes)));
+        const missing = (stats.items || []).length - withVotes.length;
+        const hint = document.getElementById("niche-hint");
+        if (!withVotes.length) {
+          body.innerHTML = `<div class="empty">Brak danych o liczbie ocen na Filmwebie.</div>`;
+          if (hint) hint.textContent = "brak danych";
+          return;
+        }
+        const isNiche = (item) => Number(item.community_votes) < threshold;
+        const niche = withVotes.filter(isNiche);
+        const mainstream = withVotes.filter((item) => !isNiche(item));
+        const pct = Math.round((niche.length / withVotes.length) * 100);
+        if (hint) hint.textContent = `nisza = poniżej ${threshold.toLocaleString("pl")} ocen społeczności`;
+
+        const userAvg = (subset, user) => {
+          const rates = subset.map((item) => userItemRate(item, user)).filter((rate) => rate != null);
+          return rates.length ? mean(rates) : null;
+        };
+        const rows = users.map((user) => {
+          const nicheAvg = userAvg(niche, user);
+          const mainAvg = userAvg(mainstream, user);
+          const delta = nicheAvg != null && mainAvg != null ? nicheAvg - mainAvg : null;
+          let verdict = "—";
+          if (delta != null) {
+            verdict = delta >= 0.3 ? "💎 Odkrywca nisz" : (delta <= -0.3 ? "🍿 Lubi mainstream" : "⚖️ Bez różnicy");
+            verdict += ` (${delta > 0 ? "+" : ""}${delta.toFixed(2)})`;
+          }
+          return `
+            <div class="niche-user-row">
+              <span style="color:${userColor(user)};font-weight:700">${esc(user)}</span>
+              <span class="num">${fmtRate(nicheAvg, 2)}</span>
+              <span class="num">${fmtRate(mainAvg, 2)}</span>
+              <span>${verdict}</span>
+            </div>`;
+        }).join("");
+
+        const ratedNiche = niche.filter((item) => stats.itemAvg(item) != null)
+          .sort((a, b) => (stats.itemAvg(b) - stats.itemAvg(a)) || (Number(a.community_votes) - Number(b.community_votes)));
+        const deepest = withVotes.slice().sort((a, b) => Number(a.community_votes) - Number(b.community_votes))[0];
+        const notes = [];
+        const topNiche = ratedNiche.slice(0, 5).map((item) => `
+          <div class="dossier-row">
+            <span class="dossier-title">${titleAnchor(item)}${item.year ? ` (${item.year})` : ""}</span>
+            <span class="dossier-rates"><span class="dossier-rate">śr. ${fmtRate(stats.itemAvg(item), 2)} · ${Number(item.community_votes).toLocaleString("pl")} ocen</span></span>
+          </div>`).join("");
+        if (deepest) {
+          notes.push(`<div>🔦 <strong>Najbardziej niszowy tytuł:</strong> ${titleAnchor(deepest)} · ${Number(deepest.community_votes).toLocaleString("pl")} ocen</div>`);
+        }
+        if (missing > 0) notes.push(`<div class="novelty-note">Pominięto ${missing} ${pluralPl(missing, "tytuł", "tytuły", "tytułów")} bez danych o liczbie ocen.</div>`);
+
+        body.innerHTML = `
+          <div class="niche-split" title="Nisza: ${niche.length} · Mainstream: ${mainstream.length}">
+            <div class="niche-part" style="width:${(niche.length / withVotes.length) * 100}%"></div>
+            <div class="main-part" style="width:${(mainstream.length / withVotes.length) * 100}%"></div>
+          </div>
+          <div class="niche-legend">
+            <span>🟣 nisza: <strong>${niche.length}</strong> (${pct}%)</span>
+            <span>🔵 mainstream: <strong>${mainstream.length}</strong> (${100 - pct}%)</span>
+          </div>
+          <div class="niche-users">
+            <div class="niche-user-row head"><span>Osoba</span><span class="num">Nisza</span><span class="num">Mainstream</span><span>Gust</span></div>
+            ${rows}
+          </div>
+          ${topNiche ? `<div class="section-subtitle" style="margin-top:16px">💎 Najlepiej oceniane niszowe tytuły</div><div class="dossier-list" style="max-height:none">${topNiche}</div>` : ""}
+          <div class="niche-notes">${notes.join("")}</div>
+        `;
       }
 
       const PL_MONTHS = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
@@ -3700,7 +3712,8 @@
         }).join("");
 
 
-        renderFreshness(users, stats);
+        renderNovelty(stats, users);
+        renderNiche(stats, users);
         renderHistory(stats, users);
         renderPairMatrix(stats, users);
 
@@ -3911,20 +3924,14 @@
         if (state.releaseCtx) renderReleaseYears(state.releaseCtx.stats, state.releaseCtx.users);
       });
 
-      // Freshness, chapter and crowd controls
-      document.getElementById("freshness-mode-group").addEventListener("click", (event) => {
-        const button = event.target.closest("[data-freshness-mode]");
+      // Niche threshold control
+      document.getElementById("niche-threshold-group").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-niche-threshold]");
         if (!button) return;
-        state.freshnessMode = button.dataset.freshnessMode;
-        state.freshnessThreshold = state.freshnessMode === "votes" ? "5000" : "3";
-        if (state.freshnessStats) renderFreshness(selectedUsers(), state.freshnessStats);
+        state.nicheThreshold = button.dataset.nicheThreshold;
+        if (state.nicheCtx) renderNiche(state.nicheCtx.stats, state.nicheCtx.users);
       });
-      document.getElementById("freshness-threshold-group").addEventListener("click", (event) => {
-        const button = event.target.closest("[data-freshness-threshold]");
-        if (!button) return;
-        state.freshnessThreshold = button.dataset.freshnessThreshold;
-        if (state.freshnessStats) renderFreshness(selectedUsers(), state.freshnessStats);
-      });
+
       // History section controls
       const historySection = document.getElementById("history-section");
       const rerenderHistoryParts = () => {
