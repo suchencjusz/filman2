@@ -524,6 +524,7 @@
       display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between;
       align-items: center; margin-bottom: 12px;
     }
+    .controls > .hint { font-size: 12px; color: var(--dim); }
     .search-input {
       background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
       padding: 8px 12px; border-radius: 6px; font-size: 13px; min-width: 260px; outline: none;
@@ -791,15 +792,25 @@
       </div>
     </section>
 
-    <section class="grid-2">
-      <div class="card">
-        <div class="section-title">
-          <span>Dekady premiery</span>
-          <span class="hint">układ poziomy · średnia ocena ekipy w tooltipie</span>
-        </div>
-        <div class="chart-box-wide chart-box-horizontal" id="decade-chart-box"><canvas id="decade-chart"></canvas></div>
-        <div class="hint" id="decade-hint" style="margin-top:8px;">rozkład wspólnie obejrzanych tytułów</div>
+    <section class="card" id="release-section" style="margin-bottom: 24px;">
+      <div class="section-title">
+        <span>Roczniki premier</span>
+        <span class="hint" id="release-hint">kiedy powstały filmy, które oglądacie, i jak je oceniacie</span>
       </div>
+      <div class="controls">
+        <div class="filter-group" id="year-bin-group">
+          <button class="btn" data-year-bin="auto">Auto</button>
+          <button class="btn" data-year-bin="1">Co rok</button>
+          <button class="btn" data-year-bin="5">Co 5 lat</button>
+          <button class="btn" data-year-bin="10">Dekady</button>
+        </div>
+        <span class="hint">słupki: liczba tytułów · linia: średnia ocena ekipy (kliknij legendę, aby dodać linie osób)</span>
+      </div>
+      <div class="chart-box-wide" style="height:340px;"><canvas id="release-chart"></canvas></div>
+      <div class="stat-pills" id="release-insights"></div>
+    </section>
+
+    <section class="grid-2">
       <div class="card">
         <div class="section-title">
           <span>Kraje produkcji</span>
@@ -1161,6 +1172,8 @@
         peopleQuery: "",
         peopleLimit: 15,
         peopleExpanded: new Set(),
+        yearBin: "auto",
+        releaseCtx: null,
       };
 
       function selectedUsers() {
@@ -1687,22 +1700,6 @@
         const overhyped = rated.filter((item) => (itemAvg(item) || 11) <= 5 && item.community_rate != null && item.community_rate >= 7.5)
           .sort((a, b) => ((b.community_rate - itemAvg(b)) - (a.community_rate - itemAvg(a))));
 
-        const decadeMap = new Map();
-        items.forEach((item) => {
-          if (item.year == null) return;
-          const decade = Math.floor(item.year / 10) * 10;
-          if (!decadeMap.has(decade)) decadeMap.set(decade, []);
-          decadeMap.get(decade).push(item);
-        });
-        const decades = Array.from(decadeMap.entries()).sort((a, b) => a[0] - b[0]).map(([decade, subset]) => {
-          const rates = subset.map((item) => itemAvg(item)).filter((value) => value != null);
-          return {
-            decade: `${decade}s`,
-            year_start: decade,
-            count: subset.length,
-            avg_rate: rates.length ? Math.round(mean(rates) * 100) / 100 : null,
-          };
-        });
         const genreMaps = {};
         const genreTotals = new Map();
         users.forEach((user) => {
@@ -1787,7 +1784,6 @@
           disagreements3,
           hiddenGems,
           overhyped,
-          decades,
           scatterPoints,
           people,
           genres: genreRank,
@@ -3281,56 +3277,159 @@
           },
         });
 
-        // 7. Release decades (horizontal, dynamically sized)
-        destroyChart("decade");
-        const decadeBox = document.getElementById("decade-chart-box");
-        if (decadeBox) decadeBox.style.height = `${Math.max(280, stats.decades.length * 34)}px`;
-        charts.decade = new Chart(document.getElementById("decade-chart"), {
-          type: "bar",
-          data: {
-            labels: stats.decades.map((decade) => decade.decade),
-            datasets: [{
-              label: "Liczba tytułów",
-              data: stats.decades.map((decade) => decade.count),
-              backgroundColor: hexToRgba("#a78bfa", 0.78),
-              borderColor: "#a78bfa",
-              borderWidth: 1,
-              borderRadius: 5,
-              barThickness: 18,
-            }],
+        renderReleaseYears(stats, users);
+      }
+
+
+      function releaseDecadeLabel(start) {
+        if (start % 100 === 0 || start >= 2000) return `lata ${start}.`;
+        return `lata ${start % 100}.`;
+      }
+
+      function computeReleaseYears(stats, users, mode) {
+        const items = (stats.items || []).filter((item) => item.year != null && Number.isFinite(Number(item.year)));
+        if (!items.length) return null;
+        const years = items.map((item) => Number(item.year));
+        const minYear = Math.min(...years);
+        const maxYear = Math.max(...years);
+        const bin = mode === "auto" ? (maxYear - minYear < 15 ? 1 : 5) : Number(mode);
+        const first = Math.floor(minYear / bin) * bin;
+        const buckets = [];
+        for (let start = first; start <= maxYear; start += bin) {
+          buckets.push({ start, end: start + bin - 1, items: [] });
+        }
+        items.forEach((item) => buckets[Math.floor((Number(item.year) - first) / bin)].items.push(item));
+        const labelOf = (bucket) => bin === 1
+          ? String(bucket.start)
+          : (bin === 10 ? releaseDecadeLabel(bucket.start) : `${bucket.start}–${String(bucket.end).slice(-2)}`);
+        const avgOrNull = (values) => values.length >= 2 ? Math.round(mean(values) * 100) / 100 : null;
+        buckets.forEach((bucket) => {
+          bucket.label = labelOf(bucket);
+          bucket.count = bucket.items.length;
+          const rated = bucket.items
+            .map((item) => ({ item, avg: stats.itemAvg(item) }))
+            .filter((entry) => entry.avg != null);
+          bucket.ratedCount = rated.length;
+          bucket.avg = avgOrNull(rated.map((entry) => entry.avg));
+          bucket.byUser = {};
+          users.forEach((user) => {
+            bucket.byUser[user] = avgOrNull(bucket.items.map((item) => userItemRate(item, user)).filter((rate) => rate != null));
+          });
+          bucket.top = rated.sort((a, b) => (b.avg - a.avg) || String(a.item.title).localeCompare(String(b.item.title), "pl")).slice(0, 3);
+        });
+
+        // Insights are always computed on decades, so they stay stable when the bin size changes.
+        const decades = new Map();
+        items.forEach((item) => {
+          const start = Math.floor(Number(item.year) / 10) * 10;
+          if (!decades.has(start)) decades.set(start, []);
+          decades.get(start).push(item);
+        });
+        const decadeStats = Array.from(decades.entries()).map(([start, subset]) => {
+          const rates = subset.map((item) => stats.itemAvg(item)).filter((value) => value != null);
+          return { start, count: subset.length, ratedCount: rates.length, avg: rates.length ? mean(rates) : null };
+        });
+        const bestDecade = [3, 2].map((minRated) =>
+          decadeStats.filter((entry) => entry.ratedCount >= minRated)
+            .sort((a, b) => (b.avg - a.avg) || (b.ratedCount - a.ratedCount))[0]
+        ).find(Boolean) || null;
+        const generatedYear = Number(String(meta.generated_at || "").slice(0, 4)) || new Date().getFullYear();
+        const recent = items.filter((item) => Number(item.year) > generatedYear - 10).length;
+        const sorted = years.slice().sort((a, b) => a - b);
+        const median = sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : Math.round((sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2);
+        const oldest = items.slice().sort((a, b) => (Number(a.year) - Number(b.year)) || String(a.title).localeCompare(String(b.title), "pl"))[0];
+        return { buckets, bin, minYear, maxYear, bestDecade, recent, total: items.length, median, oldest, generatedYear };
+      }
+
+      function renderReleaseYears(stats, users) {
+        state.releaseCtx = { stats, users };
+        document.querySelectorAll("#year-bin-group [data-year-bin]").forEach((button) => {
+          button.classList.toggle("active", button.dataset.yearBin === state.yearBin);
+        });
+        destroyChart("release");
+        const insights = document.getElementById("release-insights");
+        const hint = document.getElementById("release-hint");
+        const data = computeReleaseYears(stats, users, state.yearBin);
+        if (!data) {
+          if (insights) insights.innerHTML = `<div class="empty">Brak danych o latach premiery.</div>`;
+          if (hint) hint.textContent = "brak danych";
+          return;
+        }
+        if (hint) hint.textContent = `${data.minYear}–${data.maxYear} · ${data.total} ${pluralPl(data.total, "tytuł", "tytuły", "tytułów")} · słupki co ${data.bin === 1 ? "rok" : `${data.bin} lat`}`;
+
+        const lineBase = { type: "line", yAxisID: "y1", tension: 0.25, spanGaps: true };
+        const datasets = [
+          {
+            type: "bar", label: "Liczba tytułów", yAxisID: "y", order: 2,
+            data: data.buckets.map((bucket) => bucket.count),
+            backgroundColor: hexToRgba("#a78bfa", 0.7), borderColor: "#a78bfa", borderWidth: 1, borderRadius: 4,
           },
+          {
+            ...lineBase, label: "Średnia ekipy", order: 1,
+            data: data.buckets.map((bucket) => bucket.avg),
+            borderColor: "#f59e0b", backgroundColor: "#f59e0b", borderWidth: 2.5, pointRadius: 4, pointHoverRadius: 6,
+          },
+        ];
+        if (users.length <= 4) {
+          users.forEach((user) => {
+            datasets.push({
+              ...lineBase, label: user, order: 0, hidden: true,
+              data: data.buckets.map((bucket) => bucket.byUser[user]),
+              borderColor: userColor(user), backgroundColor: userColor(user),
+              borderWidth: 1.5, borderDash: [4, 3], pointRadius: 2.5,
+            });
+          });
+        }
+        charts.release = new Chart(document.getElementById("release-chart"), {
+          type: "bar",
+          data: { labels: data.buckets.map((bucket) => bucket.label), datasets },
           options: {
-            indexAxis: "y",
             responsive: true,
             maintainAspectRatio: false,
             interaction: { mode: "index", intersect: false },
             plugins: {
-              legend: { display: false },
+              legend: { display: true, position: "bottom", labels: { boxWidth: 12 } },
               tooltip: {
                 callbacks: {
+                  title: (context) => `Premiery: ${data.buckets[context[0].dataIndex]?.label}`,
                   label: (context) => {
-                    const entry = stats.decades[context.dataIndex] || {};
-                    return `${entry.count} tyt. · śr. ${fmtRate(entry.avg_rate, 2)}`;
+                    const bucket = data.buckets[context.dataIndex] || {};
+                    if (context.dataset.type === "bar") return `${bucket.count} ${pluralPl(bucket.count, "tytuł", "tytuły", "tytułów")}`;
+                    if (context.raw == null) return null;
+                    const suffix = context.dataset.label === "Średnia ekipy" ? ` (z ${bucket.ratedCount} ocenionych)` : "";
+                    return `${context.dataset.label}: ${fmtRate(context.raw, 2)}${suffix}`;
+                  },
+                  afterBody: (context) => {
+                    const bucket = data.buckets[context[0].dataIndex];
+                    if (!bucket || !bucket.top.length) return [];
+                    return ["", "Najwyżej oceniane:"].concat(bucket.top.map((entry) =>
+                      `• ${String(entry.item.title).slice(0, 34)} (${fmtRate(entry.avg, 1)})`
+                    ));
                   },
                 },
               },
             },
             scales: {
-              x: { beginAtZero: true, ticks: { precision: 0 } },
-              y: {
-                ticks: {
-                  autoSkip: false,
-                  font: { size: 14, weight: "700" },
-                  padding: 8,
-                },
-                grid: { display: false },
+              x: { grid: { display: false }, ticks: { autoSkip: true, maxRotation: 50 } },
+              y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: "Liczba tytułów" } },
+              y1: {
+                position: "right", min: 1, max: 10, ticks: { stepSize: 1 },
+                grid: { drawOnChartArea: false }, title: { display: true, text: "Średnia ocena" },
               },
             },
           },
         });
 
+        const cards = [];
+        if (data.bestDecade) {
+          cards.push(`<div class="stat-pill"><strong>Najwyżej oceniacie: ${releaseDecadeLabel(data.bestDecade.start)}</strong>śr. ${fmtRate(data.bestDecade.avg, 2)} · ${data.bestDecade.ratedCount} ${pluralPl(data.bestDecade.ratedCount, "ocenony tytuł", "ocenione tytuły", "ocenionych tytułów")}</div>`);
+        }
+        const recentPct = Math.round((data.recent / data.total) * 100);
+        cards.push(`<div class="stat-pill"><strong>Ostatnie 10 lat</strong>${recentPct}% wspólnych tytułów (${data.recent} z ${data.total}) ma premierę po ${data.generatedYear - 10}</div>`);
+        cards.push(`<div class="stat-pill"><strong>Mediana roku premiery</strong>${data.median}</div>`);
+        cards.push(`<div class="stat-pill"><strong>Najstarszy wspólny tytuł</strong>${titleAnchor(data.oldest)} (${data.oldest.year})</div>`);
+        if (insights) insights.innerHTML = cards.join("");
       }
-
 
       function watchlistPriority(item, user) {
         const value = item.by_user?.[user]?.priority;
@@ -3695,8 +3794,7 @@
         })), (item) => `${tagsOf(item, "awards").slice(0, 2).map(esc).join(", ") || "—"}`);
 
 
-        document.getElementById("decade-hint").textContent =
-          stats.decades.length ? `${stats.decades[0].decade} – ${stats.decades[stats.decades.length - 1].decade}` : "brak danych";
+
 
         renderCharts(stats, users);
         renderTable(activeTitles, users);
@@ -3786,6 +3884,14 @@
         state.peopleQuery = event.target.value;
         state.peopleLimit = 15;
         renderPeopleTable();
+      });
+
+      // Release years bin control
+      document.getElementById("year-bin-group").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-year-bin]");
+        if (!button) return;
+        state.yearBin = button.dataset.yearBin;
+        if (state.releaseCtx) renderReleaseYears(state.releaseCtx.stats, state.releaseCtx.users);
       });
 
       // Freshness, chapter and crowd controls
