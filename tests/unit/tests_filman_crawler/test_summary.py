@@ -10,8 +10,8 @@ from pathlib import Path
 
 from PIL import Image
 
-from filman_crawler.summary_export import export_summary
-from filman_crawler.summary_service import (
+from filman_reports.summary_export import export_summary
+from filman_reports.summary_service import (
     UserWatchEntry,
     WatchedItem,
     WatchedPair,
@@ -133,7 +133,6 @@ class TestSummaryService(unittest.TestCase):
         self.assertIsNone(summary["ratings"]["pearson_r"])
         self.assertEqual(summary["ratings"]["bias"]["harsher_by"], 0.0)
         self.assertEqual(summary["dynamics"]["longest_gap_days"], 0)
-        self.assertEqual(summary["dynamics"]["chapters"], [])
         self.assertEqual(summary["titles"], [])
 
     def test_pearson_bias_quadrants_and_dynamics(self):
@@ -175,12 +174,9 @@ class TestSummaryService(unittest.TestCase):
             summary["extremes"]["biggest_disagreements_3"][0]["title"], "Kontrowersyjny Serial"
         )
 
-        # Longest gap: 2026-01-20 -> 2026-02-15 = 26 days (all within 30 days -> 1 chapter)
+        # Longest gap: 2026-01-20 -> 2026-02-15 = 26 days
         self.assertEqual(summary["dynamics"]["longest_gap_days"], 26)
         self.assertEqual(len(summary["dynamics"]["monthly"]), 2)
-        self.assertEqual(len(summary["dynamics"]["chapters"]), 1)
-        self.assertEqual(summary["dynamics"]["chapters"][0]["count"], 4)
-        self.assertEqual(summary["genres_and_eras"]["decades"][0]["year_start"], 1990)
 
     def test_pearson_zero_variance_returns_none(self):
         pairs = [
@@ -348,7 +344,7 @@ class TestSummaryService(unittest.TestCase):
             self.assertEqual(recs_for_b[0]["recommend_count"], 1)
             self.assertIn("ratings", recs_for_b[0])
 
-    def test_three_users_group_chapters_age_buckets_and_max_days_diff(self):
+    def test_three_users_group_and_max_days_diff(self):
         with tempfile.TemporaryDirectory() as tmp:
             db_path = Path(tmp) / "test3.db"
             conn = sqlite3.connect(db_path)
@@ -402,15 +398,6 @@ class TestSummaryService(unittest.TestCase):
             # Favorites: Movie 1 is shared by all 3; Movie 2 has janek's heart (any_count=2)
             self.assertEqual(summary["favorites"]["shared_count"], 1)
             self.assertEqual(summary["favorites"]["any_count"], 2)
-
-            # Age buckets
-            buckets = {b["label"]: b["count"] for b in summary["genres_and_eras"]["age_buckets"]}
-            self.assertEqual(buckets["0–1 lat"], 1)
-            self.assertEqual(buckets["16+ lat"], 1)
-
-            # Chapters: 2026-01-01 and 2026-03-11 (> 30 days gap -> 2 chapters)
-            self.assertEqual(len(summary["dynamics"]["chapters"]), 2)
-            self.assertEqual(summary["dynamics"]["chapters"][0]["best_title"]["title"], "Świeżynka")
 
             # Recommendations for piotr should include "Dla Piotra"
             self.assertEqual([r["title"] for r in summary["recommendations"]["piotr"]], ["Dla Piotra"])
@@ -847,9 +834,6 @@ class TestSummaryExport(unittest.TestCase):
             self.assertEqual(parsed["dataset"]["users"], ["ania", "janek", "piotr"])
             self.assertEqual(len(parsed["dataset"]["items"]), 1)
             self.assertEqual(len(parsed["dataset"]["items"][0]["by_user"]), 3)
-            freshness = parsed["genres_and_eras"]["freshness"]
-            self.assertEqual(set(freshness), {"ania", "janek", "piotr"})
-            self.assertEqual(freshness["ania"]["fresh_count"] + freshness["ania"]["classic_count"], 1)
 
             self.assertTrue(png_path.exists())
             with Image.open(png_path) as im:
