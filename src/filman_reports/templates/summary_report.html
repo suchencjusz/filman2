@@ -321,40 +321,50 @@
     .freshness-row-title { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .freshness-rate { font-size: 11px; color: var(--amber); border-color: rgba(245, 158, 11, 0.3); white-space: nowrap; }
 
-    /* Vertical history timeline */
-    .chapters-timeline { position: relative; display: flex; flex-direction: column; gap: 0; }
-    .chapters-timeline::before {
-      content: ""; position: absolute; left: 13px; top: 10px; bottom: 10px; width: 2px;
-      background: linear-gradient(180deg, rgba(245, 158, 11, 0.75), rgba(56, 189, 248, 0.28), transparent);
+    /* Wasza historia */
+    .heat-table { border-collapse: separate; border-spacing: 3px; table-layout: fixed; width: 100%; font-size: 11px; }
+    .heat-table th, .heat-table td { padding: 0; border: none; text-align: center; background: none; cursor: default; }
+    .heat-table tr:hover td { background: none; }
+    .heat-table thead th {
+      color: var(--dim); font-weight: 600; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em;
+      padding-bottom: 2px;
     }
-    .chapter-entry { position: relative; padding: 0 0 16px 42px; }
-    .chapter-entry:last-child { padding-bottom: 0; }
-    .chapter-entry::before {
-      content: ""; position: absolute; left: 7px; top: 5px; width: 14px; height: 14px; border-radius: 50%;
-      background: #18181b; border: 2px solid var(--amber); box-shadow: 0 0 10px rgba(245, 158, 11, 0.55); z-index: 1;
+    .heat-table th.heat-year { width: 54px; text-align: right; padding-right: 8px; color: var(--muted); font-size: 12px; cursor: pointer; }
+    .heat-table th.heat-year:hover, .heat-table th.heat-year.selected { color: var(--accent); }
+    .heat-cell { height: 30px; border-radius: 5px; color: #fff; font-weight: 700; font-size: 12px; vertical-align: middle; font-variant-numeric: tabular-nums; cursor: pointer; }
+    .heat-cell.empty { cursor: default; }
+    .heat-cell:not(.empty):hover { outline: 1px solid var(--text); }
+    .heat-cell.selected { outline: 2px solid var(--amber); }
+    .heat-table td.heat-total { width: 52px; color: var(--muted); font-size: 12px; }
+    .heat-legend { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 6px; font-size: 10px; color: var(--dim); }
+    .heat-legend i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; }
+    .history-focus { margin-top: 14px; border: 1px solid var(--accent); border-radius: 10px; background: var(--surface-2); padding: 12px 14px; }
+    .history-focus-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13px; }
+    .history-focus-head strong { font-size: 14px; }
+    .history-list-wrap { margin-top: 18px; }
+    .period-list { display: flex; flex-direction: column; gap: 6px; }
+    .period-row { border: 1px solid var(--border); border-radius: 9px; background: var(--surface-2); cursor: pointer; }
+    .period-row:hover, .period-row.expanded { border-color: var(--accent); }
+    .period-row:focus-visible { outline: 1px solid var(--accent); }
+    .period-main {
+      display: grid; grid-template-columns: 96px minmax(120px, 1.2fr) 80px 130px minmax(0, 2fr);
+      align-items: center; gap: 12px; padding: 9px 12px;
     }
-    .chapter-date {
-      display: block; margin-bottom: 6px; font-size: 11px; font-weight: 700;
-      color: var(--amber); letter-spacing: 0.04em;
-    }
-    .chapter-card { border: 1px solid var(--border); border-radius: 9px; background: var(--surface-2); padding: 12px 14px; }
-    .chapter-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-weight: 700; }
-    .chapter-title { font-size: 14px; }
-    .chapter-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 7px; font-size: 11px; color: var(--muted); }
-    .chapter-meta .badge { color: var(--amber); border-color: rgba(245, 158, 11, 0.3); }
-    .chapter-hit {
-      display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 9px; padding: 8px 10px;
-      border: 1px solid rgba(245, 158, 11, 0.28); border-radius: 7px; background: rgba(245, 158, 11, 0.06);
-      font-size: 12px;
-    }
-    .chapter-hit-label {
-      font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--amber);
-    }
-    .timeline-gap { position: relative; padding: 0 0 14px 42px; font-size: 11px; color: var(--dim); }
-    .timeline-gap span {
-      display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px;
-      border: 1px dashed var(--border); background: var(--surface);
-    }
+    .period-label { font-weight: 700; font-size: 13px; }
+    .period-label small { display: block; font-weight: 400; color: var(--dim); font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
+    .period-bar { display: flex; align-items: center; gap: 8px; }
+    .period-bar > div { height: 8px; border-radius: 999px; background: linear-gradient(90deg, #b45309, var(--amber)); min-width: 4px; }
+    .period-bar span { font-size: 12px; font-variant-numeric: tabular-nums; }
+    .period-avg { font-size: 12px; color: var(--muted); }
+    .period-genre { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .period-hit { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; }
+    .period-hit > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .period-thumb { width: 26px; height: 38px; object-fit: cover; border-radius: 3px; background: #0f0f12; flex: 0 0 auto; }
+    .period-dossier { display: none; padding: 4px 12px 12px; cursor: default; }
+    .period-row.expanded .period-dossier { display: block; }
+    .history-archive { margin-top: 14px; border: 1px dashed var(--border); border-radius: 9px; padding: 10px 14px; }
+    .history-archive summary { cursor: pointer; font-size: 13px; font-weight: 700; }
+    .history-archive .dossier-list { margin-top: 10px; }
 
     /* Ludzie ekipy */
     .people-controls { justify-content: flex-start; gap: 14px; }
@@ -401,18 +411,6 @@
 
     .section-subtitle { font-size: 12px; font-weight: 700; color: var(--muted); margin: 12px 0 7px; }
     .crowd-mini-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 12px; }
-    .timeline-gap { display: flex; align-items: center; }
-    .chapter-card { cursor: pointer; }
-    .chapter-dossier {
-      display: none; margin-top: 9px; padding-top: 9px; border-top: 1px dashed var(--border);
-      cursor: default; max-height: 300px; overflow: auto;
-    }
-    .chapter-card.expanded .chapter-dossier { display: block; }
-    .chapter-archive {
-      margin-top: 16px; padding: 12px 14px; border: 1px dashed var(--border);
-      border-radius: 9px; background: rgba(255, 255, 255, 0.018);
-    }
-    .chapter-archive-head { font-size: 13px; font-weight: 700; margin-bottom: 7px; }
     .recommendations-stack { display: flex; flex-direction: column; gap: 14px; }
     .rec-panel {
       border: 1px solid var(--border); border-left: 3px solid var(--rec-color, var(--amber));
@@ -429,6 +427,10 @@
     }
     @media (max-width: 900px) {
       .crowd-mini-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 900px) {
+      .period-main { grid-template-columns: 90px 1fr 64px; }
+      .period-genre, .period-hit { display: none; }
     }
     @media (max-width: 900px) {
       .people-pantheon { grid-template-columns: 1fr; }
@@ -731,14 +733,26 @@
       <div class="stat-pills" id="hipster-pills"></div>
     </section>
 
-    <section class="card" style="margin-bottom: 24px;">
+    <section class="card" id="history-section" style="margin-bottom: 24px;">
       <div class="section-title">
-        <span>Aktywność miesięczna</span>
-        <span class="hint" id="record-month-hint"></span>
+        <span>Wasza historia</span>
+        <span class="hint" id="history-hint"></span>
       </div>
-      <div class="chart-box-wide" style="height:220px;"><canvas id="monthly-chart"></canvas></div>
+      <div id="history-heatmap"></div>
+      <div class="stat-pills" id="history-highlights"></div>
+      <div id="history-focus"></div>
+      <div class="history-list-wrap">
+        <div class="controls">
+          <div class="filter-group" id="history-period-group">
+            <button class="btn" data-history-period="quarter">Kwartały</button>
+            <button class="btn" data-history-period="year">Lata</button>
+          </div>
+          <span class="hint" id="history-summary">kliknij okres, aby zobaczyć tytuły</span>
+        </div>
+        <div class="period-list" id="history-list"></div>
+        <div id="history-archive"></div>
+      </div>
     </section>
-
 
     <section class="card" style="margin-bottom: 24px;">
       <div class="section-title">
@@ -773,22 +787,6 @@
           <div class="filter-group" id="freshness-threshold-group"></div>
         </div>
         <div class="freshness-grid" id="freshness-grid"></div>
-      </div>
-      <div class="card">
-        <div class="section-title">
-          <span>Rozdziały historii</span>
-          <span class="hint">pionowa oś czasu · przerwy, dossier tytułów, archiwum bez daty</span>
-        </div>
-        <div class="controls">
-          <div class="filter-group" id="chapter-gap-group">
-            <button class="btn" data-chapter-gap="30">30 dni</button>
-            <button class="btn active" data-chapter-gap="60">60 dni</button>
-            <button class="btn" data-chapter-gap="90">90 dni</button>
-            <button class="btn" data-chapter-gap="quarter">Kwartały</button>
-          </div>
-          <span class="hint" id="chapters-summary"></span>
-        </div>
-        <div class="chapters-timeline" id="chapters-list"></div>
       </div>
     </section>
 
@@ -1161,9 +1159,11 @@
         freshnessMode: "recency",
         freshnessThreshold: "3",
         freshnessStats: null,
-        chapterGap: "60",
-        chapterStats: null,
-        chapterUsers: [],
+        historyPeriod: "quarter",
+        historyFocus: null,
+        historyOpen: new Set(),
+        historyCtx: null,
+        historyHistory: null,
         peopleCatalog: new Map(),
         peopleEntries: [],
         peopleStats: null,
@@ -1583,92 +1583,6 @@
         });
         const anyFavs = items.filter((item) => users.some((user) => item.by_user?.[user]?.favorite));
 
-        const monthMap = new Map();
-        dated.forEach((item) => {
-          const date = itemLastDate(item);
-          if (!date) return;
-          const month = date.slice(0, 7);
-          monthMap.set(month, (monthMap.get(month) || 0) + 1);
-        });
-        const monthly = Array.from(monthMap.entries())
-          .sort((a, b) => a[0].localeCompare(b[0]))
-          .map(([month, count]) => ({ month, count }));
-        const recordMonth = monthly.length ? monthly.reduce((a, b) => (b.count > a.count ? b : a)) : null;
-
-        let longestGapDays = 0;
-        const uniqueDates = Array.from(new Set(dated.map((item) => itemLastDate(item)).filter(Boolean))).sort();
-        for (let i = 1; i < uniqueDates.length; i++) {
-          const diff = Math.round((new Date(uniqueDates[i]) - new Date(uniqueDates[i - 1])) / 86400000);
-          if (diff > longestGapDays) longestGapDays = diff;
-        }
-
-        const ageDefs = [
-          { label: "0–1 lat", test: (age) => age <= 1 },
-          { label: "2–5 lat", test: (age) => age >= 2 && age <= 5 },
-          { label: "6–15 lat", test: (age) => age >= 6 && age <= 15 },
-          { label: "16+ lat", test: (age) => age >= 16 },
-        ];
-        const ageBuckets = ageDefs.map((definition) => {
-          const subset = items.filter((item) => {
-            const date = itemLastDate(item);
-            return date && item.year != null && definition.test(Math.max(0, Number(date.slice(0, 4)) - item.year));
-          });
-          const rates = subset.map((item) => sharedItemRate(item, users)).filter((value) => value != null);
-          return { label: definition.label, count: subset.length, avg_rate: rates.length ? Math.round(mean(rates) * 100) / 100 : null };
-        });
-
-        const chapters = [];
-        if (dated.length) {
-          let current = [dated[0]];
-          for (let i = 1; i < dated.length; i++) {
-            const previous = itemLastDate(current[current.length - 1]);
-            const next = itemLastDate(dated[i]);
-            if (previous && next && Math.round((new Date(next) - new Date(previous)) / 86400000) > 30) {
-              chapters.push(current);
-              current = [dated[i]];
-            } else {
-              current.push(dated[i]);
-            }
-          }
-          chapters.push(current);
-        }
-        const chapterSummaries = chapters.map((chapter, index) => {
-          const chapterRated = chapter.map((item) => sharedItemRate(item, users)).filter((value) => value != null);
-          const avg = chapterRated.length ? Math.round(mean(chapterRated) * 100) / 100 : null;
-          const best = chapterRated.length
-            ? chapter.reduce((bestItem, item) => {
-                const rate = sharedItemRate(item, users);
-                return rate != null && (!bestItem || rate > bestItem.rate) ? { item, rate } : bestItem;
-              }, null)
-            : null;
-          const genreCounts = new Map();
-          chapter.forEach((item) => {
-            tagsOf(item, "genres").forEach((genre) => {
-              genreCounts.set(genre, (genreCounts.get(genre) || 0) + 1);
-            });
-          });
-          const dominantGenre = Array.from(genreCounts.entries())
-            .sort((a, b) => (b[1] - a[1]) || a[0].localeCompare(b[0], "pl"))[0]?.[0] || null;
-          return {
-            index: index + 1,
-            date_from: itemLastDate(chapter[0]),
-            date_to: itemLastDate(chapter[chapter.length - 1]),
-            count: chapter.length,
-            avg_rate: avg,
-            dominant_genre: dominantGenre,
-            best_title: best
-              ? {
-                  id: best.item.id,
-                  title: best.item.title,
-                  type: itemType(best.item),
-                  year: best.item.year,
-                  poster_url: best.item.poster_url,
-                  avg_rate: best.rate,
-                }
-              : null,
-          };
-        });
-
 
         const itemAvg = (item) => groupMeanRate(item, users);
         const itemSpread = (item) => {
@@ -1772,14 +1686,9 @@
           harsherBy,
           quadrants,
           crowd,
-          monthly,
-          recordMonth,
-          longestGapDays,
           sharedFavs,
           anyFavs,
           favCounts,
-          ageBuckets,
-          chapters: chapterSummaries,
           top3,
           disagreements3,
           hiddenGems,
@@ -2052,102 +1961,255 @@
         };
       }
 
-      function buildChapterGroups(items, users, gapSetting) {
-        const dated = items.map((item) => ({ item, date: chapterItemDate(item, users) }))
-          .filter((entry) => entry.date)
-          .sort((a, b) => String(a.date).localeCompare(String(b.date)));
-        if (!dated.length) return [];
-        if (gapSetting === "quarter") {
-          const quarters = new Map();
-          dated.forEach((entry) => {
-            const month = Number(String(entry.date).slice(5, 7));
-            const key = `${String(entry.date).slice(0, 4)}-Q${Math.floor((month - 1) / 3) + 1}`;
-            if (!quarters.has(key)) quarters.set(key, []);
-            quarters.get(key).push(entry);
-          });
-          return Array.from(quarters.entries()).sort((a, b) => a[0].localeCompare(b[0])).map(([, entries]) => ({
-            items: entries.map((entry) => entry.item),
-            date_from: entries[0].date,
-            date_to: entries[entries.length - 1].date,
-          }));
-        }
-        const gap = Number(gapSetting) || 60;
-        const groups = [];
-        let current = [dated[0]];
-        for (const entry of dated.slice(1)) {
-          const previous = current[current.length - 1];
-          const days = breakDaysBetween(previous.date, entry.date);
-          if (days != null && days > gap) {
-            groups.push(current);
-            current = [entry];
-          } else {
-            current.push(entry);
-          }
-        }
-        groups.push(current);
-        return groups.map((entries) => ({
-          items: entries.map((entry) => entry.item),
-          date_from: entries[0].date,
-          date_to: entries[entries.length - 1].date,
-        }));
+      const PL_MONTHS_FULL = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"];
+
+      function historyMonthLabel(key) {
+        return `${PL_MONTHS_FULL[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`;
       }
 
-      function renderChapters(stats, chapterUsers = null) {
-        const container = document.getElementById("chapters-list");
-        if (!container) return;
-        state.chapterStats = stats;
-        const users = chapterUsers && chapterUsers.length ? chapterUsers : (state.peopleUsers.length ? state.peopleUsers : selectedUsers());
-        state.chapterUsers = users;
-        const undated = (stats.items || []).filter((item) => !chapterItemDate(item, users));
-        const datedItems = (stats.items || []).filter((item) => chapterItemDate(item, users));
-        const groups = buildChapterGroups(stats.items || [], users, state.chapterGap);
-        const summary = document.getElementById("chapters-summary");
-        if (summary) summary.textContent = `${datedItems.length} na osi czasu · ${undated.length} bez daty`;
-        const chapterHtml = groups.map((group, index) => {
-          const chapter = summarizeChapter(group.items, users, index + 1);
-          const previous = index > 0 ? groups[index - 1] : null;
-          const gapDays = previous ? breakDaysBetween(previous.date_to, group.date_from) : null;
-          const gapHeight = gapDays != null && gapDays > 0
-            ? Math.max(28, Math.min(190, Math.round(Math.sqrt(gapDays) * 9)))
-            : 0;
-          const gapHtml = gapHeight
-            ? `<div class="timeline-gap" style="height:${gapHeight}px"><span>⏸ przerwa ${formatBreakLabel(gapDays)}</span></div>`
+      function historyPeriodLabel(key, type) {
+        if (type === "year") return { title: key, sub: "" };
+        const quarter = Number(key.slice(6));
+        return {
+          title: `${key.slice(0, 4)} Q${quarter}`,
+          sub: `${PL_MONTHS[(quarter - 1) * 3]}–${PL_MONTHS[(quarter - 1) * 3 + 2]}`,
+        };
+      }
+
+      function computeHistory(stats, users) {
+        const dated = [];
+        const undated = [];
+        (stats.items || []).forEach((item) => {
+          const date = chapterItemDate(item, users);
+          if (date) dated.push({ item, date: String(date).slice(0, 10) });
+          else undated.push(item);
+        });
+        dated.sort((a, b) => a.date.localeCompare(b.date) || String(a.item.title).localeCompare(String(b.item.title), "pl"));
+        const group = (keyOf) => {
+          const map = new Map();
+          dated.forEach((entry) => {
+            const key = keyOf(entry.date);
+            if (!map.has(key)) map.set(key, []);
+            map.get(key).push(entry.item);
+          });
+          return map;
+        };
+        const quarterKey = (date) => `${date.slice(0, 4)}-Q${Math.floor((Number(date.slice(5, 7)) - 1) / 3) + 1}`;
+        return {
+          dated,
+          undated,
+          months: group((date) => date.slice(0, 7)),
+          quarters: group(quarterKey),
+          years: group((date) => date.slice(0, 4)),
+          firstYear: dated.length ? Number(dated[0].date.slice(0, 4)) : null,
+          lastYear: dated.length ? Number(dated[dated.length - 1].date.slice(0, 4)) : null,
+        };
+      }
+
+      function historyAvg(items, users) {
+        const rates = items.map((item) => chapterRate(item, users)).filter((value) => value != null);
+        return rates.length >= 3 ? { avg: mean(rates), rated: rates.length } : null;
+      }
+
+      function computeHistoryHighlights(history, users) {
+        const cards = [];
+        const { dated } = history;
+        if (!dated.length) return cards;
+        const pill = (title, body) => `<div class="stat-pill"><strong>${title}</strong>${body}</div>`;
+        const titlesWord = (count) => pluralPl(count, "tytuł", "tytuły", "tytułów");
+
+        // Marathon: the densest 6-week window.
+        const dayNumber = (date) => Math.round(parseReportDate(date).getTime() / 86400000);
+        const days = dated.map((entry) => dayNumber(entry.date));
+        let marathon = null;
+        let right = 0;
+        for (let left = 0; left < days.length; left++) {
+          if (right < left) right = left;
+          while (right + 1 < days.length && days[right + 1] - days[left] <= 41) right++;
+          const count = right - left + 1;
+          const span = days[right] - days[left] + 1;
+          if (!marathon || count > marathon.count || (count === marathon.count && span < marathon.span)) {
+            marathon = { count, span, from: dated[left].date, to: dated[right].date };
+          }
+        }
+        if (marathon && marathon.count >= 3) {
+          const weeks = Math.max(1, Math.round(marathon.span / 7));
+          cards.push(pill("🔥 Maraton",
+            `${marathon.count} ${titlesWord(marathon.count)} w ${weeks} ${pluralPl(weeks, "tydzień", "tygodnie", "tygodni")}<br><span style="color:var(--dim)">${formatPlRange(marathon.from, marathon.to)}</span>`));
+        }
+
+        // Golden quarter: best average rating (min. 3 rated titles).
+        let golden = null;
+        history.quarters.forEach((items, key) => {
+          const stat = historyAvg(items, users);
+          if (stat && (!golden || stat.avg > golden.avg || (stat.avg === golden.avg && items.length > golden.count))) {
+            golden = { key, avg: stat.avg, count: items.length };
+          }
+        });
+        if (golden) {
+          cards.push(pill(`⭐ Złoty okres: ${historyPeriodLabel(golden.key, "quarter").title}`,
+            `śr. ${fmtRate(golden.avg, 2)} · ${golden.count} ${titlesWord(golden.count)}`));
+        }
+
+        // Longest break between two shared watch days.
+        const uniqueDates = Array.from(new Set(dated.map((entry) => entry.date)));
+        let gap = null;
+        for (let i = 1; i < uniqueDates.length; i++) {
+          const length = breakDaysBetween(uniqueDates[i - 1], uniqueDates[i]);
+          if (length != null && (!gap || length > gap.days)) gap = { days: length, from: uniqueDates[i - 1], to: uniqueDates[i] };
+        }
+        if (gap && gap.days >= 14) {
+          cards.push(pill("⏸ Najdłuższa przerwa",
+            `${gap.days} dni bez wspólnego seansu<br><span style="color:var(--dim)">${formatPlRange(gap.from, gap.to)}</span>`));
+        }
+
+        // Genre era: a quarter dominated by a single genre.
+        let era = null;
+        history.quarters.forEach((items, key) => {
+          if (items.length < 4) return;
+          const counts = new Map();
+          items.forEach((item) => tagsOf(item, "genres").forEach((genre) => counts.set(genre, (counts.get(genre) || 0) + 1)));
+          const top = Array.from(counts.entries()).sort((a, b) => (b[1] - a[1]) || a[0].localeCompare(b[0], "pl"))[0];
+          if (!top || top[1] < 3 || top[1] / items.length < 0.5) return;
+          const share = top[1] / items.length;
+          if (!era || share > era.share || (share === era.share && top[1] > era.count)) {
+            era = { key, genre: top[0], count: top[1], total: items.length, share };
+          }
+        });
+        if (era) {
+          cards.push(pill(`🎭 Era gatunku: ${historyPeriodLabel(era.key, "quarter").title}`,
+            `${esc(era.genre)} — ${era.count} z ${era.total} ${titlesWord(era.total)}`));
+        }
+
+        // Record month.
+        let record = null;
+        history.months.forEach((items, key) => {
+          if (!record || items.length > record.count || (items.length === record.count && key > record.key)) record = { key, count: items.length };
+        });
+        if (record) {
+          cards.push(pill("📅 Rekordowy miesiąc",
+            `${historyMonthLabel(record.key)} — ${record.count} ${pluralPl(record.count, "seans", "seanse", "seansów")}`));
+        }
+        return cards;
+      }
+
+      function renderHistoryHeatmap(history, users) {
+        const container = document.getElementById("history-heatmap");
+        if (!history.dated.length) {
+          container.innerHTML = `<div class="empty">Brak datowanych seansów.</div>`;
+          return;
+        }
+        let maxCount = 1;
+        history.months.forEach((items) => { maxCount = Math.max(maxCount, items.length); });
+        const focus = state.historyFocus;
+        const rows = [];
+        for (let year = history.firstYear; year <= history.lastYear; year++) {
+          const cells = PL_MONTHS.map((_, index) => {
+            const key = `${year}-${String(index + 1).padStart(2, "0")}`;
+            const items = history.months.get(key) || [];
+            const selected = focus && ((focus.type === "month" && focus.key === key) || (focus.type === "year" && focus.key === String(year)));
+            if (!items.length) return `<td class="heat-cell empty" style="background:rgba(255,255,255,0.03)"></td>`;
+            const alpha = 0.2 + 0.7 * Math.sqrt(items.length / maxCount);
+            const stat = historyAvg(items, users);
+            const best = items.map((item) => ({ item, rate: chapterRate(item, users) })).filter((entry) => entry.rate != null)
+              .sort((a, b) => b.rate - a.rate)[0];
+            const tip = `${historyMonthLabel(key)}: ${items.length} ${pluralPl(items.length, "seans", "seanse", "seansów")}`
+              + (stat ? ` · śr. ${fmtRate(stat.avg, 2)}` : "") + (best ? ` · hit: ${best.item.title}` : "");
+            return `<td class="heat-cell ${selected ? "selected" : ""}" data-heat-month="${key}" title="${esc(tip)}" style="background:rgba(56,189,248,${alpha.toFixed(2)})">${items.length}</td>`;
+          }).join("");
+          const total = (history.years.get(String(year)) || []).length;
+          const yearSelected = focus && focus.type === "year" && focus.key === String(year);
+          rows.push(`<tr><th class="heat-year ${yearSelected ? "selected" : ""}" data-heat-year="${year}" title="Pokaż tytuły z roku ${year}">${year}</th>${cells}<td class="heat-total">${total || ""}</td></tr>`);
+        }
+        const legend = [0.25, 0.45, 0.65, 0.9].map((alpha) => `<i style="background:rgba(56,189,248,${alpha})"></i>`).join("");
+        container.innerHTML = `
+          <table class="heat-table">
+            <thead><tr><th></th>${PL_MONTHS.map((month) => `<th>${month}</th>`).join("")}<th>Razem</th></tr></thead>
+            <tbody>${rows.join("")}</tbody>
+          </table>
+          <div class="heat-legend">mniej ${legend} więcej · liczba wspólnych seansów w miesiącu</div>
+        `;
+      }
+
+      function renderHistoryFocus(history, users) {
+        const container = document.getElementById("history-focus");
+        const focus = state.historyFocus;
+        const items = focus ? (focus.type === "month" ? history.months : history.years).get(focus.key) : null;
+        if (!focus || !items) {
+          container.innerHTML = "";
+          return;
+        }
+        const summary = summarizeChapter(items, users);
+        const label = focus.type === "month" ? historyMonthLabel(focus.key) : `rok ${focus.key}`;
+        container.innerHTML = `
+          <div class="history-focus">
+            <div class="history-focus-head">
+              <span><strong>${esc(label)}</strong> · ${summary.count} ${pluralPl(summary.count, "tytuł", "tytuły", "tytułów")}${summary.avg_rate != null ? ` · śr. ${fmtRate(summary.avg_rate, 2)}` : ""}</span>
+              <button class="btn" data-history-clear>Zamknij</button>
+            </div>
+            <div class="dossier-list">${summary.dossierRows}</div>
+          </div>
+        `;
+      }
+
+      function renderHistoryList(history, users) {
+        const list = document.getElementById("history-list");
+        const type = state.historyPeriod;
+        document.querySelectorAll("#history-period-group [data-history-period]").forEach((button) => {
+          button.classList.toggle("active", button.dataset.historyPeriod === type);
+        });
+        const source = type === "year" ? history.years : history.quarters;
+        const rows = Array.from(source.entries()).sort((a, b) => b[0].localeCompare(a[0]))
+          .map(([key, items]) => ({ key, summary: summarizeChapter(items, users) }));
+        const maxCount = Math.max(1, ...rows.map((row) => row.summary.count));
+        list.innerHTML = rows.length ? rows.map(({ key, summary }) => {
+          const label = historyPeriodLabel(key, type);
+          const best = summary.best_title;
+          const thumb = best && best.poster_url
+            ? `<img class="period-thumb" src="${esc(best.poster_url)}" alt="" loading="lazy" onerror="this.style.display='none'">`
             : "";
-          const best = chapter.best_title;
-          const bestHtml = best
-            ? `${titleAnchor(best)}${best.avg_rate != null ? ` · <span style="color:var(--muted)">śr. ${fmtRate(best.avg_rate, 2)}</span>` : ""}`
-            : `<span style="color:var(--dim)">Brak ocenionego hitu</span>`;
+          const open = state.historyOpen.has(`${type}:${key}`);
           return `
-            ${gapHtml}
-            <div class="chapter-entry">
-              <span class="chapter-date">${formatPlRange(group.date_from, group.date_to)}</span>
-              <article class="chapter-card" data-chapter-key="${index}" tabindex="0">
-                <div class="chapter-head">
-                  <span class="chapter-title">Rozdział ${chapter.index}</span>
-                  <span class="badge">${chapter.count} ${pluralPl(chapter.count, "tytuł", "tytuły", "tytułów")}</span>
-                </div>
-                <div class="chapter-meta">
-                  ${chapter.dominant_genre ? `<span class="badge">🎭 ${esc(chapter.dominant_genre)}</span>` : ""}
-                  <span>śr. ocena ekipy: ${fmtRate(chapter.avg_rate, 2)}</span>
-                </div>
-                <div class="chapter-hit"><span class="chapter-hit-label">Hit rozdziału</span>${bestHtml}</div>
-                <div class="chapter-dossier">${chapter.dossierRows}</div>
-              </article>
+            <div class="period-row ${open ? "expanded" : ""}" data-period-key="${type}:${key}" tabindex="0">
+              <div class="period-main">
+                <div class="period-label">${esc(label.title)}${label.sub ? `<small>${esc(label.sub)}</small>` : ""}</div>
+                <div class="period-bar"><div style="width:${Math.round((summary.count / maxCount) * 100)}%"></div><span>${summary.count}</span></div>
+                <div class="period-avg">${summary.avg_rate != null ? `śr. ${fmtRate(summary.avg_rate, 2)}` : "—"}</div>
+                <div class="period-genre">${summary.dominant_genre ? `🎭 ${esc(summary.dominant_genre)}` : ""}</div>
+                <div class="period-hit">${thumb}<span>${best ? `${titleAnchor(best)} <span style="color:var(--dim)">· ${fmtRate(best.avg_rate, 1)}</span>` : `<span style="color:var(--dim)">brak ocenionego hitu</span>`}</span></div>
+              </div>
+              <div class="period-dossier"><div class="dossier-list">${summary.dossierRows}</div></div>
             </div>
           `;
-        }).join("");
-        const archive = undated.length ? summarizeChapter(undated, users) : null;
-        const archiveHtml = archive ? `
-          <div class="chapter-archive">
-            <div class="chapter-archive-head">🗄️ Archiwum bez daty seansu (${archive.count} ${pluralPl(archive.count, "tytuł", "tytuły", "tytułów")})</div>
-            <div class="chapter-meta">
-              ${archive.dominant_genre ? `<span class="badge">🎭 ${esc(archive.dominant_genre)}</span>` : ""}
-              <span>śr. ocena ekipy: ${fmtRate(archive.avg_rate, 2)}</span>
-            </div>
-            <div class="chapter-hit"><span class="chapter-hit-label">Hit archiwum</span>${archive.best_title ? titleAnchor(archive.best_title) : "—"}</div>
-          </div>
-        ` : "";
-        container.innerHTML = (groups.length ? chapterHtml : `<div class="empty">Brak datowanych seansów do zbudowania rozdziałów.</div>`) + archiveHtml;
+        }).join("") : `<div class="empty">Brak datowanych seansów.</div>`;
+
+        const archive = document.getElementById("history-archive");
+        if (history.undated.length) {
+          archive.innerHTML = `
+            <details class="history-archive">
+              <summary>🗄️ Bez daty seansu (${history.undated.length} ${pluralPl(history.undated.length, "tytuł", "tytuły", "tytułów")})</summary>
+              <div class="dossier-list">${chapterDossierRows(history.undated, users)}</div>
+            </details>
+          `;
+        } else {
+          archive.innerHTML = "";
+        }
+      }
+
+      function renderHistory(stats, users) {
+        state.historyCtx = { stats, users };
+        const history = computeHistory(stats, users);
+        const hint = document.getElementById("history-hint");
+        if (hint) {
+          hint.textContent = history.dated.length
+            ? `${formatPlRange(history.dated[0].date, history.dated[history.dated.length - 1].date)} · ${history.dated.length} ${pluralPl(history.dated.length, "seans", "seanse", "seansów")} z datą${history.undated.length ? ` · ${history.undated.length} bez daty` : ""}`
+            : "brak datowanych seansów";
+        }
+        state.historyHistory = history;
+        renderHistoryHeatmap(history, users);
+        document.getElementById("history-highlights").innerHTML = computeHistoryHighlights(history, users).join("");
+        renderHistoryFocus(history, users);
+        renderHistoryList(history, users);
       }
 
       function renderInlineUserMetrics(item, users, includeCrowd = false) {
@@ -3149,49 +3211,6 @@
           return `Nasza: ${fmtRate(entry?.avg, 1)} · Społ: ${fmtRate(item.community_rate, 1)}`;
         });
 
-        // 4. Monthly activity with a smoothed trend line
-        destroyChart("monthly");
-        const monthlyLabels = stats.monthly.map((month) => month.month);
-        const monthlyCounts = stats.monthly.map((month) => month.count);
-        const monthlyTrend = monthlyCounts.map((_, index) => {
-          const start = Math.max(0, index - 1);
-          const end = Math.min(monthlyCounts.length, index + 2);
-          return Math.round(mean(monthlyCounts.slice(start, end)) * 100) / 100;
-        });
-        charts.monthly = new Chart(document.getElementById("monthly-chart"), {
-          type: "bar",
-          data: {
-            labels: monthlyLabels,
-            datasets: [
-              {
-                label: "Wspólne seanse",
-                data: monthlyCounts,
-                backgroundColor: COLOR_COMM,
-                borderRadius: 4,
-                order: 2,
-              },
-              {
-                type: "line",
-                label: "Trend",
-                data: monthlyTrend,
-                borderColor: "#38bdf8",
-                backgroundColor: "rgba(56, 189, 248, 0.16)",
-                borderWidth: 2,
-                tension: 0.4,
-                pointRadius: 0,
-                fill: true,
-                order: 1,
-              },
-            ],
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: true, position: "bottom" } },
-            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
-          },
-        });
-
         // 5. Genres: average rating per participant, title count in labels/tooltips
         destroyChart("genres");
         const genreLabels = stats.genreLabels || [];
@@ -3680,11 +3699,9 @@
           `;
         }).join("");
 
-        document.getElementById("record-month-hint").textContent =
-          stats.recordMonth ? `Rekord: ${stats.recordMonth.month} (${stats.recordMonth.count})` : "";
 
         renderFreshness(users, stats);
-        renderChapters(stats, users);
+        renderHistory(stats, users);
         renderPairMatrix(stats, users);
 
         renderPeople(stats, users);
@@ -3908,25 +3925,48 @@
         state.freshnessThreshold = button.dataset.freshnessThreshold;
         if (state.freshnessStats) renderFreshness(selectedUsers(), state.freshnessStats);
       });
-      document.getElementById("chapter-gap-group").addEventListener("click", (event) => {
-        const button = event.target.closest("[data-chapter-gap]");
-        if (!button) return;
-        state.chapterGap = button.dataset.chapterGap;
-        document.querySelectorAll("#chapter-gap-group .btn").forEach((element) => element.classList.remove("active"));
-        button.classList.add("active");
-        if (state.chapterStats) renderChapters(state.chapterStats, state.chapterUsers);
-      });
-      document.getElementById("chapters-list").addEventListener("click", (event) => {
+      // History section controls
+      const historySection = document.getElementById("history-section");
+      const rerenderHistoryParts = () => {
+        const ctx = state.historyCtx;
+        const history = state.historyHistory;
+        if (!ctx || !history) return;
+        renderHistoryHeatmap(history, ctx.users);
+        renderHistoryFocus(history, ctx.users);
+      };
+      const toggleHistoryFocus = (type, key) => {
+        const current = state.historyFocus;
+        state.historyFocus = current && current.type === type && current.key === key ? null : { type, key };
+        rerenderHistoryParts();
+      };
+      historySection.addEventListener("click", (event) => {
         if (event.target.closest("a")) return;
-        const card = event.target.closest("[data-chapter-key]");
-        if (card) card.classList.toggle("expanded");
+        const cell = event.target.closest("[data-heat-month]");
+        if (cell) { toggleHistoryFocus("month", cell.dataset.heatMonth); return; }
+        const yearHead = event.target.closest("[data-heat-year]");
+        if (yearHead) { toggleHistoryFocus("year", yearHead.dataset.heatYear); return; }
+        if (event.target.closest("[data-history-clear]")) { state.historyFocus = null; rerenderHistoryParts(); return; }
+        const periodButton = event.target.closest("[data-history-period]");
+        if (periodButton) {
+          state.historyPeriod = periodButton.dataset.historyPeriod;
+          if (state.historyCtx && state.historyHistory) renderHistoryList(state.historyHistory, state.historyCtx.users);
+          return;
+        }
+        const row = event.target.closest(".period-row");
+        if (row && !event.target.closest(".period-dossier")) {
+          const key = row.dataset.periodKey;
+          if (state.historyOpen.has(key)) state.historyOpen.delete(key); else state.historyOpen.add(key);
+          row.classList.toggle("expanded", state.historyOpen.has(key));
+        }
       });
-      document.getElementById("chapters-list").addEventListener("keydown", (event) => {
+      historySection.addEventListener("keydown", (event) => {
         if (event.key !== "Enter" && event.key !== " ") return;
-        const card = event.target.closest("[data-chapter-key]");
-        if (!card) return;
+        const row = event.target.closest(".period-row");
+        if (!row || event.target !== row) return;
         event.preventDefault();
-        card.classList.toggle("expanded");
+        const key = row.dataset.periodKey;
+        if (state.historyOpen.has(key)) state.historyOpen.delete(key); else state.historyOpen.add(key);
+        row.classList.toggle("expanded", state.historyOpen.has(key));
       });
 
       // Revolver controls

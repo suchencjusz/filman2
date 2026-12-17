@@ -1585,38 +1585,6 @@ def compute_summary(
         key=lambda d: (-(d["avg_rate"] or 0.0), d["title"]),
     )
 
-    # Dynamics over time
-    monthly_acc: dict[str, list[WatchedItem]] = defaultdict(list)
-    for p in dated:
-        key = p.watch_date.strftime("%Y-%m")  # type: ignore[union-attr]
-        monthly_acc[key].append(p)
-
-    monthly = []
-    for month_key in sorted(monthly_acc):
-        items = monthly_acc[month_key]
-        m_spreads = []
-        for p in items:
-            u_r = [p.by_user[u].rate for u in users if u in p.by_user and p.by_user[u].rate is not None]
-            if len(u_r) == len(users):
-                m_spreads.append(max(u_r) - min(u_r))  # type: ignore[operator]
-        monthly.append(
-            {
-                "month": month_key,
-                "count": len(items),
-                "agreement_pct": _agreement_pct_from_spreads(m_spreads) if m_spreads else None,
-            }
-        )
-
-    record_month = max(monthly, key=lambda m: (m["count"], m["month"])) if monthly else None
-
-    longest_gap_days = 0
-    if len(dated) >= 2:
-        unique_dates = sorted({p.watch_date for p in dated if p.watch_date is not None})
-        if len(unique_dates) >= 2:
-            longest_gap_days = max(
-                (unique_dates[i] - unique_dates[i - 1]).days for i in range(1, len(unique_dates))
-            )
-
     all_titles = sorted(
         all_title_dicts,
         key=lambda d: (d["date"] or "", d["title"]),
@@ -1766,11 +1734,6 @@ def compute_summary(
         "awards": awards,
         "cinema": cinema,
         "watchlist": watchlist,
-        "dynamics": {
-            "monthly": monthly,
-            "record_month": record_month,
-            "longest_gap_days": longest_gap_days,
-        },
         "titles": all_titles,
         "dataset": {
             **dataset,

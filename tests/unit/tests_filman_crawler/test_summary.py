@@ -132,7 +132,6 @@ class TestSummaryService(unittest.TestCase):
         self.assertEqual(summary["ratings"]["agreement_pct"], 0.0)
         self.assertIsNone(summary["ratings"]["pearson_r"])
         self.assertEqual(summary["ratings"]["bias"]["harsher_by"], 0.0)
-        self.assertEqual(summary["dynamics"]["longest_gap_days"], 0)
         self.assertEqual(summary["titles"], [])
 
     def test_pearson_bias_quadrants_and_dynamics(self):
@@ -174,9 +173,6 @@ class TestSummaryService(unittest.TestCase):
             summary["extremes"]["biggest_disagreements_3"][0]["title"], "Kontrowersyjny Serial"
         )
 
-        # Longest gap: 2026-01-20 -> 2026-02-15 = 26 days
-        self.assertEqual(summary["dynamics"]["longest_gap_days"], 26)
-        self.assertEqual(len(summary["dynamics"]["monthly"]), 2)
 
     def test_pearson_zero_variance_returns_none(self):
         pairs = [
@@ -787,10 +783,14 @@ class TestSummaryExport(unittest.TestCase):
             self.assertNotIn("people-grid", html_content)
             self.assertIn("freshness-badge", html_content)
             self.assertIn("freshness-block", html_content)
-            self.assertIn("chapter-entry", html_content)
-            self.assertIn("timeline-gap", html_content)
-            self.assertIn("Hit rozdziału", html_content)
+            self.assertIn("Wasza historia", html_content)
+            self.assertIn("history-heatmap", html_content)
+            self.assertIn("history-highlights", html_content)
+            self.assertIn("period-row", html_content)
             self.assertIn("formatPlRange", html_content)
+            self.assertNotIn("Rozdziały historii", html_content)
+            self.assertNotIn("chapter-gap-group", html_content)
+            self.assertNotIn("monthly-chart", html_content)
             self.assertIn("mad_vs_community", html_content)
             self.assertIn("genreByUser", html_content)
             self.assertIn('legend: { display: true, position: "bottom" }', html_content)
@@ -808,7 +808,6 @@ class TestSummaryExport(unittest.TestCase):
             self.assertIn("freshness-grid", html_content)
             self.assertIn("Nowości vs Klasyka", html_content)
             self.assertIn("Mainstream vs Nisza", html_content)
-            self.assertIn("chapter-gap-group", html_content)
             self.assertIn("crowd-distance-pills", html_content)
             self.assertIn("Przedział Społeczność–Krytycy", html_content)
             self.assertIn("recommendations-stack", html_content)
