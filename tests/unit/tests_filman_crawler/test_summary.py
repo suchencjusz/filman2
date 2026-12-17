@@ -10,7 +10,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from filman_reports.summary_export import export_summary
+from filman_reports.summary_export import _plural_pl, export_png, export_summary
 from filman_reports.summary_service import (
     UserWatchEntry,
     WatchedItem,
@@ -849,6 +849,42 @@ class TestSummaryExport(unittest.TestCase):
             with Image.open(png_path) as im:
                 self.assertEqual(im.size, (900, 1200))
                 self.assertEqual(im.format, "PNG")
+
+    def test_export_png_tolerates_missing_and_null_data(self):
+        broken = {
+            "meta": {"participants": ["a", "b", "c", "d", "e"]},
+            "basics": {"total_count": None, "movies_count": None, "total_duration_minutes": "n/a"},
+            "ratings": {"agreement_pct": None, "rated_count": None},
+            "cinema": {"pct": None, "shared_outing_count": None},
+            "genres": {"most_watched": [{"name": None}]},
+            "people": None,
+            "extremes": {"top_3": [{"id": None, "title": None, "by_user": None}]},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            for index, payload in enumerate(({}, broken)):
+                path = export_png(payload, Path(tmp) / f"card{index}.png")
+                with Image.open(path) as im:
+                    self.assertEqual(im.size, (900, 1200))
+
+    def test_export_png_crops_posters_instead_of_stretching(self):
+        buf = io.BytesIO()
+        landscape = Image.new("RGB", (400, 200), (255, 255, 255))
+        landscape.paste((255, 0, 0), (0, 0, 100, 200))  # left quarter red, would be squeezed if stretched
+        landscape.save(buf, format="PNG")
+        summary = {
+            "meta": {"participants": ["ania", "janek"], "generated_at": "2026-01-01T00:00:00"},
+            "extremes": {"top_3": [{"id": 1, "title": "Film", "poster_url": "/a/1.jpg", "avg_rate": 8.0, "by_user": {}}]},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = export_png(summary, Path(tmp) / "card.png", poster_fetcher=lambda url: buf.getvalue())
+            with Image.open(path) as im:
+                # A centre crop of a 2:1 image into a portrait slot drops the red edge entirely.
+                self.assertEqual(im.getpixel((100, 700))[:3], (255, 255, 255))
+
+    def test_plural_pl_forms(self):
+        forms = ("film", "filmy", "filmów")
+        self.assertEqual([_plural_pl(n, *forms) for n in (1, 2, 5, 12, 22, 112, 0)],
+                         ["film", "filmy", "filmów", "filmów", "filmy", "filmów", "filmów"])
 
 
 if __name__ == "__main__":
