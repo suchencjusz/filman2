@@ -317,6 +317,60 @@
     .niche-user-row.head { background: none; border-color: transparent; padding-bottom: 0; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--dim); }
     .niche-user-row .num { text-align: right; padding: 0; border: none; }
     .niche-notes { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; font-size: 12px; color: var(--muted); }
+    .pop-title { font-size: 12px; font-weight: 700; color: var(--muted); margin: 16px 0 2px; }
+    .pop-sub { font-size: 11px; color: var(--dim); margin-bottom: 8px; }
+    .pop-chart { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; align-items: end; }
+    .pop-col { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 0 2px; }
+    .pop-col.first-main { border-left: 1px dashed var(--dim); padding-left: 5px; }
+    .pop-bar-wrap { width: 100%; height: 92px; display: flex; align-items: flex-end; }
+    .pop-bar { width: 100%; border-radius: 4px 4px 0 0; }
+    .pop-col.is-niche .pop-bar { background: linear-gradient(180deg, #a78bfa, #7c3aed); }
+    .pop-col.is-main .pop-bar { background: linear-gradient(180deg, #38bdf8, #0284c7); }
+    .pop-count { font-size: 12px; font-weight: 700; color: var(--text); }
+    .pop-label { font-size: 10px; color: var(--dim); white-space: nowrap; }
+    .pop-avg { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .pop-avg.best { color: var(--brass); }
+
+    /* Wy vs Społeczność / legenda */
+    .crowd-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 12px; color: var(--muted); margin: 4px 0 10px; }
+    .crowd-legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .crowd-legend i { display: inline-block; width: 10px; height: 10px; }
+    .crowd-legend i.dot { border-radius: 50%; }
+    .crowd-legend i.diamond { transform: rotate(45deg); width: 9px; height: 9px; }
+    .crowd-legend i.bar { width: 16px; height: 6px; border-radius: 3px; }
+
+    /* Gatunki */
+    .genre-board { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; }
+    .genre-head, .genre-row-main {
+      display: grid; grid-template-columns: 150px minmax(80px, 1fr) minmax(200px, 2.2fr) 56px 64px; gap: 14px; align-items: center;
+    }
+    .genre-head { padding: 0 12px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--dim); }
+    .genre-head .num, .genre-row .num { text-align: right; }
+    .genre-axis { position: relative; height: 14px; }
+    .genre-axis span { position: absolute; transform: translateX(-50%); }
+    .genre-row { border: 1px solid var(--border); background: var(--surface-2); border-radius: 8px; }
+    .genre-row.open { border-color: var(--brass-dim); }
+    .genre-row-main { padding: 8px 12px; cursor: pointer; }
+    .genre-row-main:hover { background: rgba(255, 255, 255, 0.025); border-radius: 8px; }
+    .genre-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .genre-name small { color: var(--dim); font-weight: 400; margin-left: 4px; }
+    .genre-count { display: grid; grid-template-columns: 1fr 26px; gap: 8px; align-items: center; font-size: 12px; font-weight: 700; }
+    .genre-count-bar { height: 8px; border-radius: 4px; background: rgba(167, 139, 250, 0.75); min-width: 3px; }
+    .genre-scale { position: relative; height: 24px; }
+    .genre-scale::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--border); }
+    .genre-tick { position: absolute; top: 3px; bottom: 3px; width: 1px; background: rgba(255, 255, 255, 0.05); }
+    .genre-span { position: absolute; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: rgba(161, 161, 170, 0.45); }
+    .genre-dot { position: absolute; top: 50%; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 50%; border: 2px solid var(--surface-2); }
+    .genre-dot.team { width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 2px; transform: rotate(45deg); background: var(--amber); border-color: var(--surface-2); z-index: 2; }
+    .genre-avg { font-weight: 700; font-size: 14px; }
+    .genre-gap { color: var(--muted); font-size: 12px; }
+    .genre-row.thin .genre-name, .genre-row.thin .genre-avg { color: var(--muted); }
+    .genre-detail { padding: 0 12px 12px; }
+    .genre-more { margin-top: 6px; align-self: flex-start; }
+    @media (max-width: 900px) {
+      .genre-head, .genre-row-main { grid-template-columns: 110px minmax(120px, 1fr) 52px; gap: 10px; }
+      .genre-head .col-count, .genre-row-main .col-count, .genre-head .col-gap, .genre-row-main .col-gap { display: none; }
+    }
 
     /* Wasza historia */
     .heat-table { border-collapse: separate; border-spacing: 3px; table-layout: fixed; width: 100%; font-size: 11px; }
@@ -414,14 +468,22 @@
       border-radius: 10px; padding: 11px 12px; background: var(--surface-2);
     }
     .rec-panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 700; margin-bottom: 9px; }
-    .rec-track-wrap { overflow: hidden; }
-    .rec-track { display: flex; gap: 10px; width: max-content; animation: recMarquee 46s linear infinite; }
-    .rec-panel:hover .rec-track { animation-play-state: paused; }
-    .rec-track .poster-card { flex: 0 0 190px; }
-    @keyframes recMarquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-    @media (prefers-reduced-motion: reduce) {
-      .rec-track { animation: none; overflow-x: auto; }
+    .rec-track-wrap { position: relative; }
+    .rec-track {
+      display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; scroll-behavior: smooth;
+      padding-bottom: 10px; scrollbar-width: thin; scrollbar-color: var(--border) transparent; overscroll-behavior-x: contain;
     }
+    .rec-track .poster-card { flex: 0 0 190px; scroll-snap-align: start; }
+    .rec-nav {
+      position: absolute; top: calc(50% - 5px); transform: translateY(-50%); z-index: 2;
+      width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--border);
+      background: rgba(9, 9, 11, 0.88); color: var(--text); font-size: 20px; line-height: 1; cursor: pointer;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+    }
+    .rec-nav.prev { left: -6px; }
+    .rec-nav.next { right: -6px; }
+    .rec-nav:hover { border-color: var(--accent); color: var(--accent); }
+    .rec-nav[hidden] { display: none; }
     @media (max-width: 900px) {
       .crowd-mini-grid { grid-template-columns: 1fr; }
     }
@@ -710,23 +772,22 @@
       </div>
     </section>
 
-    <section class="card" style="margin-bottom: 24px;">
+    <section class="card" id="crowd-section" style="margin-bottom: 24px;">
       <div class="section-title">
-        <span>Wy vs Społeczność i Krytycy — hantelki na tle tłumu</span>
-        <span class="hint" id="crowd-hint">przedział Społeczność–Krytycy · punkty uczestników · Top 12 rozbieżności</span>
+        <span>Wy vs Społeczność</span>
+        <span class="hint" id="crowd-hint"></span>
       </div>
       <div class="stat-pills" id="crowd-distance-pills"></div>
-      <div class="chart-box-wide chart-box-horizontal" id="crowd-chart-box" style="height:420px;"><canvas id="crowd-chart"></canvas></div>
-      <div class="crowd-mini-grid">
-        <div>
-          <div class="section-subtitle">Niedocenione przez tłum (Wasze perełki)</div>
-          <ul class="mini-list" id="crowd-underrated-list"></ul>
-        </div>
-        <div>
-          <div class="section-subtitle">Przecenione przez tłum (Wasze rozczarowania)</div>
-          <ul class="mini-list" id="crowd-overrated-list"></ul>
+      <div class="controls">
+        <div class="filter-group" id="crowd-mode-group">
+          <button class="btn" data-crowd-mode="gap">Największe rozbieżności</button>
+          <button class="btn" data-crowd-mode="gems">▲ Wasze perełki</button>
+          <button class="btn" data-crowd-mode="letdowns">▼ Rozczarowania</button>
         </div>
       </div>
+      <div class="crowd-legend" id="crowd-legend"></div>
+      <div class="chart-box-wide" id="crowd-chart-box" style="height:420px;"><canvas id="crowd-chart"></canvas></div>
+      <div class="empty" id="crowd-empty" style="display:none;"></div>
       <div class="stat-pills" id="hipster-pills"></div>
     </section>
 
@@ -751,13 +812,20 @@
       </div>
     </section>
 
-    <section class="card" style="margin-bottom: 24px;">
+    <section class="card" id="genre-section" style="margin-bottom: 24px;">
       <div class="section-title">
-        <span>Gatunki — popularność i średnia ocena</span>
-        <span class="hint">tylko wspólnie obejrzane tytuły · oś Y: średnia ocena · X: gatunek (liczba tytułów)</span>
+        <span>Gatunki — ile oglądacie i jak oceniacie</span>
+        <span class="hint" id="genre-hint">tylko wspólnie obejrzane tytuły · kliknij gatunek, aby zobaczyć tytuły</span>
       </div>
-      <div class="chart-box-md"><canvas id="genres-chart"></canvas></div>
-      <div class="stat-pills" id="genre-pills"></div>
+      <div class="controls">
+        <div class="filter-group" id="genre-sort-group">
+          <button class="btn" data-genre-sort="count">Najczęstsze</button>
+          <button class="btn" data-genre-sort="rating">Najwyżej oceniane</button>
+          <button class="btn" data-genre-sort="gap">Największa różnica gustów</button>
+        </div>
+        <div class="crowd-legend" id="genre-legend" style="margin:0;"></div>
+      </div>
+      <div class="genre-board" id="genre-board"></div>
     </section>
 
     <section class="card awards-disabled" style="margin-bottom: 24px;">
@@ -782,9 +850,11 @@
           <button class="btn" data-year-bin="5">Co 5 lat</button>
           <button class="btn" data-year-bin="10">Dekady</button>
         </div>
-        <span class="hint">słupki: liczba tytułów · linia: średnia ocena ekipy (kliknij legendę, aby dodać linie osób)</span>
+        <button class="btn" id="release-users-toggle" type="button" title="Pokaż osobne linie średniej dla każdej osoby">Linie osób</button>
+        <span class="hint">słupki: liczba tytułów · linia: średnia ocena ekipy · zielony słupek: najwyżej oceniany przedział · pusty punkt: mniej niż 3 oceny · kliknij słupek, aby zobaczyć tytuły</span>
       </div>
-      <div class="chart-box-wide" style="height:340px;"><canvas id="release-chart"></canvas></div>
+      <div class="chart-box-wide" style="height:360px;"><canvas id="release-chart"></canvas></div>
+      <div id="release-focus"></div>
       <div class="stat-pills" id="release-insights"></div>
     </section>
 
@@ -1174,6 +1244,14 @@
         peopleLimit: 15,
         peopleExpanded: new Set(),
         yearBin: "auto",
+        releaseUsers: false,
+        releaseFocus: null,
+        crowdMode: "gap",
+        crowdCtx: null,
+        genreSort: "count",
+        genreLimit: 12,
+        genreOpen: new Set(),
+        genreCtx: null,
         releaseCtx: null,
       };
 
@@ -1615,39 +1693,6 @@
         const overhyped = rated.filter((item) => (itemAvg(item) || 11) <= 5 && item.community_rate != null && item.community_rate >= 7.5)
           .sort((a, b) => ((b.community_rate - itemAvg(b)) - (a.community_rate - itemAvg(a))));
 
-        const genreMaps = {};
-        const genreTotals = new Map();
-        users.forEach((user) => {
-          const byGenre = new Map();
-          items.forEach((item) => {
-            if (!item.by_user?.[user]) return;
-            const rate = userItemRate(item, user);
-            tagsOf(item, "genres").forEach((name) => {
-              if (!byGenre.has(name)) byGenre.set(name, { count: 0, rates: [] });
-              const entry = byGenre.get(name);
-              entry.count += 1;
-              if (rate != null) entry.rates.push(rate);
-              genreTotals.set(name, (genreTotals.get(name) || 0) + 1);
-            });
-          });
-          genreMaps[user] = byGenre;
-        });
-        const genreLabels = Array.from(genreTotals.entries())
-          .sort((a, b) => (b[1] - a[1]) || a[0].localeCompare(b[0], "pl"))
-          .slice(0, 10)
-          .map(([name]) => name);
-        const genreByUser = {};
-        users.forEach((user) => {
-          const byGenre = genreMaps[user];
-          genreByUser[user] = {
-            counts: genreLabels.map((name) => (byGenre.get(name)?.count || 0)),
-            averages: genreLabels.map((name) => {
-              const rates = byGenre.get(name)?.rates || [];
-              return rates.length ? Math.round(mean(rates) * 100) / 100 : null;
-            }),
-          };
-        });
-
         const people = computePeople(items, users);
         const genreRank = tagRank(items, "genres", (item) => itemAvg(item));
         const countryRank = tagRank(items, "countries", (item) => itemAvg(item));
@@ -1697,8 +1742,6 @@
           scatterPoints,
           people,
           genres: genreRank,
-          genreLabels,
-          genreByUser,
           countries: countryRank,
           awards,
           cinema,
@@ -1805,6 +1848,15 @@
         }
       }
 
+      const POP_BUCKETS = [
+        { label: "< 100", max: 100 },
+        { label: "100–1 tys.", max: 1000 },
+        { label: "1–5 tys.", max: 5000 },
+        { label: "5–25 tys.", max: 25000 },
+        { label: "25–100 tys.", max: 100000 },
+        { label: "100 tys.+", max: Infinity },
+      ];
+
       function renderNiche(stats, users) {
         state.nicheCtx = { stats, users };
         const body = document.getElementById("niche-body");
@@ -1821,11 +1873,36 @@
           if (hint) hint.textContent = "brak danych";
           return;
         }
-        const isNiche = (item) => Number(item.community_votes) < threshold;
+        const votesOf = (item) => Number(item.community_votes);
+        const isNiche = (item) => votesOf(item) < threshold;
         const niche = withVotes.filter(isNiche);
         const mainstream = withVotes.filter((item) => !isNiche(item));
         const pct = Math.round((niche.length / withVotes.length) * 100);
         if (hint) hint.textContent = `nisza = poniżej ${threshold.toLocaleString("pl")} ocen społeczności`;
+
+        const sortedVotes = withVotes.map(votesOf).sort((a, b) => a - b);
+        const mid = sortedVotes.length;
+        const medianVotes = mid % 2 ? sortedVotes[(mid - 1) / 2] : Math.round((sortedVotes[mid / 2 - 1] + sortedVotes[mid / 2]) / 2);
+        const teamRateOf = (item) => {
+          const rates = validRates(item, users);
+          return rates.length ? mean(rates) : null;
+        };
+        const buckets = POP_BUCKETS.map((def, index) => {
+          const lower = index ? POP_BUCKETS[index - 1].max : 0;
+          const subset = withVotes.filter((item) => votesOf(item) >= lower && votesOf(item) < def.max);
+          const rates = subset.map(teamRateOf).filter((value) => value != null);
+          return { ...def, count: subset.length, rated: rates.length, avg: rates.length ? mean(rates) : null, isNiche: def.max <= threshold };
+        });
+        const maxCount = Math.max(1, ...buckets.map((bucket) => bucket.count));
+        const bestBucket = buckets.filter((bucket) => bucket.rated >= 3).sort((a, b) => b.avg - a.avg)[0] || null;
+        const popChart = buckets.map((bucket, index) => `
+          <div class="pop-col ${bucket.isNiche ? "is-niche" : "is-main"} ${!bucket.isNiche && index > 0 && buckets[index - 1].isNiche ? "first-main" : ""}"
+               title="${esc(bucket.label)} ocen · ${bucket.count} ${pluralPl(bucket.count, "tytuł", "tytuły", "tytułów")}${bucket.avg != null ? ` · śr. ${fmtRate(bucket.avg, 2)}` : ""}">
+            <span class="pop-count">${bucket.count}</span>
+            <div class="pop-bar-wrap"><div class="pop-bar" style="height:${bucket.count ? Math.max(4, Math.round((bucket.count / maxCount) * 100)) : 0}%"></div></div>
+            <span class="pop-label">${esc(bucket.label)}</span>
+            <span class="pop-avg ${bucket === bestBucket ? "best" : ""}">${bucket.avg != null ? `${bucket === bestBucket ? "★ " : ""}${fmtRate(bucket.avg, 1)}` : "—"}</span>
+          </div>`).join("");
 
         const userAvg = (subset, user) => {
           const rates = subset.map((item) => userItemRate(item, user)).filter((rate) => rate != null);
@@ -1849,17 +1926,17 @@
             </div>`;
         }).join("");
 
-        const ratedNiche = niche.filter((item) => stats.itemAvg(item) != null)
-          .sort((a, b) => (stats.itemAvg(b) - stats.itemAvg(a)) || (Number(a.community_votes) - Number(b.community_votes)));
-        const deepest = withVotes.slice().sort((a, b) => Number(a.community_votes) - Number(b.community_votes))[0];
+        const ratedNiche = niche.filter((item) => teamRateOf(item) != null)
+          .sort((a, b) => (teamRateOf(b) - teamRateOf(a)) || (votesOf(a) - votesOf(b)));
+        const deepest = withVotes.slice().sort((a, b) => votesOf(a) - votesOf(b))[0];
         const notes = [];
         const topNiche = ratedNiche.slice(0, 5).map((item) => `
           <div class="dossier-row">
             <span class="dossier-title">${titleAnchor(item)}${item.year ? ` (${item.year})` : ""}</span>
-            <span class="dossier-rates"><span class="dossier-rate">śr. ${fmtRate(stats.itemAvg(item), 2)} · ${Number(item.community_votes).toLocaleString("pl")} ocen</span></span>
+            <span class="dossier-rates"><span class="dossier-rate">śr. ${fmtRate(teamRateOf(item), 2)} · ${votesOf(item).toLocaleString("pl")} ocen</span></span>
           </div>`).join("");
         if (deepest) {
-          notes.push(`<div>🔦 <strong>Najbardziej niszowy tytuł:</strong> ${titleAnchor(deepest)} · ${Number(deepest.community_votes).toLocaleString("pl")} ocen</div>`);
+          notes.push(`<div>🔦 <strong>Najbardziej niszowy tytuł:</strong> ${titleAnchor(deepest)} · ${votesOf(deepest).toLocaleString("pl")} ocen</div>`);
         }
         if (missing > 0) notes.push(`<div class="novelty-note">Pominięto ${missing} ${pluralPl(missing, "tytuł", "tytuły", "tytułów")} bez danych o liczbie ocen.</div>`);
 
@@ -1870,8 +1947,12 @@
           </div>
           <div class="niche-legend">
             <span>🟣 nisza: <strong>${niche.length}</strong> (${pct}%)</span>
+            <span>mediana: <strong>${medianVotes.toLocaleString("pl")}</strong> ocen na tytuł</span>
             <span>🔵 mainstream: <strong>${mainstream.length}</strong> (${100 - pct}%)</span>
           </div>
+          <div class="pop-title">Gdzie leżą Wasze tytuły</div>
+          <div class="pop-sub">wysokość = liczba tytułów wg liczby ocen na Filmwebie · liczba pod słupkiem = Wasza średnia ocena${bestBucket ? " (★ najwyższa)" : ""}</div>
+          <div class="pop-chart">${popChart}</div>
           <div class="niche-users">
             <div class="niche-user-row head"><span>Osoba</span><span class="num">Nisza</span><span class="num">Mainstream</span><span>Gust</span></div>
             ${rows}
@@ -2669,6 +2750,16 @@
         return result;
       }
 
+      function syncRecNav(track) {
+        const wrap = track.parentElement;
+        if (!wrap) return;
+        const prev = wrap.querySelector(".rec-nav.prev");
+        const next = wrap.querySelector(".rec-nav.next");
+        const max = track.scrollWidth - track.clientWidth;
+        if (prev) prev.hidden = track.scrollLeft <= 4;
+        if (next) next.hidden = track.scrollLeft >= max - 4;
+      }
+
       function renderRecommendations(users) {
         const container = document.getElementById("recommendations-grid");
         const recommendations = computeRecommendations(users);
@@ -2676,22 +2767,27 @@
           <div class="rec-panel" style="--rec-color:${userColor(user)}">
             <div class="rec-panel-head">
               <span>Dla: ${esc(user)}</span>
-              <span class="hint">${(recommendations[user] || []).length} propozycji · przewiń lub najedź, aby zatrzymać</span>
+              <span class="hint">${(recommendations[user] || []).length} propozycji · przewiń poziomo lub użyj strzałek</span>
             </div>
             <div class="rec-track-wrap">
-              <div class="rec-track" id="rec-track-${index}"></div>
+              <button type="button" class="rec-nav prev" data-rec-nav="-1" data-rec-target="rec-track-${index}" aria-label="Wcześniejsze propozycje" hidden>‹</button>
+              <div class="rec-track" id="rec-track-${index}" tabindex="0"></div>
+              <button type="button" class="rec-nav next" data-rec-nav="1" data-rec-target="rec-track-${index}" aria-label="Kolejne propozycje" hidden>›</button>
             </div>
           </div>
         `).join("");
         users.forEach((user, index) => {
           renderPosterCards(`rec-track-${index}`, recommendations[user] || [], "rec", users);
           const track = document.getElementById(`rec-track-${index}`);
-          if (track && (recommendations[user] || []).length > 1) {
-            track.innerHTML = track.innerHTML + track.innerHTML;
-          }
+          if (!track) return;
+          track.addEventListener("scroll", () => syncRecNav(track), { passive: true });
+          syncRecNav(track);
         });
       }
 
+      window.addEventListener("resize", () => {
+        document.querySelectorAll(".rec-track").forEach(syncRecNav);
+      });
 
       function renderRevolver(kpis) {
         state.kpis = kpis;
@@ -3111,169 +3207,13 @@
         });
 
 
-        // 3. "Hantelki na tle tłumu" — community/critics interval + participant points
-        destroyChart("crowd");
-        const crowdTitles = stats.items
-          .filter((item) => item.community_rate != null && item.critics_rate != null)
-          .slice()
-          .sort((a, b) =>
-            (Math.abs(Number(b.community_rate) - Number(b.critics_rate)) - Math.abs(Number(a.community_rate) - Number(a.critics_rate)))
-            || String(a.title).localeCompare(String(b.title), "pl")
-          )
-          .slice(0, 12);
-        const crowdLabels = crowdTitles.map((item) => String(item.title).length > 34 ? `${String(item.title).slice(0, 33)}…` : item.title);
-        const crowdIntervals = crowdTitles.map((item) => [
-          Math.min(Number(item.community_rate), Number(item.critics_rate)),
-          Math.max(Number(item.community_rate), Number(item.critics_rate)),
-        ]);
-        const crowdMeans = crowdTitles.map((item) => {
-          const rates = validRates(item, users);
-          return rates.length >= 2 ? mean(rates) : null;
-        });
-        const crowdPointDataset = (label, color, values, radius = 6) => ({
-          type: "line",
-          label,
-          data: values,
-          showLine: false,
-          borderWidth: 0,
-          pointRadius: radius,
-          pointHoverRadius: 9,
-          pointHitRadius: 16,
-          backgroundColor: color,
-          borderColor: color,
-        });
-        const crowdDatasets = [
-          {
-            type: "bar",
-            label: "Przedział Społeczność–Krytycy",
-            data: crowdIntervals,
-            backgroundColor: hexToRgba("#71717a", 0.22),
-            borderColor: hexToRgba("#a1a1aa", 0.55),
-            borderWidth: 1,
-            grouped: false,
-            order: 4,
-            barPercentage: 0.55,
-            categoryPercentage: 0.85,
-            borderRadius: 5,
-          },
-          crowdPointDataset("Społeczność", COLOR_COMM, crowdTitles.map((item) => Number(item.community_rate)), 5),
-          crowdPointDataset("Krytycy", COLOR_CRIT, crowdTitles.map((item) => Number(item.critics_rate)), 5),
-          ...users.map((user) => crowdPointDataset(
-            user,
-            userColor(user),
-            crowdTitles.map((item) => item.by_user?.[user]?.rate ?? null),
-          )),
-          crowdPointDataset("Średnia ekipy", "#f59e0b", crowdMeans, 7),
-        ];
-        charts.crowd = new Chart(document.getElementById("crowd-chart"), {
-          type: "bar",
-          data: { labels: crowdLabels, datasets: crowdDatasets },
-          options: {
-            indexAxis: "y",
-            responsive: true,
-            maintainAspectRatio: false,
-            interaction: { mode: "index", intersect: false },
-            hover: { mode: "index", intersect: false },
-            scales: {
-              x: { min: 1, max: 10, title: { display: true, text: "Ocena" } },
-              y: { ticks: { autoSkip: false, font: { size: 12, weight: "600" } }, grid: { display: false } },
-            },
-            plugins: {
-              legend: { display: true, position: "bottom", labels: { boxWidth: 12 } },
-              tooltip: {
-                mode: "index",
-                intersect: false,
-                callbacks: {
-                  title: (context) => crowdTitles[context[0].dataIndex]?.title || "",
-                  label: (context) => {
-                    if (Array.isArray(context.raw)) return `${context.dataset.label}: ${context.raw[0].toFixed(1)}–${context.raw[1].toFixed(1)}`;
-                    return `${context.dataset.label}: ${fmtRate(context.raw, 2)}`;
-                  },
-                },
-              },
-            },
-          },
-        });
+        renderCrowd(stats, users);
+        renderGenres(stats, users);
         document.getElementById("crowd-distance-pills").innerHTML = users.map((user) => {
           const row = stats.crowd.overall.by_user[user] || {};
-          return `<div class="stat-pill"><strong style="color:${userColor(user)}">${esc(user)}:</strong> ${fmtSigned(row.vs_community)} pkt vs Społeczność · ${fmtSigned(row.vs_critics)} pkt vs Krytycy</div>`;
+          const critics = row.vs_critics != null ? ` · ${fmtSigned(row.vs_critics)} pkt vs Krytycy` : "";
+          return `<div class="stat-pill"><strong style="color:${userColor(user)}">${esc(user)}:</strong> ${fmtSigned(row.vs_community)} pkt vs Społeczność${critics}</div>`;
         }).join("");
-        const crowdContrast = stats.items
-          .filter((item) => item.community_rate != null)
-          .map((item) => {
-            const rates = validRates(item, users);
-            const avg = rates.length >= 2 ? mean(rates) : null;
-            return { item, avg, community: Number(item.community_rate) };
-          })
-          .filter((entry) => entry.avg != null);
-        const underrated = crowdContrast
-          .filter((entry) => entry.avg >= 7 && entry.community < entry.avg)
-          .sort((a, b) => (b.avg - b.community) - (a.avg - a.community))
-          .slice(0, 3);
-        const overrated = crowdContrast
-          .filter((entry) => entry.community >= 7 && entry.avg < entry.community)
-          .sort((a, b) => (b.community - b.avg) - (a.community - a.avg))
-          .slice(0, 3);
-        renderMiniList("crowd-underrated-list", underrated.map((entry) => entry.item), (item) => {
-          const entry = underrated.find((row) => row.item === item);
-          return `Nasza: ${fmtRate(entry?.avg, 1)} · Społ: ${fmtRate(item.community_rate, 1)}`;
-        });
-        renderMiniList("crowd-overrated-list", overrated.map((entry) => entry.item), (item) => {
-          const entry = overrated.find((row) => row.item === item);
-          return `Nasza: ${fmtRate(entry?.avg, 1)} · Społ: ${fmtRate(item.community_rate, 1)}`;
-        });
-
-        // 5. Genres: average rating per participant, title count in labels/tooltips
-        destroyChart("genres");
-        const genreLabels = stats.genreLabels || [];
-        const genreCounts = Object.fromEntries(
-          (stats.genres.most || []).map((entry) => [entry.name, entry.count])
-        );
-        const genreAverages = users.flatMap((user) =>
-          ((stats.genreByUser[user] || {}).averages || []).filter((value) => value != null)
-        );
-        const genreSuggestedMax = genreAverages.length
-          ? Math.min(10, Math.max(...genreAverages) + 0.5)
-          : 10;
-        charts.genres = new Chart(document.getElementById("genres-chart"), {
-          type: "bar",
-          data: {
-            labels: genreLabels.map((name) => `${name} (${genreCounts[name] || 0})`),
-            datasets: users.map((user) => ({
-              label: user,
-              data: (stats.genreByUser[user] || {}).averages || [],
-              backgroundColor: hexToRgba(userColor(user), 0.72),
-              borderColor: userColor(user),
-              borderWidth: 1,
-              borderRadius: 4,
-            })),
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-              legend: { display: true, position: "bottom" },
-              tooltip: {
-                callbacks: {
-                  label: (context) => {
-                    const user = context.dataset.label;
-                    const count = genreCounts[genreLabels[context.dataIndex]] || 0;
-                    return `${user}: śr. ${fmtRate(context.raw, 2)} · ${count} wspólnych tyt.`;
-                  },
-                },
-              },
-            },
-            scales: {
-              y: {
-                beginAtZero: true,
-                suggestedMax: genreSuggestedMax,
-                grace: "10%",
-                ticks: { precision: 1 },
-                title: { display: true, text: "Średnia ocena" },
-              },
-            },
-          },
-        });
 
         // 6. Countries doughnut
         destroyChart("country");
@@ -3312,6 +3252,290 @@
       }
 
 
+      // ---------------------------------------------------------------- Wy vs Społeczność
+      function computeCrowdRows(stats, users) {
+        const rows = [];
+        (stats.items || []).forEach((item) => {
+          if (item.community_rate == null) return;
+          const rates = validRates(item, users);
+          if (!rates.length) return;
+          const team = mean(rates);
+          const community = Number(item.community_rate);
+          const critics = item.critics_rate != null ? Number(item.critics_rate) : null;
+          const userRates = users.map((user) => userItemRate(item, user));
+          const values = [team, community, ...userRates.filter((v) => v != null)];
+          if (critics != null) values.push(critics);
+          rows.push({
+            item, team, community, critics, userRates,
+            diff: team - community,
+            votes: Number(item.community_votes) || 0,
+            minValue: Math.min(...values),
+            maxValue: Math.max(...values),
+          });
+        });
+        return rows;
+      }
+
+      function renderCrowd(stats, users) {
+        state.crowdCtx = { stats, users };
+        destroyChart("crowd");
+        document.querySelectorAll("#crowd-mode-group [data-crowd-mode]").forEach((button) => {
+          button.classList.toggle("active", button.dataset.crowdMode === state.crowdMode);
+        });
+        const box = document.getElementById("crowd-chart-box");
+        const empty = document.getElementById("crowd-empty");
+        const legend = document.getElementById("crowd-legend");
+        const hint = document.getElementById("crowd-hint");
+        const all = computeCrowdRows(stats, users);
+        const solid = all.filter((row) => row.votes >= 100);
+        const pool = solid.length >= 8 ? solid : all;
+        const showCritics = all.filter((row) => row.critics != null).length >= 5;
+        const byTitle = (a, b) => String(a.item.title).localeCompare(String(b.item.title), "pl");
+        let rows = pool.slice();
+        if (state.crowdMode === "gems") rows = rows.filter((row) => row.diff > 0).sort((a, b) => (b.diff - a.diff) || byTitle(a, b));
+        else if (state.crowdMode === "letdowns") rows = rows.filter((row) => row.diff < 0).sort((a, b) => (a.diff - b.diff) || byTitle(a, b));
+        else rows.sort((a, b) => (Math.abs(b.diff) - Math.abs(a.diff)) || byTitle(a, b));
+        rows = rows.slice(0, 12);
+
+        const notes = [`${pool.length} ${pluralPl(pool.length, "tytuł", "tytuły", "tytułów")} z oceną społeczności`];
+        if (pool !== all) notes.push("tylko tytuły z ≥ 100 ocen");
+        if (!showCritics) notes.push("brak ocen krytyków w danych — porównanie ze Społecznością");
+        if (hint) hint.textContent = notes.join(" · ");
+
+        const teamLabel = users.length >= 2 ? "Średnia ekipy" : users[0];
+        legend.innerHTML = [
+          `<span><i class="diamond" style="background:${COLOR_COMM}"></i>Społeczność Filmwebu</span>`,
+          ...users.map((user) => `<span><i class="dot" style="background:${userColor(user)}"></i>${esc(user)}</span>`),
+          users.length >= 2 ? `<span><i class="diamond" style="background:#f59e0b"></i>Średnia ekipy</span>` : "",
+          showCritics ? `<span><i class="dot" style="background:${COLOR_CRIT}"></i>Krytycy</span>` : "",
+          `<span><i class="bar" style="background:rgba(52,211,153,0.6)"></i>Wy wyżej niż tłum</span>`,
+          `<span><i class="bar" style="background:rgba(248,113,113,0.6)"></i>Wy niżej niż tłum</span>`,
+        ].join("");
+
+        if (!rows.length) {
+          box.style.display = "none";
+          empty.style.display = "";
+          empty.textContent = all.length
+            ? "Brak tytułów w tej kategorii."
+            : "Brak wspólnych tytułów z oceną społeczności Filmwebu.";
+          return;
+        }
+        box.style.display = "";
+        empty.style.display = "none";
+        box.style.height = `${rows.length * 34 + 70}px`;
+
+        const labels = rows.map((row) => {
+          const text = `${row.item.title}${row.item.year ? ` (${row.item.year})` : ""}`;
+          return text.length > 36 ? `${text.slice(0, 35)}…` : text;
+        });
+        const point = (label, color, values, radius, style, order) => ({
+          type: "line", label, data: values, order,
+          showLine: false, borderWidth: 2, borderColor: color,
+          pointStyle: style, pointRadius: radius, pointHoverRadius: radius + 3, pointHitRadius: 16,
+          pointBackgroundColor: color, pointBorderColor: "#111113", pointBorderWidth: 1.5,
+        });
+        const datasets = [
+          {
+            type: "bar", label: "Różnica", order: 9,
+            data: rows.map((row) => [Math.min(row.team, row.community), Math.max(row.team, row.community)]),
+            backgroundColor: rows.map((row) => (row.diff >= 0 ? "rgba(52,211,153,0.55)" : "rgba(248,113,113,0.55)")),
+            borderWidth: 0, borderRadius: 4, barThickness: 8, grouped: false,
+          },
+          point("Społeczność", COLOR_COMM, rows.map((row) => row.community), 7, "rectRot", 5),
+        ];
+        if (showCritics) datasets.push(point("Krytycy", COLOR_CRIT, rows.map((row) => row.critics), 5, "triangle", 4));
+        users.forEach((user, index) => {
+          datasets.push(point(user, userColor(user), rows.map((row) => row.userRates[index]), 5, "circle", 1));
+        });
+        if (users.length >= 2) datasets.push(point(teamLabel, "#f59e0b", rows.map((row) => row.team), 8, "rectRot", 3));
+
+        const allValues = rows.flatMap((row) => [row.minValue, row.maxValue]);
+        const axisMin = Math.max(1, Math.floor(Math.min(...allValues)) - 1);
+        const diffLabels = {
+          id: "crowdDiffLabels",
+          afterDatasetsDraw(chart) {
+            const { ctx, scales } = chart;
+            const meta = chart.getDatasetMeta(0);
+            ctx.save();
+            ctx.font = "700 12px -apple-system, 'Segoe UI', sans-serif";
+            ctx.textBaseline = "middle";
+            rows.forEach((row, index) => {
+              const element = meta.data[index];
+              if (!element) return;
+              ctx.fillStyle = row.diff >= 0 ? "#34d399" : "#f87171";
+              ctx.fillText(`${row.diff > 0 ? "+" : ""}${row.diff.toFixed(1)}`, scales.x.getPixelForValue(row.maxValue) + 14, element.y);
+            });
+            ctx.restore();
+          },
+        };
+        charts.crowd = new Chart(document.getElementById("crowd-chart"), {
+          type: "bar",
+          data: { labels, datasets },
+          plugins: [diffLabels],
+          options: {
+            indexAxis: "y",
+            responsive: true,
+            maintainAspectRatio: false,
+            layout: { padding: { right: 38 } },
+            interaction: { mode: "index", axis: "y", intersect: false },
+            scales: {
+              x: { min: axisMin, max: 10.5, ticks: { stepSize: 1 }, title: { display: true, text: "Ocena" } },
+              y: { ticks: { autoSkip: false, font: { size: 12, weight: "600" } }, grid: { display: false } },
+            },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  title: (context) => {
+                    const row = rows[context[0].dataIndex];
+                    return row ? `${row.item.title}${row.item.year ? ` (${row.item.year})` : ""}` : "";
+                  },
+                  label: (context) => {
+                    const row = rows[context.dataIndex];
+                    if (!row) return null;
+                    if (context.dataset.type === "bar") return `Różnica vs Społeczność: ${row.diff > 0 ? "+" : ""}${row.diff.toFixed(2)}`;
+                    if (context.raw == null) return null;
+                    const extra = context.dataset.label === "Społeczność" && row.votes ? ` (${row.votes.toLocaleString("pl")} ocen)` : "";
+                    return `${context.dataset.label}: ${fmtRate(context.raw, 2)}${extra}`;
+                  },
+                },
+              },
+            },
+          },
+        });
+      }
+
+      // ---------------------------------------------------------------- Gatunki
+      function computeGenreBoard(stats, users) {
+        const map = new Map();
+        (stats.items || []).forEach((item) => {
+          tagsOf(item, "genres").forEach((name) => {
+            if (!map.has(name)) map.set(name, []);
+            map.get(name).push(item);
+          });
+        });
+        return Array.from(map.entries()).map(([name, items]) => {
+          const byUser = {};
+          users.forEach((user) => {
+            const rates = items.map((item) => userItemRate(item, user)).filter((rate) => rate != null);
+            byUser[user] = rates.length ? { avg: mean(rates), n: rates.length } : null;
+          });
+          const teamRates = items.map((item) => validRates(item, users)).filter((rates) => rates.length).map((rates) => mean(rates));
+          const userAvgs = users.map((user) => byUser[user]?.avg).filter((value) => value != null);
+          return {
+            name, items, byUser,
+            count: items.length,
+            team: teamRates.length ? mean(teamRates) : null,
+            rated: teamRates.length,
+            gap: users.length >= 2 && userAvgs.length >= 2 ? Math.max(...userAvgs) - Math.min(...userAvgs) : null,
+          };
+        });
+      }
+
+      function renderGenres(stats, users) {
+        state.genreCtx = { stats, users };
+        const board = document.getElementById("genre-board");
+        if (!board) return;
+        if (users.length < 2 && state.genreSort === "gap") state.genreSort = "count";
+        document.querySelectorAll("#genre-sort-group [data-genre-sort]").forEach((button) => {
+          button.classList.toggle("active", button.dataset.genreSort === state.genreSort);
+          if (button.dataset.genreSort === "gap") button.style.display = users.length >= 2 ? "" : "none";
+        });
+        const all = computeGenreBoard(stats, users);
+        if (!all.length) {
+          board.innerHTML = `<div class="empty">Brak danych o gatunkach.</div>`;
+          document.getElementById("genre-legend").innerHTML = "";
+          return;
+        }
+        const byName = (a, b) => a.name.localeCompare(b.name, "pl");
+        let pool = all.filter((row) => row.count >= 2);
+        if (pool.length < 6) pool = all.slice();
+        let rows;
+        if (state.genreSort === "rating") {
+          rows = pool.filter((row) => row.team != null && row.rated >= 3).sort((a, b) => (b.team - a.team) || (b.count - a.count) || byName(a, b));
+        } else if (state.genreSort === "gap") {
+          rows = pool.filter((row) => row.gap != null && row.rated >= 3).sort((a, b) => (b.gap - a.gap) || (b.count - a.count) || byName(a, b));
+        } else {
+          rows = pool.slice().sort((a, b) => (b.count - a.count) || byName(a, b));
+        }
+        const total = rows.length;
+        rows = rows.slice(0, state.genreLimit);
+        if (!rows.length) {
+          board.innerHTML = `<div class="empty">Za mało ocenionych tytułów w gatunkach (min. 3), by zrobić ten ranking.</div>`;
+          return;
+        }
+
+        const values = rows.flatMap((row) => [row.team, ...users.map((user) => row.byUser[user]?.avg)]).filter((value) => value != null);
+        let lo = Math.max(1, Math.floor(Math.min(...values) - 0.5));
+        let hi = Math.min(10, Math.ceil(Math.max(...values) + 0.5));
+        if (hi - lo < 3) hi = Math.min(10, lo + 3);
+        if (hi - lo < 3) lo = Math.max(1, hi - 3);
+        const pos = (value) => ((value - lo) / (hi - lo)) * 100;
+        const ticks = [];
+        for (let value = lo; value <= hi; value += 1) ticks.push(value);
+        const maxCount = Math.max(1, ...rows.map((row) => row.count));
+        const multi = users.length >= 2;
+        const teamLabel = multi ? "Ekipa" : users[0];
+
+        document.getElementById("genre-legend").innerHTML = [
+          ...users.map((user) => `<span><i class="dot" style="background:${userColor(user)}"></i>${esc(user)}</span>`),
+          multi ? `<span><i class="diamond" style="background:#f59e0b"></i>średnia ekipy</span>` : "",
+        ].join("");
+
+        const detailRows = (row) => row.items.slice().sort((a, b) => {
+          const ra = validRates(a, users);
+          const rb = validRates(b, users);
+          return ((rb.length ? mean(rb) : -1) - (ra.length ? mean(ra) : -1)) || String(a.title).localeCompare(String(b.title), "pl");
+        }).map((item) => {
+          const rates = users.map((user) => {
+            const rate = userItemRate(item, user);
+            return `<span class="dossier-rate" style="--rate-color:${userColor(user)}">${esc(user)} ${rate != null ? `${rate}★` : "—"}</span>`;
+          }).join("");
+          return `<div class="dossier-row"><span class="dossier-title">${titleAnchor(item)}${item.year ? ` (${item.year})` : ""}</span><span class="dossier-rates">${rates}</span></div>`;
+        }).join("");
+
+        const html = rows.map((row) => {
+          const dots = users.map((user) => {
+            const entry = row.byUser[user];
+            if (!entry) return "";
+            return `<span class="genre-dot" style="left:${pos(entry.avg)}%;background:${userColor(user)}" title="${esc(user)}: śr. ${fmtRate(entry.avg, 2)} (${entry.n} ${pluralPl(entry.n, "ocena", "oceny", "ocen")})"></span>`;
+          }).join("");
+          const userAvgs = users.map((user) => row.byUser[user]?.avg).filter((value) => value != null);
+          const span = userAvgs.length >= 2
+            ? `<span class="genre-span" style="left:${pos(Math.min(...userAvgs))}%;width:${pos(Math.max(...userAvgs)) - pos(Math.min(...userAvgs))}%"></span>`
+            : "";
+          const team = multi && row.team != null
+            ? `<span class="genre-dot team" style="left:${pos(row.team)}%" title="Średnia ekipy: ${fmtRate(row.team, 2)}"></span>`
+            : "";
+          const open = state.genreOpen.has(row.name);
+          const thin = row.rated < 3;
+          return `
+            <div class="genre-row ${open ? "open" : ""} ${thin ? "thin" : ""}">
+              <div class="genre-row-main" data-genre-toggle="${esc(row.name)}" tabindex="0" role="button" aria-expanded="${open}">
+                <span class="genre-name" title="${esc(row.name)}">${esc(row.name)}${thin ? `<small title="mniej niż 3 ocenione tytuły">·</small>` : ""}</span>
+                <span class="genre-count col-count"><span class="genre-count-bar" style="width:${Math.max(4, (row.count / maxCount) * 100)}%"></span>${row.count}</span>
+                <span class="genre-scale">${ticks.map((value) => `<i class="genre-tick" style="left:${pos(value)}%"></i>`).join("")}${span}${dots}${team}</span>
+                <span class="genre-avg num">${fmtRate(row.team, 1)}</span>
+                <span class="genre-gap num col-gap">${row.gap != null ? `Δ ${row.gap.toFixed(1)}` : ""}</span>
+              </div>
+              ${open ? `<div class="genre-detail"><div class="dossier-list">${detailRows(row)}</div></div>` : ""}
+            </div>`;
+        }).join("");
+
+        board.innerHTML = `
+          <div class="genre-head">
+            <span>Gatunek</span>
+            <span class="col-count">Tytuły</span>
+            <div class="genre-axis">${ticks.map((value) => `<span style="left:${pos(value)}%">${value}</span>`).join("")}</div>
+            <span class="num">${esc(teamLabel)}</span>
+            <span class="num col-gap">${multi ? "Różnica" : ""}</span>
+          </div>
+          ${html}
+          ${total > rows.length ? `<button type="button" class="btn genre-more" data-genre-more>Pokaż wszystkie gatunki (${total}) ▼</button>` : ""}
+          ${state.genreLimit > 12 && total <= rows.length && total > 12 ? `<button type="button" class="btn genre-more" data-genre-less>Zwiń do 12 ▲</button>` : ""}
+        `;
+      }
+
       function releaseDecadeLabel(start) {
         if (start % 100 === 0 || start >= 2000) return `lata ${start}.`;
         return `lata ${start % 100}.`;
@@ -3330,7 +3554,18 @@
           buckets.push({ start, end: start + bin - 1, items: [] });
         }
         items.forEach((item) => buckets[Math.floor((Number(item.year) - first) / bin)].items.push(item));
-        const labelOf = (bucket) => bin === 1
+        // Auto: sparse old tail is folded into one "do ..." bucket instead of a row of near-empty columns.
+        if (mode === "auto" && bin > 1) {
+          const dense = buckets.findIndex((bucket) => bucket.items.length >= 3);
+          if (dense >= 2) {
+            const folded = buckets.slice(0, dense);
+            buckets.splice(0, dense, {
+              start: folded[0].start, end: folded[folded.length - 1].end,
+              items: folded.flatMap((bucket) => bucket.items), legacy: true,
+            });
+          }
+        }
+        const labelOf = (bucket) => bucket.legacy ? `do ${bucket.end}` : bin === 1
           ? String(bucket.start)
           : (bin === 10 ? releaseDecadeLabel(bucket.start) : `${bucket.start}–${String(bucket.end).slice(-2)}`);
         const avgOrNull = (values) => values.length >= 2 ? Math.round(mean(values) * 100) / 100 : null;
@@ -3342,6 +3577,7 @@
             .filter((entry) => entry.avg != null);
           bucket.ratedCount = rated.length;
           bucket.avg = avgOrNull(rated.map((entry) => entry.avg));
+          bucket.solid = bucket.ratedCount >= 3;
           bucket.byUser = {};
           users.forEach((user) => {
             bucket.byUser[user] = avgOrNull(bucket.items.map((item) => userItemRate(item, user)).filter((rate) => rate != null));
@@ -3372,11 +3608,46 @@
         return { buckets, bin, minYear, maxYear, bestDecade, recent, total: items.length, median, oldest, generatedYear };
       }
 
+      function renderReleaseFocus(data, users) {
+        const container = document.getElementById("release-focus");
+        if (!container) return;
+        const bucket = state.releaseFocus == null ? null : data.buckets.find((entry) => entry.label === state.releaseFocus);
+        if (!bucket) {
+          container.innerHTML = "";
+          return;
+        }
+        const meanOf = (item) => {
+          const rates = validRates(item, users);
+          return rates.length ? mean(rates) : -1;
+        };
+        const rows = bucket.items.slice().sort((a, b) => (meanOf(b) - meanOf(a)) || String(a.title).localeCompare(String(b.title), "pl")).map((item) => {
+          const rates = users.map((user) => {
+            const rate = userItemRate(item, user);
+            return `<span class="dossier-rate" style="--rate-color:${userColor(user)}">${esc(user)} ${rate != null ? `${rate}★` : "—"}</span>`;
+          }).join("");
+          return `<div class="dossier-row"><span class="dossier-title">${titleAnchor(item)}${item.year ? ` (${item.year})` : ""}</span><span class="dossier-rates">${rates}</span></div>`;
+        }).join("");
+        container.innerHTML = `
+          <div class="history-focus">
+            <div class="history-focus-head">
+              <span><strong>Premiery: ${esc(bucket.label)}</strong> · ${bucket.count} ${pluralPl(bucket.count, "tytuł", "tytuły", "tytułów")}${bucket.avg != null ? ` · śr. ${fmtRate(bucket.avg, 2)}` : ""}</span>
+              <button class="btn" data-release-clear>Zamknij</button>
+            </div>
+            <div class="dossier-list">${rows}</div>
+          </div>`;
+      }
+
       function renderReleaseYears(stats, users) {
         state.releaseCtx = { stats, users };
         document.querySelectorAll("#year-bin-group [data-year-bin]").forEach((button) => {
           button.classList.toggle("active", button.dataset.yearBin === state.yearBin);
         });
+        const canShowUsers = users.length >= 2 && users.length <= 4;
+        const usersToggle = document.getElementById("release-users-toggle");
+        if (usersToggle) {
+          usersToggle.style.display = canShowUsers ? "" : "none";
+          usersToggle.classList.toggle("active", state.releaseUsers && canShowUsers);
+        }
         destroyChart("release");
         const insights = document.getElementById("release-insights");
         const hint = document.getElementById("release-hint");
@@ -3384,54 +3655,98 @@
         if (!data) {
           if (insights) insights.innerHTML = `<div class="empty">Brak danych o latach premiery.</div>`;
           if (hint) hint.textContent = "brak danych";
+          renderReleaseFocus({ buckets: [] }, users);
           return;
         }
         if (hint) hint.textContent = `${data.minYear}–${data.maxYear} · ${data.total} ${pluralPl(data.total, "tytuł", "tytuły", "tytułów")} · słupki co ${data.bin === 1 ? "rok" : `${data.bin} lat`}`;
 
+        const buckets = data.buckets;
+        const showUsers = state.releaseUsers && canShowUsers;
+        const best = buckets.filter((bucket) => bucket.solid && bucket.avg != null).sort((a, b) => b.avg - a.avg)[0] || null;
+        const barColor = (bucket) => (bucket === best ? "rgba(52,211,153,0.72)" : "rgba(167,139,250,0.7)");
+        const barBorder = (bucket) => (bucket.label === state.releaseFocus ? "#e4e4e7" : (bucket === best ? "#34d399" : "#a78bfa"));
+        const hollow = (color, bucket) => (bucket.solid ? color : "#111113");
         const lineBase = { type: "line", yAxisID: "y1", tension: 0.25, spanGaps: true };
         const datasets = [
           {
             type: "bar", label: "Liczba tytułów", yAxisID: "y", order: 2,
-            data: data.buckets.map((bucket) => bucket.count),
-            backgroundColor: hexToRgba("#a78bfa", 0.7), borderColor: "#a78bfa", borderWidth: 1, borderRadius: 4,
+            data: buckets.map((bucket) => bucket.count),
+            backgroundColor: buckets.map(barColor), borderColor: buckets.map(barBorder),
+            borderWidth: buckets.map((bucket) => (bucket.label === state.releaseFocus ? 2 : 1)), borderRadius: 4,
           },
           {
             ...lineBase, label: "Średnia ekipy", order: 1,
-            data: data.buckets.map((bucket) => bucket.avg),
-            borderColor: "#f59e0b", backgroundColor: "#f59e0b", borderWidth: 2.5, pointRadius: 4, pointHoverRadius: 6,
+            data: buckets.map((bucket) => bucket.avg),
+            borderColor: "#f59e0b", borderWidth: 2.5,
+            pointBackgroundColor: buckets.map((bucket) => hollow("#f59e0b", bucket)),
+            pointBorderColor: "#f59e0b", pointBorderWidth: 2,
+            pointRadius: buckets.map((bucket) => (bucket.solid ? 5 : 3.5)), pointHoverRadius: 7,
           },
         ];
-        if (users.length <= 4) {
+        if (showUsers) {
           users.forEach((user) => {
             datasets.push({
-              ...lineBase, label: user, order: 0, hidden: true,
-              data: data.buckets.map((bucket) => bucket.byUser[user]),
+              ...lineBase, label: user, order: 0,
+              data: buckets.map((bucket) => bucket.byUser[user]),
               borderColor: userColor(user), backgroundColor: userColor(user),
               borderWidth: 1.5, borderDash: [4, 3], pointRadius: 2.5,
             });
           });
         }
+        const lineValues = datasets.slice(1).flatMap((dataset) => dataset.data).filter((value) => value != null);
+        const y1Min = lineValues.length ? Math.max(1, Math.floor(Math.min(...lineValues)) - 1) : 1;
+        const countLabels = {
+          id: "releaseCountLabels",
+          afterDatasetsDraw(chart) {
+            const meta = chart.getDatasetMeta(0);
+            const { ctx } = chart;
+            ctx.save();
+            ctx.font = "600 11px -apple-system, 'Segoe UI', sans-serif";
+            ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "bottom";
+            buckets.forEach((bucket, index) => {
+              const element = meta.data[index];
+              if (!element || bucket.count <= 0) return;
+              const tall = element.base - element.y > 22;
+              ctx.fillStyle = tall ? "rgba(255, 255, 255, 0.88)" : "#a1a1aa";
+              ctx.fillText(String(bucket.count), element.x, tall ? element.base - 5 : element.y - 3);
+            });
+            ctx.restore();
+          },
+        };
         charts.release = new Chart(document.getElementById("release-chart"), {
           type: "bar",
-          data: { labels: data.buckets.map((bucket) => bucket.label), datasets },
+          data: { labels: buckets.map((bucket) => bucket.label), datasets },
+          plugins: [countLabels],
           options: {
             responsive: true,
             maintainAspectRatio: false,
             interaction: { mode: "index", intersect: false },
+            onHover: (event, elements) => {
+              if (event.native && event.native.target) event.native.target.style.cursor = elements.length ? "pointer" : "default";
+            },
+            onClick: (event, elements, chart) => {
+              const hits = chart.getElementsAtEventForMode(event, "index", { intersect: false }, true);
+              if (!hits.length) return;
+              const bucket = buckets[hits[0].index];
+              state.releaseFocus = state.releaseFocus === bucket.label ? null : bucket.label;
+              setTimeout(() => renderReleaseYears(stats, users), 0);
+            },
             plugins: {
-              legend: { display: true, position: "bottom", labels: { boxWidth: 12 } },
+              legend: { display: true, position: "bottom", labels: { boxWidth: 12, filter: (item) => item.datasetIndex < 2 || showUsers } },
               tooltip: {
                 callbacks: {
-                  title: (context) => `Premiery: ${data.buckets[context[0].dataIndex]?.label}`,
+                  title: (context) => `Premiery: ${buckets[context[0].dataIndex]?.label}`,
                   label: (context) => {
-                    const bucket = data.buckets[context.dataIndex] || {};
+                    const bucket = buckets[context.dataIndex] || {};
                     if (context.dataset.type === "bar") return `${bucket.count} ${pluralPl(bucket.count, "tytuł", "tytuły", "tytułów")}`;
                     if (context.raw == null) return null;
                     const suffix = context.dataset.label === "Średnia ekipy" ? ` (z ${bucket.ratedCount} ocenionych)` : "";
                     return `${context.dataset.label}: ${fmtRate(context.raw, 2)}${suffix}`;
                   },
                   afterBody: (context) => {
-                    const bucket = data.buckets[context[0].dataIndex];
+                    const bucket = buckets[context[0].dataIndex];
                     if (!bucket || !bucket.top.length) return [];
                     return ["", "Najwyżej oceniane:"].concat(bucket.top.map((entry) =>
                       `• ${String(entry.item.title).slice(0, 34)} (${fmtRate(entry.avg, 1)})`
@@ -3442,17 +3757,20 @@
             },
             scales: {
               x: { grid: { display: false }, ticks: { autoSkip: true, maxRotation: 50 } },
-              y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: "Liczba tytułów" } },
+              y: { beginAtZero: true, grace: "12%", ticks: { precision: 0 }, title: { display: true, text: "Liczba tytułów" } },
               y1: {
-                position: "right", min: 1, max: 10, ticks: { stepSize: 1 },
+                position: "right", min: y1Min, max: 10, ticks: { stepSize: 1 },
                 grid: { drawOnChartArea: false }, title: { display: true, text: "Średnia ocena" },
               },
             },
           },
         });
+        renderReleaseFocus(data, users);
 
         const cards = [];
-        if (data.bestDecade) {
+        if (best) {
+          cards.push(`<div class="stat-pill"><strong>Najwyżej oceniany przedział: ${esc(best.label)}</strong>śr. ${fmtRate(best.avg, 2)} · ${best.ratedCount} ${pluralPl(best.ratedCount, "ocenony tytuł", "ocenione tytuły", "ocenionych tytułów")}</div>`);
+        } else if (data.bestDecade) {
           cards.push(`<div class="stat-pill"><strong>Najwyżej oceniacie: ${releaseDecadeLabel(data.bestDecade.start)}</strong>śr. ${fmtRate(data.bestDecade.avg, 2)} · ${data.bestDecade.ratedCount} ${pluralPl(data.bestDecade.ratedCount, "ocenony tytuł", "ocenione tytuły", "ocenionych tytułów")}</div>`);
         }
         const recentPct = Math.round((data.recent / data.total) * 100);
@@ -3800,9 +4118,6 @@
 
         renderWatchlist(stats, users);
 
-        renderTagMiniList("genre-pills", stats.genres.most, (entry) =>
-          `${entry.count} tyt. · śr. ${fmtRate(entry.avg_rate, 2)}`
-        );
         renderTagMiniList("country-pills", stats.countries.most.map((entry) => ({ ...entry, name: countryLabel(entry.name) })), (entry) =>
           `${entry.count} tyt. · śr. ${fmtRate(entry.avg_rate, 2)}`
         );
@@ -3922,6 +4237,71 @@
         if (!button) return;
         state.yearBin = button.dataset.yearBin;
         if (state.releaseCtx) renderReleaseYears(state.releaseCtx.stats, state.releaseCtx.users);
+      });
+
+      document.getElementById("release-users-toggle").addEventListener("click", () => {
+        state.releaseUsers = !state.releaseUsers;
+        if (state.releaseCtx) renderReleaseYears(state.releaseCtx.stats, state.releaseCtx.users);
+      });
+      document.getElementById("release-section").addEventListener("click", (event) => {
+        if (!event.target.closest("[data-release-clear]")) return;
+        state.releaseFocus = null;
+        if (state.releaseCtx) renderReleaseYears(state.releaseCtx.stats, state.releaseCtx.users);
+      });
+
+      // Crowd comparison mode
+      document.getElementById("crowd-mode-group").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-crowd-mode]");
+        if (!button) return;
+        state.crowdMode = button.dataset.crowdMode;
+        if (state.crowdCtx) renderCrowd(state.crowdCtx.stats, state.crowdCtx.users);
+      });
+
+      // Genre board
+      const genreSection = document.getElementById("genre-section");
+      const rerenderGenres = () => {
+        if (state.genreCtx) renderGenres(state.genreCtx.stats, state.genreCtx.users);
+      };
+      genreSection.addEventListener("click", (event) => {
+        const sort = event.target.closest("[data-genre-sort]");
+        if (sort) {
+          state.genreSort = sort.dataset.genreSort;
+          rerenderGenres();
+          return;
+        }
+        if (event.target.closest("[data-genre-more]")) {
+          state.genreLimit = 1000;
+          rerenderGenres();
+          return;
+        }
+        if (event.target.closest("[data-genre-less]")) {
+          state.genreLimit = 12;
+          rerenderGenres();
+          return;
+        }
+        if (event.target.closest("a")) return;
+        const row = event.target.closest("[data-genre-toggle]");
+        if (!row) return;
+        const name = row.dataset.genreToggle;
+        if (state.genreOpen.has(name)) state.genreOpen.delete(name);
+        else state.genreOpen.add(name);
+        rerenderGenres();
+      });
+      genreSection.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        const row = event.target.closest("[data-genre-toggle]");
+        if (!row) return;
+        event.preventDefault();
+        row.click();
+      });
+
+      // Recommendation scroller arrows
+      document.getElementById("recommendations-grid").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-rec-nav]");
+        if (!button) return;
+        const track = document.getElementById(button.dataset.recTarget);
+        if (!track) return;
+        track.scrollBy({ left: Number(button.dataset.recNav) * track.clientWidth * 0.85, behavior: "smooth" });
       });
 
       // Niche threshold control
