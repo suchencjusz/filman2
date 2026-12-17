@@ -231,12 +231,32 @@
       font-size: 13px; filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.55));
     }
     .floating-team-pill {
-      display: inline-flex; align-items: center; gap: 8px; padding: 11px 16px; border-radius: 999px;
-      border: 1px solid var(--brass-dim); background: linear-gradient(160deg, #22221d, #121317);
-      color: #f0dfbf; font-weight: 700; cursor: pointer; letter-spacing: 0.02em;
+      display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px 8px 10px; border-radius: 999px;
+      border: 2px solid var(--accent); background: linear-gradient(135deg, #fafafa, #e4e4e7);
+      color: #09090b; font-weight: 800; font-size: 14px; cursor: pointer; letter-spacing: 0.01em;
+      box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.28); transition: transform 0.12s ease, box-shadow 0.2s ease;
     }
-    .floating-team-pill:hover { border-color: var(--amber); color: #fff0d2; }
-    .floating-team-pill .ft-count { color: var(--brass); font-weight: 600; }
+    .floating-team-pill:hover { transform: translateY(-2px); box-shadow: 0 0 0 6px rgba(56, 189, 248, 0.3); }
+    .floating-team.open .floating-team-pill { box-shadow: 0 0 0 6px rgba(56, 189, 248, 0.35); }
+    .floating-team-pill.pulse { animation: ftPulse 1.1s ease-out 1; }
+    @keyframes ftPulse {
+      0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.9); }
+      100% { box-shadow: 0 0 0 18px rgba(56, 189, 248, 0); }
+    }
+    .ft-avatars { display: inline-flex; }
+    .ft-avatar {
+      width: 26px; height: 26px; border-radius: 50%; margin-left: -7px; display: inline-flex; align-items: center; justify-content: center;
+      font-size: 10px; font-weight: 800; letter-spacing: 0; color: #08090b; background: var(--ft-color, #a1a1aa); border: 2px solid #f4f4f5;
+    }
+    .ft-avatar:first-child { margin-left: 0; }
+    .ft-avatar.off { background: #d4d4d8; color: #71717a; }
+    .floating-team-pill .ft-count { color: #52525b; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .floating-team-user .ft-avatar { margin-left: 0; width: 22px; height: 22px; border-width: 0; }
+    .floating-team-user .ft-avatar.off { background: #3f3f46; color: #a1a1aa; }
+    @media (max-width: 640px) {
+      .floating-team { bottom: 12px; right: 12px; }
+      .floating-team-pill .ft-label { display: none; }
+    }
     .floating-team-panel {
       display: none; position: absolute; right: 0; bottom: 54px; width: 290px; padding: 14px;
       background: linear-gradient(160deg, #1d1d19, #101115); border: 1px solid var(--brass-dim);
@@ -254,8 +274,9 @@
       padding: 7px 9px; border-radius: 7px; border: 1px solid var(--border);
       background: rgba(255, 255, 255, 0.02); color: var(--muted); cursor: pointer;
     }
-    .floating-team-user.active { color: var(--text); border-color: var(--amber); background: rgba(224, 159, 62, 0.12); }
-    .floating-team-user .ft-check { font-size: 11px; color: var(--brass); }
+    .floating-team-user.active { color: var(--text); border-color: var(--accent); background: rgba(56, 189, 248, 0.12); }
+    .floating-team-user .ft-check { font-size: 13px; font-weight: 800; color: var(--accent); min-width: 14px; text-align: right; }
+    .floating-team-user .ft-name { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
     .floating-team-actions { display: flex; gap: 8px; }
     .floating-team-actions button {
       flex: 1; padding: 7px 8px; border-radius: 6px; border: 1px solid var(--border);
@@ -383,6 +404,15 @@
     .heat-table th.heat-year { width: 54px; text-align: right; padding-right: 8px; color: var(--muted); font-size: 12px; cursor: pointer; }
     .heat-table th.heat-year:hover, .heat-table th.heat-year.selected { color: var(--accent); }
     .heat-cell { height: 30px; border-radius: 5px; color: #fff; font-weight: 700; font-size: 12px; vertical-align: middle; font-variant-numeric: tabular-nums; cursor: pointer; }
+    .heat-cell.split { padding: 0; background: none; overflow: hidden; }
+    .heat-strips { display: flex; flex-direction: column; gap: 2px; height: 100%; }
+    .heat-strip { flex: 1; border-radius: 3px; display: flex; align-items: center; justify-content: center; font-size: 10px; line-height: 1; font-weight: 700; color: #fff; }
+    .heat-legend-user { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; }
+    .heat-legend-user i { width: 10px; height: 10px; border-radius: 50%; }
+    .history-mode-controls { align-items: flex-start; }
+    .history-mode-note { flex: 1 1 320px; line-height: 1.5; }
+    .history-more { margin-top: 8px; align-self: flex-start; }
+    .dossier-date { color: var(--dim); font-size: 10px; margin-left: 4px; }
     .heat-cell.empty { cursor: default; }
     .heat-cell:not(.empty):hover { outline: 1px solid var(--text); }
     .heat-cell.selected { outline: 2px solid var(--amber); }
@@ -398,7 +428,7 @@
     .period-row:hover, .period-row.expanded { border-color: var(--accent); }
     .period-row:focus-visible { outline: 1px solid var(--accent); }
     .period-main {
-      display: grid; grid-template-columns: 96px minmax(120px, 1.2fr) 80px 130px minmax(0, 2fr);
+      display: grid; grid-template-columns: 128px minmax(120px, 1.2fr) 80px 130px minmax(0, 2fr);
       align-items: center; gap: 12px; padding: 9px 12px;
     }
     .period-label { font-weight: 700; font-size: 13px; }
@@ -467,28 +497,36 @@
       border: 1px solid var(--border); border-left: 3px solid var(--rec-color, var(--amber));
       border-radius: 10px; padding: 11px 12px; background: var(--surface-2);
     }
-    .rec-panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 700; margin-bottom: 9px; }
+    .rec-panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; margin-bottom: 9px; }
     .rec-track-wrap { position: relative; }
     .rec-track {
       display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; scroll-behavior: smooth;
       padding-bottom: 10px; scrollbar-width: thin; scrollbar-color: var(--border) transparent; overscroll-behavior-x: contain;
     }
     .rec-track .poster-card { flex: 0 0 190px; scroll-snap-align: start; }
+    .rec-head-ctrl { display: inline-flex; align-items: center; gap: 8px; }
+    .rec-counter { font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+    .rec-track-wrap::before, .rec-track-wrap::after {
+      content: ""; position: absolute; top: 0; bottom: 10px; width: 56px; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 0.2s ease;
+    }
+    .rec-track-wrap::before { left: 0; background: linear-gradient(90deg, var(--surface-2), transparent); }
+    .rec-track-wrap::after { right: 0; background: linear-gradient(270deg, var(--surface-2), transparent); }
+    .rec-track-wrap.has-prev::before, .rec-track-wrap.has-next::after { opacity: 1; }
     .rec-nav {
       position: absolute; top: calc(50% - 5px); transform: translateY(-50%); z-index: 2;
-      width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--border);
-      background: rgba(9, 9, 11, 0.88); color: var(--text); font-size: 20px; line-height: 1; cursor: pointer;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+      width: 48px; height: 48px; border-radius: 50%; border: 2px solid var(--rec-color, var(--amber));
+      background: var(--rec-color, var(--amber)); color: #0b0b0c; font-size: 30px; font-weight: 700; line-height: 1; padding: 0 0 4px; cursor: pointer;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65);
     }
-    .rec-nav.prev { left: -6px; }
-    .rec-nav.next { right: -6px; }
-    .rec-nav:hover { border-color: var(--accent); color: var(--accent); }
+    .rec-nav.prev { left: 6px; }
+    .rec-nav.next { right: 6px; }
+    .rec-nav:hover { transform: translateY(-50%) scale(1.08); }
     .rec-nav[hidden] { display: none; }
     @media (max-width: 900px) {
       .crowd-mini-grid { grid-template-columns: 1fr; }
     }
     @media (max-width: 900px) {
-      .period-main { grid-template-columns: 90px 1fr 64px; }
+      .period-main { grid-template-columns: 110px 1fr 64px; }
       .period-genre, .period-hit { display: none; }
     }
     @media (max-width: 900px) {
@@ -646,6 +684,7 @@
     .person-block { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
     .person-block h3 { font-size: 13px; margin-bottom: 8px; }
     .awards-disabled { opacity: 0.55; filter: grayscale(0.6); }
+    .awards-disabled[hidden] { display: none; }
     .awards-disabled .section-title, .awards-disabled .stat-pill { color: var(--dim); }
     .awards-note {
       border: 1px dashed var(--border); border-radius: 8px; padding: 12px 14px;
@@ -733,24 +772,13 @@
       </div>
     </section>
 
-    <section class="card people-vault" id="people-section" style="margin-bottom: 24px;">
+    <section class="card" id="pairwise-section" style="margin-bottom: 24px; display: none;">
       <div class="section-title">
-        <span>Ludzie ekipy</span>
-        <span class="hint">reżyserzy i aktorzy ze wspólnie obejrzanych tytułów · kliknij wiersz, aby zobaczyć tytuły</span>
+        <span>Macierz zgodności par (N × N)</span>
+        <span class="hint">kolor = natężenie zgodności · wyróżnione „Bratnie dusze” i „Ogień i woda”</span>
       </div>
-      <div class="controls people-controls">
-        <div class="filter-group" id="people-role-group"></div>
-        <div class="filter-group" id="people-lens-group"></div>
-        <input class="search-input" id="people-search" type="search" placeholder="Szukaj nazwiska…" autocomplete="off">
-      </div>
-      <div class="people-pantheon" id="people-pantheon"></div>
-      <div class="table-wrap">
-        <table class="people-table">
-          <thead id="people-thead"></thead>
-          <tbody id="people-tbody"></tbody>
-        </table>
-      </div>
-      <div class="people-footer" id="people-footer"></div>
+      <div class="pair-matrix-wrap" id="pairwise-matrix"></div>
+      <div class="pair-matrix-notes" id="pairwise-notes"></div>
     </section>
 
     <section class="grid-2">
@@ -772,23 +800,29 @@
       </div>
     </section>
 
-    <section class="card" id="crowd-section" style="margin-bottom: 24px;">
+    <section class="card" style="margin-bottom: 24px;">
       <div class="section-title">
-        <span>Wy vs Społeczność</span>
-        <span class="hint" id="crowd-hint"></span>
+        <span>Top Wspólnych Hitów</span>
+        <span class="hint">najwyżej ocenione wspólnie tytuły</span>
       </div>
-      <div class="stat-pills" id="crowd-distance-pills"></div>
-      <div class="controls">
-        <div class="filter-group" id="crowd-mode-group">
-          <button class="btn" data-crowd-mode="gap">Największe rozbieżności</button>
-          <button class="btn" data-crowd-mode="gems">▲ Wasze perełki</button>
-          <button class="btn" data-crowd-mode="letdowns">▼ Rozczarowania</button>
+      <div class="poster-grid" id="top-hits-grid"></div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <div class="section-title">
+          <span>Największe Rozjazdy</span>
+          <span class="hint">z oceną Społeczności i Krytyków</span>
         </div>
+        <div class="poster-grid" id="disagreements-grid"></div>
       </div>
-      <div class="crowd-legend" id="crowd-legend"></div>
-      <div class="chart-box-wide" id="crowd-chart-box" style="height:420px;"><canvas id="crowd-chart"></canvas></div>
-      <div class="empty" id="crowd-empty" style="display:none;"></div>
-      <div class="stat-pills" id="hipster-pills"></div>
+      <div class="card">
+        <div class="section-title">
+          <span>Wspólne Serduszka ♥</span>
+          <span class="hint" id="hearts-hint"></span>
+        </div>
+        <div class="poster-grid" id="shared-hearts-grid"></div>
+      </div>
     </section>
 
     <section class="card" id="history-section" style="margin-bottom: 24px;">
@@ -796,12 +830,20 @@
         <span>Wasza historia</span>
         <span class="hint" id="history-hint"></span>
       </div>
+      <div class="controls history-mode-controls">
+        <div class="filter-group" id="history-mode-group">
+          <button class="btn" data-history-mode="together" title="Tytuły, które co najmniej dwie osoby obejrzały w odstępie do 7 dni">👥 Razem</button>
+          <button class="btn" data-history-mode="separate" title="Seanse każdej osoby na jej własnej dacie">🧍 Każdy osobno</button>
+        </div>
+        <span class="hint history-mode-note" id="history-mode-note"></span>
+      </div>
       <div id="history-heatmap"></div>
       <div class="stat-pills" id="history-highlights"></div>
       <div id="history-focus"></div>
       <div class="history-list-wrap">
         <div class="controls">
           <div class="filter-group" id="history-period-group">
+            <button class="btn" data-history-period="month">Miesiące</button>
             <button class="btn" data-history-period="quarter">Kwartały</button>
             <button class="btn" data-history-period="year">Lata</button>
           </div>
@@ -828,16 +870,6 @@
       <div class="genre-board" id="genre-board"></div>
     </section>
 
-    <section class="card awards-disabled" style="margin-bottom: 24px;">
-      <div class="section-title">
-        <span>Nagrody i festiwale</span>
-        <span class="hint" id="awards-hint">na podstawie tagów nagród zapisanych w bazie</span>
-      </div>
-      <div class="awards-note">Funkcja tymczasowo niedostępna — pobieranie nagród jest obecnie wyłączone.</div>
-      <div class="stat-pills" id="awards-pills"></div>
-      <ul class="mini-list" id="awards-list" style="margin-top: 12px;"></ul>
-    </section>
-
     <section class="card" id="release-section" style="margin-bottom: 24px;">
       <div class="section-title">
         <span>Roczniki premier</span>
@@ -850,8 +882,11 @@
           <button class="btn" data-year-bin="5">Co 5 lat</button>
           <button class="btn" data-year-bin="10">Dekady</button>
         </div>
-        <button class="btn" id="release-users-toggle" type="button" title="Pokaż osobne linie średniej dla każdej osoby">Linie osób</button>
-        <span class="hint">słupki: liczba tytułów · linia: średnia ocena ekipy · zielony słupek: najwyżej oceniany przedział · pusty punkt: mniej niż 3 oceny · kliknij słupek, aby zobaczyć tytuły</span>
+        <div class="filter-group" id="release-view-group">
+          <button class="btn" data-release-view="people" title="Średnia ocena każdej osoby i różnica gustów w przedziale">👥 Różnice osób</button>
+          <button class="btn" data-release-view="team" title="Jedna linia: średnia ocena całej ekipy">📈 Średnia ekipy</button>
+        </div>
+        <span class="hint" id="release-note"></span>
       </div>
       <div class="chart-box-wide" style="height:360px;"><canvas id="release-chart"></canvas></div>
       <div id="release-focus"></div>
@@ -864,6 +899,25 @@
         <span class="hint" id="novelty-hint">wiek tytułu = rok seansu − rok premiery</span>
       </div>
       <div class="novelty-grid" id="novelty-grid"></div>
+    </section>
+
+    <section class="card" id="crowd-section" style="margin-bottom: 24px;">
+      <div class="section-title">
+        <span>Wy vs Społeczność</span>
+        <span class="hint" id="crowd-hint"></span>
+      </div>
+      <div class="stat-pills" id="crowd-distance-pills"></div>
+      <div class="controls">
+        <div class="filter-group" id="crowd-mode-group">
+          <button class="btn" data-crowd-mode="gap">Największe rozbieżności</button>
+          <button class="btn" data-crowd-mode="gems">▲ Wasze perełki</button>
+          <button class="btn" data-crowd-mode="letdowns">▼ Rozczarowania</button>
+        </div>
+      </div>
+      <div class="crowd-legend" id="crowd-legend"></div>
+      <div class="chart-box-wide" id="crowd-chart-box" style="height:420px;"><canvas id="crowd-chart"></canvas></div>
+      <div class="empty" id="crowd-empty" style="display:none;"></div>
+      <div class="stat-pills" id="hipster-pills"></div>
     </section>
 
     <section class="grid-2">
@@ -891,41 +945,6 @@
       </div>
     </section>
 
-    <section class="card" id="pairwise-section" style="margin-bottom: 24px; display: none;">
-      <div class="section-title">
-        <span>Macierz zgodności par (N × N)</span>
-        <span class="hint">kolor = natężenie zgodności · wyróżnione „Bratnie dusze” i „Ogień i woda”</span>
-      </div>
-      <div class="pair-matrix-wrap" id="pairwise-matrix"></div>
-      <div class="pair-matrix-notes" id="pairwise-notes"></div>
-    </section>
-
-
-    <section class="card" style="margin-bottom: 24px;">
-      <div class="section-title">
-        <span>Top Wspólnych Hitów</span>
-        <span class="hint">najwyżej ocenione wspólnie tytuły</span>
-      </div>
-      <div class="poster-grid" id="top-hits-grid"></div>
-    </section>
-
-    <section class="grid-2">
-      <div class="card">
-        <div class="section-title">
-          <span>Największe Rozjazdy</span>
-          <span class="hint">z oceną Społeczności i Krytyków</span>
-        </div>
-        <div class="poster-grid" id="disagreements-grid"></div>
-      </div>
-      <div class="card">
-        <div class="section-title">
-          <span>Wspólne Serduszka ♥</span>
-          <span class="hint" id="hearts-hint"></span>
-        </div>
-        <div class="poster-grid" id="shared-hearts-grid"></div>
-      </div>
-    </section>
-
     <section class="grid-2">
       <div class="card">
         <div class="section-title">
@@ -943,12 +962,24 @@
       </div>
     </section>
 
-    <section class="card" style="margin-bottom: 24px;">
+    <section class="card people-vault" id="people-section" style="margin-bottom: 24px;">
       <div class="section-title">
-        <span>Warte nadrobienia</span>
-        <span class="hint">najwyżej ocenione tytuły obejrzane przez innych, których dany uczestnik jeszcze nie widział</span>
+        <span>Ludzie ekipy</span>
+        <span class="hint">reżyserzy i aktorzy ze wspólnie obejrzanych tytułów · kliknij wiersz, aby zobaczyć tytuły</span>
       </div>
-      <div class="recommendations-stack" id="recommendations-grid"></div>
+      <div class="controls people-controls">
+        <div class="filter-group" id="people-role-group"></div>
+        <div class="filter-group" id="people-lens-group"></div>
+        <input class="search-input" id="people-search" type="search" placeholder="Szukaj nazwiska…" autocomplete="off">
+      </div>
+      <div class="people-pantheon" id="people-pantheon"></div>
+      <div class="table-wrap">
+        <table class="people-table">
+          <thead id="people-thead"></thead>
+          <tbody id="people-tbody"></tbody>
+        </table>
+      </div>
+      <div class="people-footer" id="people-footer"></div>
     </section>
 
     <section class="card" style="margin-bottom: 24px;">
@@ -967,6 +998,14 @@
       </div>
       <div id="opinions-list" class="opinions-list collapsible-body collapsed"></div>
       <button type="button" class="collapsible-toggle" data-collapse="opinions">Rozwiń pełną listę (łącznie 0) ▼</button>
+    </section>
+
+    <section class="card" id="recs-section" style="margin-bottom: 24px;">
+      <div class="section-title">
+        <span>Warte nadrobienia</span>
+        <span class="hint">najwyżej ocenione tytuły obejrzane przez innych, których dany uczestnik jeszcze nie widział</span>
+      </div>
+      <div class="recommendations-stack" id="recommendations-grid"></div>
     </section>
 
     <section class="card" style="margin-bottom: 24px;">
@@ -991,6 +1030,16 @@
       </div>
       <ul class="mini-list collapsible-body collapsed" id="watchlist-list"></ul>
       <button type="button" class="collapsible-toggle" data-collapse="watchlist">Rozwiń pełną listę (łącznie 0) ▼</button>
+    </section>
+
+    <section class="card awards-disabled" hidden style="margin-bottom: 24px;">
+      <div class="section-title">
+        <span>Nagrody i festiwale</span>
+        <span class="hint" id="awards-hint">na podstawie tagów nagród zapisanych w bazie</span>
+      </div>
+      <div class="awards-note">Funkcja tymczasowo niedostępna — pobieranie nagród jest obecnie wyłączone.</div>
+      <div class="stat-pills" id="awards-pills"></div>
+      <ul class="mini-list" id="awards-list" style="margin-top: 12px;"></ul>
     </section>
 
     <section class="card">
@@ -1024,7 +1073,8 @@
 
   <div class="floating-team" id="floating-team">
     <button type="button" class="floating-team-pill" id="floating-team-toggle" aria-expanded="false">
-      🎬 Ekipa kina <span class="ft-count" id="floating-team-count">(0/0)</span>
+      <span class="ft-avatars" id="floating-team-avatars"></span>
+      <span class="ft-label">🎬 Ekipa kina</span> <span class="ft-count" id="floating-team-count">0/0</span>
     </button>
     <div class="floating-team-panel" id="floating-team-panel">
       <div class="floating-team-head">
@@ -1231,6 +1281,8 @@
         nicheThreshold: "5000",
         nicheCtx: null,
         historyPeriod: "quarter",
+        historyMode: "auto",
+        historyAll: false,
         historyFocus: null,
         historyOpen: new Set(),
         historyCtx: null,
@@ -1244,7 +1296,7 @@
         peopleLimit: 15,
         peopleExpanded: new Set(),
         yearBin: "auto",
-        releaseUsers: false,
+        releaseView: "auto",
         releaseFocus: null,
         crowdMode: "gap",
         crowdCtx: null,
@@ -2014,20 +2066,23 @@
         return rates.length >= 2 ? mean(rates) : null;
       }
 
-      function chapterDossierRows(items, users) {
+      function chapterDossierRows(items, users, opts = {}) {
         return items.slice().sort((a, b) =>
           String(chapterItemDate(b, users) || "").localeCompare(String(chapterItemDate(a, users) || ""))
           || String(a.title).localeCompare(String(b.title), "pl")
         ).map((item) => {
           const rates = users.map((user) => {
-            const rate = item.by_user?.[user]?.rate;
-            return `<span class="dossier-rate" style="--rate-color:${userColor(user)}">${esc(user)} ${rate != null ? `${rate}★` : "—"}</span>`;
+            const record = item.by_user?.[user] || {};
+            const date = record.date ? String(record.date).slice(0, 10) : null;
+            const when = date ? ` · ${formatPlDate(parseReportDate(date))}` : "";
+            const text = `${esc(user)} ${record.rate != null ? `${record.rate}★` : "—"}`;
+            return `<span class="dossier-rate" title="${esc(user)}: ${date ? `obejrzano ${formatPlDate(parseReportDate(date))}` : "brak daty seansu"}" style="--rate-color:${userColor(user)}">${text}${opts.dates && when ? `<small class="dossier-date">${when.slice(3)}</small>` : ""}</span>`;
           }).join("");
           return `<div class="dossier-row"><span class="dossier-title">${titleAnchor(item)}${item.year ? ` (${item.year})` : ""}</span><span class="dossier-rates">${rates}</span></div>`;
         }).join("");
       }
 
-      function summarizeChapter(items, users, index = 0) {
+      function summarizeChapter(items, users, index = 0, opts = {}) {
         const rates = items.map((item) => chapterRate(item, users)).filter((value) => value != null);
         const best = rates.length
           ? items.reduce((winner, item) => {
@@ -2050,11 +2105,14 @@
           avg_rate: rates.length ? Math.round(mean(rates) * 100) / 100 : null,
           dominant_genre: dominant,
           best_title: best ? { ...best.item, avg_rate: Math.round(best.rate * 100) / 100 } : null,
-          dossierRows: chapterDossierRows(items, users),
+          dossierRows: chapterDossierRows(items, users, opts),
         };
       }
 
       const PL_MONTHS_FULL = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"];
+      const TOGETHER_DAYS = 7;
+      const HISTORY_TOGETHER_MIN = 15;
+      const HISTORY_LIST_LIMIT = 12;
 
       function historyMonthLabel(key) {
         return `${PL_MONTHS_FULL[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`;
@@ -2062,6 +2120,7 @@
 
       function historyPeriodLabel(key, type) {
         if (type === "year") return { title: key, sub: "" };
+        if (type === "month") return { title: historyMonthLabel(key), sub: "" };
         const quarter = Number(key.slice(6));
         return {
           title: `${key.slice(0, 4)} Q${quarter}`,
@@ -2069,13 +2128,77 @@
         };
       }
 
+      function historyDayNumber(date) {
+        return Math.round(parseReportDate(date).getTime() / 86400000);
+      }
+
+      // Classify how a title was watched:
+      //  together – at least two people watched it within TOGETHER_DAYS of each other,
+      //  apart    – everybody has a date, but the dates are further apart,
+      //  single   – only one person has a watch date (cannot tell if it was together),
+      //  none     – no watch dates at all.
+      function classifyHistoryItem(item, users) {
+        const views = users
+          .map((user) => ({ user, date: item.by_user?.[user]?.date ? String(item.by_user[user].date).slice(0, 10) : null }))
+          .filter((view) => view.date && parseReportDate(view.date))
+          .sort((a, b) => a.date.localeCompare(b.date) || a.user.localeCompare(b.user, "pl"));
+        if (!views.length) return { kind: "none", views };
+        if (users.length < 2) return { kind: "solo", views };
+        if (views.length < 2) return { kind: "single", views };
+        let best = null;
+        for (let i = 0; i < views.length; i++) {
+          let j = i;
+          while (j + 1 < views.length && historyDayNumber(views[j + 1].date) - historyDayNumber(views[i].date) <= TOGETHER_DAYS) j++;
+          if (!best || j - i + 1 > best.size) best = { from: i, to: j, size: j - i + 1 };
+        }
+        if (best.size >= 2) return { kind: "together", views, cluster: views.slice(best.from, best.to + 1) };
+        return { kind: "apart", views };
+      }
+
+      function historyUniqueItems(entries) {
+        const seen = new Set();
+        const items = [];
+        entries.forEach((entry) => {
+          const key = `${itemType(entry.item)}:${entry.item.id}`;
+          if (seen.has(key)) return;
+          seen.add(key);
+          items.push(entry.item);
+        });
+        return items;
+      }
+
+      function resolveHistoryMode(counts, users) {
+        if (users.length < 2) return "separate";
+        if (state.historyMode === "together" || state.historyMode === "separate") return state.historyMode;
+        return counts.together >= HISTORY_TOGETHER_MIN ? "together" : "separate";
+      }
+
       function computeHistory(stats, users) {
+        const counts = { together: 0, apart: 0, single: 0, none: 0, solo: 0 };
+        const classified = (stats.items || []).map((item) => {
+          const info = classifyHistoryItem(item, users);
+          counts[info.kind]++;
+          return { item, info };
+        });
+        const mode = resolveHistoryMode(counts, users);
         const dated = [];
+        const apart = [];
+        const single = [];
         const undated = [];
-        (stats.items || []).forEach((item) => {
-          const date = chapterItemDate(item, users);
-          if (date) dated.push({ item, date: String(date).slice(0, 10) });
-          else undated.push(item);
+        classified.forEach(({ item, info }) => {
+          if (info.kind === "none") { undated.push(item); return; }
+          if (info.kind === "apart") apart.push(item);
+          if (info.kind === "single") single.push(item);
+          if (mode === "together") {
+            if (info.kind === "together") dated.push({ item, date: info.cluster[0].date, users: info.cluster.map((view) => view.user) });
+          } else {
+            const byDate = new Map();
+            info.views.forEach((view) => {
+              if (!byDate.has(view.date)) byDate.set(view.date, []);
+              byDate.get(view.date).push(view.user);
+            });
+            byDate.forEach((owners, date) => dated.push({ item, date, users: owners }));
+          }
         });
         dated.sort((a, b) => a.date.localeCompare(b.date) || String(a.item.title).localeCompare(String(b.item.title), "pl"));
         const group = (keyOf) => {
@@ -2083,14 +2206,19 @@
           dated.forEach((entry) => {
             const key = keyOf(entry.date);
             if (!map.has(key)) map.set(key, []);
-            map.get(key).push(entry.item);
+            map.get(key).push(entry);
           });
           return map;
         };
         const quarterKey = (date) => `${date.slice(0, 4)}-Q${Math.floor((Number(date.slice(5, 7)) - 1) / 3) + 1}`;
         return {
+          mode,
+          counts,
+          canToggle: users.length >= 2,
           dated,
           undated,
+          apart,
+          single,
           months: group((date) => date.slice(0, 7)),
           quarters: group(quarterKey),
           years: group((date) => date.slice(0, 4)),
@@ -2099,8 +2227,8 @@
         };
       }
 
-      function historyAvg(items, users) {
-        const rates = items.map((item) => chapterRate(item, users)).filter((value) => value != null);
+      function historyAvg(entries, users) {
+        const rates = historyUniqueItems(entries).map((item) => chapterRate(item, users)).filter((value) => value != null);
         return rates.length >= 3 ? { avg: mean(rates), rated: rates.length } : null;
       }
 
@@ -2108,12 +2236,14 @@
         const cards = [];
         const { dated } = history;
         if (!dated.length) return cards;
+        const together = history.mode === "together";
         const pill = (title, body) => `<div class="stat-pill"><strong>${title}</strong>${body}</div>`;
         const titlesWord = (count) => pluralPl(count, "tytuł", "tytuły", "tytułów");
+        const sessionsWord = (count) => pluralPl(count, "seans", "seanse", "seansów");
+        const uniqueByDate = Array.from(new Map(dated.map((entry) => [`${entry.date}|${itemType(entry.item)}:${entry.item.id}`, entry])).values());
 
         // Marathon: the densest 6-week window.
-        const dayNumber = (date) => Math.round(parseReportDate(date).getTime() / 86400000);
-        const days = dated.map((entry) => dayNumber(entry.date));
+        const days = uniqueByDate.map((entry) => historyDayNumber(entry.date));
         let marathon = null;
         let right = 0;
         for (let left = 0; left < days.length; left++) {
@@ -2122,21 +2252,22 @@
           const count = right - left + 1;
           const span = days[right] - days[left] + 1;
           if (!marathon || count > marathon.count || (count === marathon.count && span < marathon.span)) {
-            marathon = { count, span, from: dated[left].date, to: dated[right].date };
+            marathon = { count, span, from: uniqueByDate[left].date, to: uniqueByDate[right].date };
           }
         }
         if (marathon && marathon.count >= 3) {
           const weeks = Math.max(1, Math.round(marathon.span / 7));
           cards.push(pill("🔥 Maraton",
-            `${marathon.count} ${titlesWord(marathon.count)} w ${weeks} ${pluralPl(weeks, "tydzień", "tygodnie", "tygodni")}<br><span style="color:var(--dim)">${formatPlRange(marathon.from, marathon.to)}</span>`));
+            `${marathon.count} ${sessionsWord(marathon.count)} w ${weeks} ${pluralPl(weeks, "tydzień", "tygodnie", "tygodni")}<br><span style="color:var(--dim)">${formatPlRange(marathon.from, marathon.to)}</span>`));
         }
 
         // Golden quarter: best average rating (min. 3 rated titles).
         let golden = null;
-        history.quarters.forEach((items, key) => {
-          const stat = historyAvg(items, users);
-          if (stat && (!golden || stat.avg > golden.avg || (stat.avg === golden.avg && items.length > golden.count))) {
-            golden = { key, avg: stat.avg, count: items.length };
+        history.quarters.forEach((entries, key) => {
+          const stat = historyAvg(entries, users);
+          const count = historyUniqueItems(entries).length;
+          if (stat && (!golden || stat.avg > golden.avg || (stat.avg === golden.avg && count > golden.count))) {
+            golden = { key, avg: stat.avg, count };
           }
         });
         if (golden) {
@@ -2144,7 +2275,7 @@
             `śr. ${fmtRate(golden.avg, 2)} · ${golden.count} ${titlesWord(golden.count)}`));
         }
 
-        // Longest break between two shared watch days.
+        // Longest break between two watch days.
         const uniqueDates = Array.from(new Set(dated.map((entry) => entry.date)));
         let gap = null;
         for (let i = 1; i < uniqueDates.length; i++) {
@@ -2153,12 +2284,13 @@
         }
         if (gap && gap.days >= 14) {
           cards.push(pill("⏸ Najdłuższa przerwa",
-            `${gap.days} dni bez wspólnego seansu<br><span style="color:var(--dim)">${formatPlRange(gap.from, gap.to)}</span>`));
+            `${gap.days} dni bez ${together ? "wspólnego seansu" : "żadnego seansu"}<br><span style="color:var(--dim)">${formatPlRange(gap.from, gap.to)}</span>`));
         }
 
         // Genre era: a quarter dominated by a single genre.
         let era = null;
-        history.quarters.forEach((items, key) => {
+        history.quarters.forEach((entries, key) => {
+          const items = historyUniqueItems(entries);
           if (items.length < 4) return;
           const counts = new Map();
           items.forEach((item) => tagsOf(item, "genres").forEach((genre) => counts.set(genre, (counts.get(genre) || 0) + 1)));
@@ -2176,63 +2308,117 @@
 
         // Record month.
         let record = null;
-        history.months.forEach((items, key) => {
-          if (!record || items.length > record.count || (items.length === record.count && key > record.key)) record = { key, count: items.length };
+        history.months.forEach((entries, key) => {
+          const count = historyUniqueItems(entries).length;
+          if (!record || count > record.count || (count === record.count && key > record.key)) record = { key, count };
         });
         if (record) {
           cards.push(pill("📅 Rekordowy miesiąc",
-            `${historyMonthLabel(record.key)} — ${record.count} ${pluralPl(record.count, "seans", "seanse", "seansów")}`));
+            `${historyMonthLabel(record.key)} — ${record.count} ${titlesWord(record.count)}`));
         }
         return cards;
+      }
+
+      function renderHistoryModeControls(history) {
+        const group = document.getElementById("history-mode-group");
+        if (!group) return;
+        group.style.display = history.canToggle ? "" : "none";
+        group.querySelectorAll("[data-history-mode]").forEach((button) => {
+          button.classList.toggle("active", button.dataset.historyMode === history.mode);
+        });
+        const note = document.getElementById("history-mode-note");
+        if (!note) return;
+        const c = history.counts;
+        if (!history.canToggle) { note.textContent = ""; return; }
+        const parts = [];
+        if (history.mode === "together") {
+          parts.push(`<strong>${c.together}</strong> ${pluralPl(c.together, "tytuł obejrzany razem", "tytuły obejrzane razem", "tytułów obejrzanych razem")} (odstęp ≤ ${TOGETHER_DAYS} dni)`);
+          if (c.apart) parts.push(`${c.apart} osobno (odstęp &gt; ${TOGETHER_DAYS} dni)`);
+          if (c.single) parts.push(`${c.single} z datą seansu tylko jednej osoby`);
+          if (c.none) parts.push(`${c.none} bez dat`);
+          note.innerHTML = parts.join(" · ") + `<br><span style="color:var(--dim)">Na osi czasu są tylko tytuły obejrzane w odstępie do ${TOGETHER_DAYS} dni. Pozostałe są w sekcji „Poza wspólną osią” pod listą.</span>`;
+        } else {
+          note.innerHTML = `Każda osoba na swojej dacie seansu — pasek w kolorze osoby to jej seanse w miesiącu. <span style="color:var(--dim)">Tytuły obejrzane razem (${c.together}) liczą się u każdej z osób.</span>`;
+        }
       }
 
       function renderHistoryHeatmap(history, users) {
         const container = document.getElementById("history-heatmap");
         if (!history.dated.length) {
-          container.innerHTML = `<div class="empty">Brak datowanych seansów.</div>`;
+          container.innerHTML = `<div class="empty">${history.mode === "together"
+            ? "Brak tytułów obejrzanych razem w odstępie do 7 dni. Przełącz na „Każdy osobno”, aby zobaczyć seanse każdej osoby."
+            : "Brak datowanych seansów."}</div>`;
           return;
         }
+        const separate = history.mode === "separate" && users.length >= 2;
+        const userCount = (entries, user) => entries.filter((entry) => entry.users.includes(user)).length;
         let maxCount = 1;
-        history.months.forEach((items) => { maxCount = Math.max(maxCount, items.length); });
+        history.months.forEach((entries) => {
+          if (separate) users.forEach((user) => { maxCount = Math.max(maxCount, userCount(entries, user)); });
+          else maxCount = Math.max(maxCount, entries.length);
+        });
         const focus = state.historyFocus;
+        const cellHeight = separate ? Math.max(30, users.length * 15) : 30;
         const rows = [];
         for (let year = history.firstYear; year <= history.lastYear; year++) {
           const cells = PL_MONTHS.map((_, index) => {
             const key = `${year}-${String(index + 1).padStart(2, "0")}`;
-            const items = history.months.get(key) || [];
+            const entries = history.months.get(key) || [];
             const selected = focus && ((focus.type === "month" && focus.key === key) || (focus.type === "year" && focus.key === String(year)));
-            if (!items.length) return `<td class="heat-cell empty" style="background:rgba(255,255,255,0.03)"></td>`;
-            const alpha = 0.2 + 0.7 * Math.sqrt(items.length / maxCount);
-            const stat = historyAvg(items, users);
+            if (!entries.length) return `<td class="heat-cell empty" style="background:rgba(255,255,255,0.03)"></td>`;
+            const items = historyUniqueItems(entries);
+            const stat = historyAvg(entries, users);
             const best = items.map((item) => ({ item, rate: chapterRate(item, users) })).filter((entry) => entry.rate != null)
               .sort((a, b) => b.rate - a.rate)[0];
-            const tip = `${historyMonthLabel(key)}: ${items.length} ${pluralPl(items.length, "seans", "seanse", "seansów")}`
-              + (stat ? ` · śr. ${fmtRate(stat.avg, 2)}` : "") + (best ? ` · hit: ${best.item.title}` : "");
-            return `<td class="heat-cell ${selected ? "selected" : ""}" data-heat-month="${key}" title="${esc(tip)}" style="background:rgba(56,189,248,${alpha.toFixed(2)})">${items.length}</td>`;
+            let tip = `${historyMonthLabel(key)}: ${items.length} ${pluralPl(items.length, "tytuł", "tytuły", "tytułów")}`;
+            if (separate) tip += ` (${users.map((user) => `${user}: ${userCount(entries, user)}`).join(", ")})`;
+            tip += (stat ? ` · śr. ${fmtRate(stat.avg, 2)}` : "") + (best ? ` · hit: ${best.item.title}` : "");
+            if (separate) {
+              const strips = users.map((user) => {
+                const count = userCount(entries, user);
+                if (!count) return `<span class="heat-strip" style="background:rgba(255,255,255,0.04)"></span>`;
+                const pct = Math.round(28 + 62 * Math.sqrt(count / maxCount));
+                return `<span class="heat-strip" style="background:color-mix(in srgb, ${userColor(user)} ${pct}%, #101012)">${users.length <= 3 ? count : ""}</span>`;
+              }).join("");
+              return `<td class="heat-cell split ${selected ? "selected" : ""}" data-heat-month="${key}" title="${esc(tip)}" style="height:${cellHeight}px"><div class="heat-strips">${strips}</div></td>`;
+            }
+            const alpha = 0.2 + 0.7 * Math.sqrt(entries.length / maxCount);
+            return `<td class="heat-cell ${selected ? "selected" : ""}" data-heat-month="${key}" title="${esc(tip)}" style="background:rgba(56,189,248,${alpha.toFixed(2)})">${entries.length}</td>`;
           }).join("");
-          const total = (history.years.get(String(year)) || []).length;
+          const yearEntries = history.years.get(String(year)) || [];
           const yearSelected = focus && focus.type === "year" && focus.key === String(year);
-          rows.push(`<tr><th class="heat-year ${yearSelected ? "selected" : ""}" data-heat-year="${year}" title="Pokaż tytuły z roku ${year}">${year}</th>${cells}<td class="heat-total">${total || ""}</td></tr>`);
+          const total = separate
+            ? (yearEntries.length ? users.map((user) => `<span style="color:${userColor(user)}">${userCount(yearEntries, user)}</span>`).join(" ") : "")
+            : (yearEntries.length || "");
+          rows.push(`<tr><th class="heat-year ${yearSelected ? "selected" : ""}" data-heat-year="${year}" title="Pokaż tytuły z roku ${year}">${year}</th>${cells}<td class="heat-total">${total}</td></tr>`);
         }
-        const legend = [0.25, 0.45, 0.65, 0.9].map((alpha) => `<i style="background:rgba(56,189,248,${alpha})"></i>`).join("");
+        const legend = separate
+          ? users.map((user) => `<span class="heat-legend-user"><i style="background:${userColor(user)}"></i>${esc(user)}</span>`).join("") + " · jasność = liczba seansów osoby w miesiącu"
+          : `mniej ${[0.25, 0.45, 0.65, 0.9].map((alpha) => `<i style="background:rgba(56,189,248,${alpha})"></i>`).join("")} więcej · liczba ${users.length >= 2 ? "wspólnych " : ""}seansów w miesiącu`;
         container.innerHTML = `
           <table class="heat-table">
             <thead><tr><th></th>${PL_MONTHS.map((month) => `<th>${month}</th>`).join("")}<th>Razem</th></tr></thead>
             <tbody>${rows.join("")}</tbody>
           </table>
-          <div class="heat-legend">mniej ${legend} więcej · liczba wspólnych seansów w miesiącu</div>
+          <div class="heat-legend">${legend}</div>
         `;
+      }
+
+      function historyFocusEntries(history) {
+        const focus = state.historyFocus;
+        if (!focus) return null;
+        return (focus.type === "month" ? history.months : history.years).get(focus.key) || null;
       }
 
       function renderHistoryFocus(history, users) {
         const container = document.getElementById("history-focus");
         const focus = state.historyFocus;
-        const items = focus ? (focus.type === "month" ? history.months : history.years).get(focus.key) : null;
-        if (!focus || !items) {
+        const entries = historyFocusEntries(history);
+        if (!focus || !entries) {
           container.innerHTML = "";
           return;
         }
-        const summary = summarizeChapter(items, users);
+        const summary = summarizeChapter(historyUniqueItems(entries), users, 0, { dates: history.mode === "separate" });
         const label = focus.type === "month" ? historyMonthLabel(focus.key) : `rok ${focus.key}`;
         container.innerHTML = `
           <div class="history-focus">
@@ -2251,10 +2437,16 @@
         document.querySelectorAll("#history-period-group [data-history-period]").forEach((button) => {
           button.classList.toggle("active", button.dataset.historyPeriod === type);
         });
-        const source = type === "year" ? history.years : history.quarters;
-        const rows = Array.from(source.entries()).sort((a, b) => b[0].localeCompare(a[0]))
-          .map(([key, items]) => ({ key, summary: summarizeChapter(items, users) }));
+        const source = type === "year" ? history.years : type === "month" ? history.months : history.quarters;
+        const all = Array.from(source.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+        const shown = state.historyAll ? all : all.slice(0, HISTORY_LIST_LIMIT);
+        const rows = shown.map(([key, entries]) => ({
+          key, summary: summarizeChapter(historyUniqueItems(entries), users, 0, { dates: history.mode === "separate" }),
+        }));
         const maxCount = Math.max(1, ...rows.map((row) => row.summary.count));
+        const more = all.length > HISTORY_LIST_LIMIT
+          ? `<button class="btn history-more" data-history-more>${state.historyAll ? "Pokaż mniej ▲" : `Pokaż wszystkie okresy (${all.length}) ▼`}</button>`
+          : "";
         list.innerHTML = rows.length ? rows.map(({ key, summary }) => {
           const label = historyPeriodLabel(key, type);
           const best = summary.best_title;
@@ -2274,19 +2466,19 @@
               <div class="period-dossier"><div class="dossier-list">${summary.dossierRows}</div></div>
             </div>
           `;
-        }).join("") : `<div class="empty">Brak datowanych seansów.</div>`;
+        }).join("") + more : `<div class="empty">Brak datowanych seansów.</div>`;
 
         const archive = document.getElementById("history-archive");
-        if (history.undated.length) {
-          archive.innerHTML = `
-            <details class="history-archive">
-              <summary>🗄️ Bez daty seansu (${history.undated.length} ${pluralPl(history.undated.length, "tytuł", "tytuły", "tytułów")})</summary>
-              <div class="dossier-list">${chapterDossierRows(history.undated, users)}</div>
-            </details>
-          `;
-        } else {
-          archive.innerHTML = "";
-        }
+        const block = (title, items, dates) => (items.length ? `
+          <details class="history-archive">
+            <summary>${title} (${items.length} ${pluralPl(items.length, "tytuł", "tytuły", "tytułów")})</summary>
+            <div class="dossier-list">${chapterDossierRows(items, users, { dates })}</div>
+          </details>` : "");
+        archive.innerHTML = [
+          history.mode === "together" ? block(`↔️ Obejrzane osobno — odstęp &gt; ${TOGETHER_DAYS} dni`, history.apart, true) : "",
+          history.mode === "together" ? block("❔ Data seansu znana tylko dla jednej osoby", history.single, true) : "",
+          block("🗄️ Bez daty seansu", history.undated, false),
+        ].join("");
       }
 
       function renderHistory(stats, users) {
@@ -2294,11 +2486,13 @@
         const history = computeHistory(stats, users);
         const hint = document.getElementById("history-hint");
         if (hint) {
-          hint.textContent = history.dated.length
-            ? `${formatPlRange(history.dated[0].date, history.dated[history.dated.length - 1].date)} · ${history.dated.length} ${pluralPl(history.dated.length, "seans", "seanse", "seansów")} z datą${history.undated.length ? ` · ${history.undated.length} bez daty` : ""}`
+          const sessions = history.dated.length;
+          hint.textContent = sessions
+            ? `${formatPlRange(history.dated[0].date, history.dated[history.dated.length - 1].date)} · ${history.mode === "together" ? `${history.counts.together} ${pluralPl(history.counts.together, "wspólny tytuł", "wspólne tytuły", "wspólnych tytułów")}` : `${sessions} ${pluralPl(sessions, "seans", "seanse", "seansów")} z datą`}`
             : "brak datowanych seansów";
         }
         state.historyHistory = history;
+        renderHistoryModeControls(history);
         renderHistoryHeatmap(history, users);
         document.getElementById("history-highlights").innerHTML = computeHistoryHighlights(history, users).join("");
         renderHistoryFocus(history, users);
@@ -2752,12 +2946,27 @@
 
       function syncRecNav(track) {
         const wrap = track.parentElement;
-        if (!wrap) return;
-        const prev = wrap.querySelector(".rec-nav.prev");
-        const next = wrap.querySelector(".rec-nav.next");
-        const max = track.scrollWidth - track.clientWidth;
-        if (prev) prev.hidden = track.scrollLeft <= 4;
-        if (next) next.hidden = track.scrollLeft >= max - 4;
+        const panel = track.closest(".rec-panel");
+        if (!wrap || !panel) return;
+        const max = Math.max(0, track.scrollWidth - track.clientWidth);
+        const atStart = track.scrollLeft <= 4;
+        const atEnd = track.scrollLeft >= max - 4;
+        const noScroll = max <= 4;
+        panel.querySelectorAll(".rec-nav.prev").forEach((node) => { node.hidden = atStart; });
+        panel.querySelectorAll(".rec-nav.next").forEach((node) => { node.hidden = atEnd; });
+        wrap.classList.toggle("has-prev", !atStart);
+        wrap.classList.toggle("has-next", !atEnd);
+        const head = panel.querySelector(".rec-head-ctrl");
+        if (head) head.style.visibility = noScroll ? "hidden" : "";
+        const cards = track.children;
+        const counter = panel.querySelector(".rec-counter");
+        if (counter && cards.length) {
+          const step = cards.length > 1 ? cards[1].offsetLeft - cards[0].offsetLeft : cards[0].offsetWidth;
+          const first = Math.min(cards.length - 1, Math.round(track.scrollLeft / Math.max(1, step)));
+          const visible = Math.max(1, Math.floor((track.clientWidth + 10) / Math.max(1, step)));
+          const last = atEnd ? cards.length : Math.min(cards.length, first + visible);
+          counter.textContent = `${first + 1}–${last} z ${cards.length}`;
+        }
       }
 
       function renderRecommendations(users) {
@@ -2767,7 +2976,9 @@
           <div class="rec-panel" style="--rec-color:${userColor(user)}">
             <div class="rec-panel-head">
               <span>Dla: ${esc(user)}</span>
-              <span class="hint">${(recommendations[user] || []).length} propozycji · przewiń poziomo lub użyj strzałek</span>
+              <span class="rec-head-ctrl">
+                <span class="rec-counter"></span>
+              </span>
             </div>
             <div class="rec-track-wrap">
               <button type="button" class="rec-nav prev" data-rec-nav="-1" data-rec-target="rec-track-${index}" aria-label="Wcześniejsze propozycje" hidden>‹</button>
@@ -2879,12 +3090,25 @@
       function renderFloatingTeam() {
         const users = selectedUsers();
         const countElement = document.getElementById("floating-team-count");
-        if (countElement) countElement.textContent = `(${users.length}/${participants.length})`;
+        if (countElement) countElement.textContent = `${users.length}/${participants.length}`;
+        const initials = (user) => Array.from(String(user)).slice(0, 2).join("").toUpperCase();
+        const avatar = (user, on) => `<span class="ft-avatar ${on ? "" : "off"}" style="--ft-color:${userColor(user)}" title="${esc(user)}${on ? "" : " (wyłączony)"}">${esc(initials(user))}</span>`;
+        const avatarsElement = document.getElementById("floating-team-avatars");
+        if (avatarsElement) avatarsElement.innerHTML = participants.slice(0, 5).map((user) => avatar(user, state.selected.has(user))).join("")
+          + (participants.length > 5 ? `<span class="ft-avatar off">+${participants.length - 5}</span>` : "");
+        const signature = Array.from(state.selected).sort().join("|");
+        const pill = document.getElementById("floating-team-toggle");
+        if (pill && state.ftSignature != null && state.ftSignature !== signature) {
+          pill.classList.remove("pulse");
+          void pill.offsetWidth;
+          pill.classList.add("pulse");
+        }
+        state.ftSignature = signature;
         const usersElement = document.getElementById("floating-team-users");
         if (!usersElement) return;
         usersElement.innerHTML = participants.map((user) => `
           <button type="button" class="floating-team-user ${state.selected.has(user) ? "active" : ""}" data-ft-user="${esc(user)}">
-            <span style="color:${userColor(user)};font-weight:600">${esc(user)}</span>
+            <span class="ft-name" style="color:${userColor(user)}">${avatar(user, state.selected.has(user))}${esc(user)}</span>
             <span class="ft-check">${state.selected.has(user) ? "✓" : ""}</span>
           </button>
         `).join("");
@@ -3253,6 +3477,27 @@
 
 
       // ---------------------------------------------------------------- Wy vs Społeczność
+      // Tooltip positioner for the release chart: anchored to the hovered column (not the cursor), opening
+      // towards the middle of the chart so it never jumps around or runs off the edge.
+      Chart.Tooltip.positioners.releaseSide = function (items) {
+        if (!items.length) return false;
+        const { chartArea } = this.chart;
+        const element = items[0].element;
+        const leftHalf = element.x < (chartArea.left + chartArea.right) / 2;
+        return {
+          x: element.x + (leftHalf ? 30 : -30),
+          y: chartArea.top + 8,
+          xAlign: leftHalf ? "left" : "right",
+          yAlign: "top",
+        };
+      };
+
+      // Tooltip positioner for the crowd chart: fixed column right of the plot, vertically on the hovered row.
+      Chart.Tooltip.positioners.crowdRight = function (items) {
+        if (!items.length) return false;
+        return { x: this.chart.chartArea.right + 48, y: items[0].element.y };
+      };
+
       function computeCrowdRows(stats, users) {
         const rows = [];
         (stats.items || []).forEach((item) => {
@@ -3329,18 +3574,12 @@
           return text.length > 36 ? `${text.slice(0, 35)}…` : text;
         });
         const point = (label, color, values, radius, style, order) => ({
-          type: "line", label, data: values, order,
+          type: "line", indexAxis: "y", label, data: values, order,
           showLine: false, borderWidth: 2, borderColor: color,
           pointStyle: style, pointRadius: radius, pointHoverRadius: radius + 3, pointHitRadius: 16,
           pointBackgroundColor: color, pointBorderColor: "#111113", pointBorderWidth: 1.5,
         });
         const datasets = [
-          {
-            type: "bar", label: "Różnica", order: 9,
-            data: rows.map((row) => [Math.min(row.team, row.community), Math.max(row.team, row.community)]),
-            backgroundColor: rows.map((row) => (row.diff >= 0 ? "rgba(52,211,153,0.55)" : "rgba(248,113,113,0.55)")),
-            borderWidth: 0, borderRadius: 4, barThickness: 8, grouped: false,
-          },
           point("Społeczność", COLOR_COMM, rows.map((row) => row.community), 7, "rectRot", 5),
         ];
         if (showCritics) datasets.push(point("Krytycy", COLOR_CRIT, rows.map((row) => row.critics), 5, "triangle", 4));
@@ -3351,19 +3590,40 @@
 
         const allValues = rows.flatMap((row) => [row.minValue, row.maxValue]);
         const axisMin = Math.max(1, Math.floor(Math.min(...allValues)) - 1);
-        const diffLabels = {
-          id: "crowdDiffLabels",
-          afterDatasetsDraw(chart) {
+        // Wide screens reserve a right-hand gutter: vote counts live there at rest and the tooltip
+        // always opens in the same place (on the right), never jumping left/right with the cursor.
+        const wide = box.clientWidth >= 820;
+        const gutterX = 56;
+        const rowBars = {
+          id: "crowdRowBars",
+          beforeDatasetsDraw(chart) {
             const { ctx, scales } = chart;
-            const meta = chart.getDatasetMeta(0);
             ctx.save();
-            ctx.font = "700 12px -apple-system, 'Segoe UI', sans-serif";
+            rows.forEach((row, index) => {
+              const y = scales.y.getPixelForValue(index);
+              const x1 = scales.x.getPixelForValue(Math.min(row.team, row.community));
+              const x2 = scales.x.getPixelForValue(Math.max(row.team, row.community));
+              ctx.fillStyle = row.diff >= 0 ? "rgba(52,211,153,0.55)" : "rgba(248,113,113,0.55)";
+              ctx.beginPath();
+              ctx.roundRect(x1, y - 4, Math.max(2, x2 - x1), 8, 4);
+              ctx.fill();
+            });
+            ctx.restore();
+          },
+          afterDatasetsDraw(chart) {
+            const { ctx, scales, chartArea } = chart;
+            ctx.save();
             ctx.textBaseline = "middle";
             rows.forEach((row, index) => {
-              const element = meta.data[index];
-              if (!element) return;
+              const y = scales.y.getPixelForValue(index);
+              ctx.font = "700 12px -apple-system, 'Segoe UI', sans-serif";
               ctx.fillStyle = row.diff >= 0 ? "#34d399" : "#f87171";
-              ctx.fillText(`${row.diff > 0 ? "+" : ""}${row.diff.toFixed(1)}`, scales.x.getPixelForValue(row.maxValue) + 14, element.y);
+              ctx.fillText(`${row.diff > 0 ? "+" : ""}${row.diff.toFixed(1)}`, scales.x.getPixelForValue(row.maxValue) + 14, y);
+              if (wide && row.votes) {
+                ctx.font = "11px -apple-system, 'Segoe UI', sans-serif";
+                ctx.fillStyle = "#71717a";
+                ctx.fillText(`${row.votes.toLocaleString("pl")} ocen`, chartArea.right + gutterX, y);
+              }
             });
             ctx.restore();
           },
@@ -3371,13 +3631,13 @@
         charts.crowd = new Chart(document.getElementById("crowd-chart"), {
           type: "bar",
           data: { labels, datasets },
-          plugins: [diffLabels],
+          plugins: [rowBars],
           options: {
             indexAxis: "y",
             responsive: true,
             maintainAspectRatio: false,
-            layout: { padding: { right: 38 } },
-            interaction: { mode: "index", axis: "y", intersect: false },
+            layout: { padding: { right: wide ? 230 : 38 } },
+            interaction: { mode: "nearest", intersect: true },
             scales: {
               x: { min: axisMin, max: 10.5, ticks: { stepSize: 1 }, title: { display: true, text: "Ocena" } },
               y: { ticks: { autoSkip: false, font: { size: 12, weight: "600" } }, grid: { display: false } },
@@ -3385,6 +3645,8 @@
             plugins: {
               legend: { display: false },
               tooltip: {
+                ...(wide ? { position: "crowdRight", xAlign: "left", yAlign: "center" } : {}),
+                filter: (item) => item.raw != null,
                 callbacks: {
                   title: (context) => {
                     const row = rows[context[0].dataIndex];
@@ -3393,10 +3655,12 @@
                   label: (context) => {
                     const row = rows[context.dataIndex];
                     if (!row) return null;
-                    if (context.dataset.type === "bar") return `Różnica vs Społeczność: ${row.diff > 0 ? "+" : ""}${row.diff.toFixed(2)}`;
-                    if (context.raw == null) return null;
                     const extra = context.dataset.label === "Społeczność" && row.votes ? ` (${row.votes.toLocaleString("pl")} ocen)` : "";
                     return `${context.dataset.label}: ${fmtRate(context.raw, 2)}${extra}`;
+                  },
+                  afterLabel: (context) => {
+                    const row = rows[context.dataIndex];
+                    return row ? `${users.length >= 2 ? "Ekipa" : users[0]} vs Społeczność: ${row.diff > 0 ? "+" : ""}${row.diff.toFixed(2)}` : "";
                   },
                 },
               },
@@ -3579,9 +3843,16 @@
           bucket.avg = avgOrNull(rated.map((entry) => entry.avg));
           bucket.solid = bucket.ratedCount >= 3;
           bucket.byUser = {};
+          bucket.byUserN = {};
           users.forEach((user) => {
-            bucket.byUser[user] = avgOrNull(bucket.items.map((item) => userItemRate(item, user)).filter((rate) => rate != null));
+            const rates = bucket.items.map((item) => userItemRate(item, user)).filter((rate) => rate != null);
+            bucket.byUser[user] = avgOrNull(rates);
+            bucket.byUserN[user] = rates.length;
           });
+          const ranked = users.filter((user) => bucket.byUser[user] != null).sort((a, b) => bucket.byUser[b] - bucket.byUser[a]);
+          bucket.hiUser = ranked.length >= 2 ? ranked[0] : null;
+          bucket.loUser = ranked.length >= 2 ? ranked[ranked.length - 1] : null;
+          bucket.spread = ranked.length >= 2 ? bucket.byUser[ranked[0]] - bucket.byUser[ranked[ranked.length - 1]] : null;
           bucket.top = rated.sort((a, b) => (b.avg - a.avg) || String(a.item.title).localeCompare(String(b.item.title), "pl")).slice(0, 3);
         });
 
@@ -3642,11 +3913,18 @@
         document.querySelectorAll("#year-bin-group [data-year-bin]").forEach((button) => {
           button.classList.toggle("active", button.dataset.yearBin === state.yearBin);
         });
-        const canShowUsers = users.length >= 2 && users.length <= 4;
-        const usersToggle = document.getElementById("release-users-toggle");
-        if (usersToggle) {
-          usersToggle.style.display = canShowUsers ? "" : "none";
-          usersToggle.classList.toggle("active", state.releaseUsers && canShowUsers);
+        const canShowUsers = users.length >= 2;
+        const view = canShowUsers && state.releaseView !== "team" ? "people" : "team";
+        document.querySelectorAll("#release-view-group [data-release-view]").forEach((button) => {
+          button.classList.toggle("active", button.dataset.releaseView === view);
+        });
+        const viewGroup = document.getElementById("release-view-group");
+        if (viewGroup) viewGroup.style.display = canShowUsers ? "" : "none";
+        const releaseNote = document.getElementById("release-note");
+        if (releaseNote) {
+          releaseNote.textContent = view === "people"
+            ? `jasne słupki: liczba tytułów · kropki: średnia ocena każdej osoby · kreska: różnica gustów${users.length === 2 ? " (kolor = kto ocenia wyżej)" : " (od najniższej do najwyższej średniej)"} · kliknij przedział, aby zobaczyć tytuły`
+            : "słupki: liczba tytułów · linia: średnia ocena ekipy · zielony słupek: najwyżej oceniany przedział · pusty punkt: mniej niż 3 oceny · kliknij słupek, aby zobaczyć tytuły";
         }
         destroyChart("release");
         const insights = document.getElementById("release-insights");
@@ -3661,48 +3939,67 @@
         if (hint) hint.textContent = `${data.minYear}–${data.maxYear} · ${data.total} ${pluralPl(data.total, "tytuł", "tytuły", "tytułów")} · słupki co ${data.bin === 1 ? "rok" : `${data.bin} lat`}`;
 
         const buckets = data.buckets;
-        const showUsers = state.releaseUsers && canShowUsers;
+        const people = view === "people";
         const best = buckets.filter((bucket) => bucket.solid && bucket.avg != null).sort((a, b) => b.avg - a.avg)[0] || null;
-        const barColor = (bucket) => (bucket === best ? "rgba(52,211,153,0.72)" : "rgba(167,139,250,0.7)");
-        const barBorder = (bucket) => (bucket.label === state.releaseFocus ? "#e4e4e7" : (bucket === best ? "#34d399" : "#a78bfa"));
+        const focusLabel = state.releaseFocus;
+        const barColor = (bucket) => {
+          if (bucket === best) return people ? "rgba(52,211,153,0.34)" : "rgba(52,211,153,0.72)";
+          return people ? "rgba(167,139,250,0.3)" : "rgba(167,139,250,0.7)";
+        };
+        const barBorder = (bucket) => (bucket.label === focusLabel ? "#e4e4e7" : (bucket === best ? "#34d399" : "#a78bfa"));
         const hollow = (color, bucket) => (bucket.solid ? color : "#111113");
         const lineBase = { type: "line", yAxisID: "y1", tension: 0.25, spanGaps: true };
-        const datasets = [
-          {
-            type: "bar", label: "Liczba tytułów", yAxisID: "y", order: 2,
-            data: buckets.map((bucket) => bucket.count),
-            backgroundColor: buckets.map(barColor), borderColor: buckets.map(barBorder),
-            borderWidth: buckets.map((bucket) => (bucket.label === state.releaseFocus ? 2 : 1)), borderRadius: 4,
-          },
-          {
+        const countDataset = {
+          type: "bar", label: "Liczba tytułów", yAxisID: "y", order: 3,
+          data: buckets.map((bucket) => bucket.count),
+          backgroundColor: buckets.map(barColor), borderColor: buckets.map(barBorder),
+          borderWidth: buckets.map((bucket) => (bucket.label === focusLabel ? 2 : 1)), borderRadius: 4,
+        };
+        const datasets = [countDataset];
+        const spreadColor = (bucket) => {
+          if (users.length !== 2 || !bucket.hiUser) return "rgba(212,212,216,0.55)";
+          return hexToRgba(userColor(bucket.hiUser), 0.75);
+        };
+        if (people) {
+          datasets.push({
+            type: "bar", label: "Różnica gustów", yAxisID: "y1", order: 2, grouped: false,
+            data: buckets.map((bucket) => (bucket.spread != null ? [bucket.byUser[bucket.loUser], bucket.byUser[bucket.hiUser]] : null)),
+            backgroundColor: buckets.map(spreadColor), borderWidth: 0, borderRadius: 5, barThickness: 10,
+          });
+          users.forEach((user) => {
+            datasets.push({
+              ...lineBase, label: user, order: 1, showLine: false,
+              data: buckets.map((bucket) => bucket.byUser[user]),
+              borderColor: userColor(user), backgroundColor: userColor(user),
+              pointBackgroundColor: userColor(user), pointBorderColor: "#111113", pointBorderWidth: 1.5,
+              pointRadius: 6, pointHoverRadius: 6,
+            });
+          });
+        } else {
+          datasets.push({
             ...lineBase, label: "Średnia ekipy", order: 1,
             data: buckets.map((bucket) => bucket.avg),
             borderColor: "#f59e0b", borderWidth: 2.5,
             pointBackgroundColor: buckets.map((bucket) => hollow("#f59e0b", bucket)),
             pointBorderColor: "#f59e0b", pointBorderWidth: 2,
-            pointRadius: buckets.map((bucket) => (bucket.solid ? 5 : 3.5)), pointHoverRadius: 7,
-          },
-        ];
-        if (showUsers) {
-          users.forEach((user) => {
-            datasets.push({
-              ...lineBase, label: user, order: 0,
-              data: buckets.map((bucket) => bucket.byUser[user]),
-              borderColor: userColor(user), backgroundColor: userColor(user),
-              borderWidth: 1.5, borderDash: [4, 3], pointRadius: 2.5,
-            });
+            pointRadius: buckets.map((bucket) => (bucket.solid ? 5 : 3.5)), pointHoverRadius: buckets.map((bucket) => (bucket.solid ? 5 : 3.5)),
           });
         }
-        const lineValues = datasets.slice(1).flatMap((dataset) => dataset.data).filter((value) => value != null);
+        const lineValues = people
+          ? buckets.flatMap((bucket) => users.map((user) => bucket.byUser[user])).filter((value) => value != null)
+          : buckets.map((bucket) => bucket.avg).filter((value) => value != null);
         const y1Min = lineValues.length ? Math.max(1, Math.floor(Math.min(...lineValues)) - 1) : 1;
+        const comparable = (bucket) => bucket.spread != null && bucket.byUserN[bucket.hiUser] >= 4 && bucket.byUserN[bucket.loUser] >= 4;
+        const spreadTop = people
+          ? buckets.filter(comparable).sort((a, b) => b.spread - a.spread)[0] || null
+          : null;
         const countLabels = {
           id: "releaseCountLabels",
           afterDatasetsDraw(chart) {
             const meta = chart.getDatasetMeta(0);
-            const { ctx } = chart;
+            const { ctx, scales } = chart;
             ctx.save();
             ctx.font = "600 11px -apple-system, 'Segoe UI', sans-serif";
-            ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
             ctx.textAlign = "center";
             ctx.textBaseline = "bottom";
             buckets.forEach((bucket, index) => {
@@ -3712,6 +4009,18 @@
               ctx.fillStyle = tall ? "rgba(255, 255, 255, 0.88)" : "#a1a1aa";
               ctx.fillText(String(bucket.count), element.x, tall ? element.base - 5 : element.y - 3);
             });
+            if (people) {
+              buckets.forEach((bucket, index) => {
+                const element = meta.data[index];
+                if (!element || bucket.spread == null || bucket.spread < 0.5) return;
+                const top = scales.y1.getPixelForValue(bucket.byUser[bucket.hiUser]);
+                const strong = bucket === spreadTop;
+                ctx.font = `${strong ? 800 : 600} ${strong ? 13 : 11}px -apple-system, 'Segoe UI', sans-serif`;
+                ctx.fillStyle = strong ? "#fbbf24" : "#d4d4d8";
+                ctx.textBaseline = "bottom";
+                ctx.fillText(`Δ ${bucket.spread.toFixed(1)}`, element.x, top - 10);
+              });
+            }
             ctx.restore();
           },
         };
@@ -3734,23 +4043,30 @@
               setTimeout(() => renderReleaseYears(stats, users), 0);
             },
             plugins: {
-              legend: { display: true, position: "bottom", labels: { boxWidth: 12, filter: (item) => item.datasetIndex < 2 || showUsers } },
+              legend: { display: true, position: "bottom", labels: { boxWidth: 12, filter: (item) => !(people && item.datasetIndex === 1) } },
               tooltip: {
+                position: "releaseSide",
+                filter: (item) => item.raw != null && !(people && item.datasetIndex === 1),
                 callbacks: {
                   title: (context) => `Premiery: ${buckets[context[0].dataIndex]?.label}`,
                   label: (context) => {
                     const bucket = buckets[context.dataIndex] || {};
                     if (context.dataset.type === "bar") return `${bucket.count} ${pluralPl(bucket.count, "tytuł", "tytuły", "tytułów")}`;
                     if (context.raw == null) return null;
-                    const suffix = context.dataset.label === "Średnia ekipy" ? ` (z ${bucket.ratedCount} ocenionych)` : "";
-                    return `${context.dataset.label}: ${fmtRate(context.raw, 2)}${suffix}`;
+                    if (!people) return `${context.dataset.label}: ${fmtRate(context.raw, 2)} (z ${bucket.ratedCount} ocenionych)`;
+                    return `${context.dataset.label}: ${fmtRate(context.raw, 2)} (${bucket.byUserN[context.dataset.label] || 0} ocen)`;
                   },
                   afterBody: (context) => {
                     const bucket = buckets[context[0].dataIndex];
-                    if (!bucket || !bucket.top.length) return [];
-                    return ["", "Najwyżej oceniane:"].concat(bucket.top.map((entry) =>
-                      `• ${String(entry.item.title).slice(0, 34)} (${fmtRate(entry.avg, 1)})`
-                    ));
+                    if (!bucket) return [];
+                    const lines = [];
+                    if (people && bucket.spread != null) {
+                      lines.push("", `Różnica gustów: ${bucket.spread.toFixed(2)}${users.length === 2 ? ` (wyżej: ${bucket.hiUser})` : ` (${bucket.hiUser} vs ${bucket.loUser})`}`);
+                    }
+                    if (bucket.top.length) {
+                      lines.push("", "Najwyżej oceniane:", ...bucket.top.map((entry) => `• ${String(entry.item.title).slice(0, 34)} (${fmtRate(entry.avg, 1)})`));
+                    }
+                    return lines;
                   },
                 },
               },
@@ -3759,8 +4075,8 @@
               x: { grid: { display: false }, ticks: { autoSkip: true, maxRotation: 50 } },
               y: { beginAtZero: true, grace: "12%", ticks: { precision: 0 }, title: { display: true, text: "Liczba tytułów" } },
               y1: {
-                position: "right", min: y1Min, max: 10, ticks: { stepSize: 1 },
-                grid: { drawOnChartArea: false }, title: { display: true, text: "Średnia ocena" },
+                position: "right", min: y1Min, max: people ? 10.5 : 10, ticks: { stepSize: 1, callback: (value) => (value > 10 ? "" : value) },
+                grid: { drawOnChartArea: false }, title: { display: true, text: people ? "Średnia ocena osoby" : "Średnia ocena" },
               },
             },
           },
@@ -3772,6 +4088,16 @@
           cards.push(`<div class="stat-pill"><strong>Najwyżej oceniany przedział: ${esc(best.label)}</strong>śr. ${fmtRate(best.avg, 2)} · ${best.ratedCount} ${pluralPl(best.ratedCount, "ocenony tytuł", "ocenione tytuły", "ocenionych tytułów")}</div>`);
         } else if (data.bestDecade) {
           cards.push(`<div class="stat-pill"><strong>Najwyżej oceniacie: ${releaseDecadeLabel(data.bestDecade.start)}</strong>śr. ${fmtRate(data.bestDecade.avg, 2)} · ${data.bestDecade.ratedCount} ${pluralPl(data.bestDecade.ratedCount, "ocenony tytuł", "ocenione tytuły", "ocenionych tytułów")}</div>`);
+        }
+        if (people) {
+          const comparableBuckets = buckets.filter(comparable);
+          const who = (bucket) => (users.length === 2
+            ? `${esc(bucket.hiUser)} ${fmtRate(bucket.byUser[bucket.hiUser], 1)} vs ${esc(bucket.loUser)} ${fmtRate(bucket.byUser[bucket.loUser], 1)}`
+            : `${esc(bucket.hiUser)} ${fmtRate(bucket.byUser[bucket.hiUser], 1)} · ${esc(bucket.loUser)} ${fmtRate(bucket.byUser[bucket.loUser], 1)}`);
+          const widest = comparableBuckets.slice().sort((a, b) => b.spread - a.spread)[0];
+          const closest = comparableBuckets.length >= 2 ? comparableBuckets.slice().sort((a, b) => a.spread - b.spread)[0] : null;
+          if (widest && widest.spread >= 0.3) cards.unshift(`<div class="stat-pill"><strong>⚡ Największa różnica gustów: ${esc(widest.label)}</strong>${who(widest)} · Δ ${widest.spread.toFixed(1)}</div>`);
+          if (closest && closest !== widest) cards.unshift(`<div class="stat-pill"><strong>🤝 Najzgodniej oceniacie: ${esc(closest.label)}</strong>${who(closest)} · Δ ${closest.spread.toFixed(1)}</div>`);
         }
         const recentPct = Math.round((data.recent / data.total) * 100);
         cards.push(`<div class="stat-pill"><strong>Ostatnie 10 lat</strong>${recentPct}% wspólnych tytułów (${data.recent} z ${data.total}) ma premierę po ${data.generatedYear - 10}</div>`);
@@ -4239,8 +4565,10 @@
         if (state.releaseCtx) renderReleaseYears(state.releaseCtx.stats, state.releaseCtx.users);
       });
 
-      document.getElementById("release-users-toggle").addEventListener("click", () => {
-        state.releaseUsers = !state.releaseUsers;
+      document.getElementById("release-view-group").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-release-view]");
+        if (!button) return;
+        state.releaseView = button.dataset.releaseView;
         if (state.releaseCtx) renderReleaseYears(state.releaseCtx.stats, state.releaseCtx.users);
       });
       document.getElementById("release-section").addEventListener("click", (event) => {
@@ -4333,9 +4661,22 @@
         const yearHead = event.target.closest("[data-heat-year]");
         if (yearHead) { toggleHistoryFocus("year", yearHead.dataset.heatYear); return; }
         if (event.target.closest("[data-history-clear]")) { state.historyFocus = null; rerenderHistoryParts(); return; }
+        const modeButton = event.target.closest("[data-history-mode]");
+        if (modeButton) {
+          state.historyMode = modeButton.dataset.historyMode;
+          state.historyFocus = null;
+          if (state.historyCtx) renderHistory(state.historyCtx.stats, state.historyCtx.users);
+          return;
+        }
+        if (event.target.closest("[data-history-more]")) {
+          state.historyAll = !state.historyAll;
+          if (state.historyCtx && state.historyHistory) renderHistoryList(state.historyHistory, state.historyCtx.users);
+          return;
+        }
         const periodButton = event.target.closest("[data-history-period]");
         if (periodButton) {
           state.historyPeriod = periodButton.dataset.historyPeriod;
+          state.historyAll = false;
           if (state.historyCtx && state.historyHistory) renderHistoryList(state.historyHistory, state.historyCtx.users);
           return;
         }
