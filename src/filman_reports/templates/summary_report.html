@@ -438,31 +438,42 @@
     }
 
     /* Wasza historia */
-    .heat-table { border-collapse: separate; border-spacing: 3px; table-layout: fixed; width: 100%; font-size: 11px; }
-    .heat-table th, .heat-table td { padding: 0; border: none; text-align: center; background: none; cursor: default; }
-    .heat-table tr:hover td { background: none; }
-    .heat-table thead th {
-      color: var(--dim); font-weight: 600; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em;
-      padding-bottom: 2px;
+    .cal-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .cal-nav .btn:disabled { opacity: 0.3; cursor: default; }
+    .cal-year {
+      background: none; border: 1px solid transparent; border-radius: 6px; color: var(--text);
+      font: inherit; font-size: 20px; font-weight: 700; padding: 0 10px; cursor: pointer;
     }
-    .heat-table th.heat-year { width: 54px; text-align: right; padding-right: 8px; color: var(--muted); font-size: 12px; cursor: pointer; }
-    .heat-table th.heat-year:hover, .heat-table th.heat-year.selected { color: var(--accent); }
-    .heat-cell { height: 30px; border-radius: 5px; color: #fff; font-weight: 700; font-size: 12px; vertical-align: middle; font-variant-numeric: tabular-nums; cursor: pointer; }
-    .heat-cell.split { padding: 0; background: none; overflow: hidden; }
-    .heat-strips { display: flex; flex-direction: column; gap: 2px; height: 100%; }
-    .heat-strip { flex: 1; border-radius: 3px; display: flex; align-items: center; justify-content: center; font-size: 10px; line-height: 1; font-weight: 700; color: #fff; }
-    .heat-legend-user { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; }
-    .heat-legend-user i { width: 10px; height: 10px; border-radius: 50%; }
+    .cal-year:hover, .cal-year.selected { border-color: var(--accent); }
+    .cal-total { margin-left: auto; font-size: 12px; color: var(--dim); }
+    .cal-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .cal-month {
+      position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 92px;
+      padding: 10px 52px 10px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-2);
+      color: var(--text); font: inherit; text-align: left; cursor: pointer;
+    }
+    .cal-month:hover { border-color: var(--accent); }
+    .cal-month.selected { outline: 2px solid var(--amber); }
+    .cal-month.empty-month { cursor: default; color: var(--dim); background: transparent; }
+    .cal-month.empty-month:hover { border-color: var(--border); }
+    .cal-name { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .cal-count { font-size: 12px; }
+    .cal-count b { font-size: 20px; }
+    .cal-avg, .cal-none { font-size: 11px; color: var(--muted); }
+    .cal-users { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; font-weight: 700; }
+    .cal-poster { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 38px; height: 56px; object-fit: cover; border-radius: 4px; }
+    .cal-legend { margin-top: 8px; font-size: 10px; color: var(--dim); text-align: right; }
+    .cal-legend-user { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; }
+    .cal-legend-user i { width: 8px; height: 8px; border-radius: 50%; }
+    @media (max-width: 720px) {
+      .cal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .cal-total { width: 100%; margin-left: 0; }
+      .cal-nav { flex-wrap: wrap; }
+    }
     .history-mode-controls { align-items: flex-start; }
     .history-mode-note { flex: 1 1 320px; line-height: 1.5; }
     .history-more { margin-top: 8px; align-self: flex-start; }
     .dossier-date { color: var(--dim); font-size: 10px; margin-left: 4px; }
-    .heat-cell.empty { cursor: default; }
-    .heat-cell:not(.empty):hover { outline: 1px solid var(--text); }
-    .heat-cell.selected { outline: 2px solid var(--amber); }
-    .heat-table td.heat-total { width: 52px; color: var(--muted); font-size: 12px; }
-    .heat-legend { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 6px; font-size: 10px; color: var(--dim); }
-    .heat-legend i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; }
     .history-focus { margin-top: 14px; border: 1px solid var(--accent); border-radius: 10px; background: var(--surface-2); padding: 12px 14px; }
     .history-focus-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13px; }
     .history-focus-head strong { font-size: 14px; }
@@ -476,7 +487,6 @@
       align-items: center; gap: 12px; padding: 9px 12px;
     }
     .period-label { font-weight: 700; font-size: 13px; }
-    .period-label small { display: block; font-weight: 400; color: var(--dim); font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
     .period-bar { display: flex; align-items: center; gap: 8px; }
     .period-bar > div { height: 8px; border-radius: 999px; background: linear-gradient(90deg, #b45309, var(--amber)); min-width: 4px; }
     .period-bar span { font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -890,7 +900,7 @@
         </div>
         <span class="hint history-mode-note" id="history-mode-note"></span>
       </div>
-      <div id="history-heatmap"></div>
+      <div id="history-calendar"></div>
       <div class="stat-pills" id="history-highlights"></div>
       <div id="history-focus"></div>
       <div class="history-list-wrap">
@@ -899,6 +909,11 @@
             <button class="btn" data-history-period="month">Miesiące</button>
             <button class="btn" data-history-period="quarter">Kwartały</button>
             <button class="btn" data-history-period="year">Lata</button>
+          </div>
+          <div class="filter-group" id="history-sort-group">
+            <button class="btn" data-history-sort="date">Najnowsze</button>
+            <button class="btn" data-history-sort="count">Najwięcej tytułów</button>
+            <button class="btn" data-history-sort="rating" title="Okresy z mniej niż 3 ocenami trafiają na koniec">Najwyższa średnia</button>
           </div>
           <span class="hint" id="history-summary">kliknij okres, aby zobaczyć tytuły</span>
         </div>
@@ -1330,6 +1345,8 @@
         nicheThreshold: 5000,
         nicheCtx: null,
         historyPeriod: "quarter",
+        historySort: "date",
+        historyYear: null,
         historyMode: "auto",
         historyAll: false,
         historyFocus: null,
@@ -2184,13 +2201,9 @@
       }
 
       function historyPeriodLabel(key, type) {
-        if (type === "year") return { title: key, sub: "" };
-        if (type === "month") return { title: historyMonthLabel(key), sub: "" };
-        const quarter = Number(key.slice(6));
-        return {
-          title: `${key.slice(0, 4)} Q${quarter}`,
-          sub: `${PL_MONTHS[(quarter - 1) * 3]}–${PL_MONTHS[(quarter - 1) * 3 + 2]}`,
-        };
+        if (type === "year") return { title: key };
+        if (type === "month") return { title: historyMonthLabel(key) };
+        return { title: `${key.slice(0, 4)} Q${Number(key.slice(6))}` };
       }
 
       function historyDayNumber(date) {
@@ -2403,12 +2416,13 @@
           if (c.none) parts.push(`${c.none} bez dat`);
           note.innerHTML = parts.join(" · ") + `<br><span style="color:var(--dim)">Na osi czasu są tylko tytuły obejrzane w odstępie do ${TOGETHER_DAYS} dni. Pozostałe są w sekcji „Poza wspólną osią” pod listą.</span>`;
         } else {
-          note.innerHTML = `Każda osoba na swojej dacie seansu — pasek w kolorze osoby to jej seanse w miesiącu. <span style="color:var(--dim)">Tytuły obejrzane razem (${c.together}) liczą się u każdej z osób.</span>`;
+          note.innerHTML = `Każda osoba na swojej dacie seansu — liczba w kolorze osoby to jej seanse w miesiącu. <span style="color:var(--dim)">Tytuły obejrzane razem (${c.together}) liczą się u każdej z osób.</span>`;
         }
       }
 
-      function renderHistoryHeatmap(history, users) {
-        const container = document.getElementById("history-heatmap");
+      // One year at a time: twelve month tiles, like a calendar without days.
+      function renderHistoryCalendar(history, users) {
+        const container = document.getElementById("history-calendar");
         if (!history.dated.length) {
           container.innerHTML = `<div class="empty">${history.mode === "together"
             ? "Brak tytułów obejrzanych razem w odstępie do 7 dni. Przełącz na „Każdy osobno”, aby zobaczyć seanse każdej osoby."
@@ -2417,55 +2431,54 @@
         }
         const separate = history.mode === "separate" && users.length >= 2;
         const userCount = (entries, user) => entries.filter((entry) => entry.users.includes(user)).length;
-        let maxCount = 1;
-        history.months.forEach((entries) => {
-          if (separate) users.forEach((user) => { maxCount = Math.max(maxCount, userCount(entries, user)); });
-          else maxCount = Math.max(maxCount, entries.length);
-        });
+        const years = Array.from(history.years.keys()).sort();
+        if (!years.includes(state.historyYear)) state.historyYear = years[years.length - 1];
+        const year = state.historyYear;
+        const position = years.indexOf(year);
+        // Scaled against the busiest month of the whole history, so years stay comparable.
+        const maxCount = Math.max(1, ...Array.from(history.months.values()).map((entries) => historyUniqueItems(entries).length));
         const focus = state.historyFocus;
-        const cellHeight = separate ? Math.max(30, users.length * 15) : 30;
-        const rows = [];
-        for (let year = history.firstYear; year <= history.lastYear; year++) {
-          const cells = PL_MONTHS.map((_, index) => {
-            const key = `${year}-${String(index + 1).padStart(2, "0")}`;
-            const entries = history.months.get(key) || [];
-            const selected = focus && ((focus.type === "month" && focus.key === key) || (focus.type === "year" && focus.key === String(year)));
-            if (!entries.length) return `<td class="heat-cell empty" style="background:rgba(255,255,255,0.03)"></td>`;
-            const items = historyUniqueItems(entries);
-            const stat = historyAvg(entries, users);
-            const best = items.map((item) => ({ item, rate: chapterRate(item, users) })).filter((entry) => entry.rate != null)
-              .sort((a, b) => b.rate - a.rate)[0];
-            let tip = `${historyMonthLabel(key)}: ${items.length} ${pluralPl(items.length, "tytuł", "tytuły", "tytułów")}`;
-            if (separate) tip += ` (${users.map((user) => `${user}: ${userCount(entries, user)}`).join(", ")})`;
-            tip += (stat ? ` · śr. ${fmtRate(stat.avg, 2)}` : "") + (best ? ` · hit: ${best.item.title}` : "");
-            if (separate) {
-              const strips = users.map((user) => {
-                const count = userCount(entries, user);
-                if (!count) return `<span class="heat-strip" style="background:rgba(255,255,255,0.04)"></span>`;
-                const pct = Math.round(28 + 62 * Math.sqrt(count / maxCount));
-                return `<span class="heat-strip" style="background:color-mix(in srgb, ${userColor(user)} ${pct}%, #101012)">${users.length <= 3 ? count : ""}</span>`;
-              }).join("");
-              return `<td class="heat-cell split ${selected ? "selected" : ""}" data-heat-month="${key}" title="${esc(tip)}" style="height:${cellHeight}px"><div class="heat-strips">${strips}</div></td>`;
-            }
-            const alpha = 0.2 + 0.7 * Math.sqrt(entries.length / maxCount);
-            return `<td class="heat-cell ${selected ? "selected" : ""}" data-heat-month="${key}" title="${esc(tip)}" style="background:rgba(56,189,248,${alpha.toFixed(2)})">${entries.length}</td>`;
-          }).join("");
-          const yearEntries = history.years.get(String(year)) || [];
-          const yearSelected = focus && focus.type === "year" && focus.key === String(year);
-          const total = separate
-            ? (yearEntries.length ? users.map((user) => `<span style="color:${userColor(user)}">${userCount(yearEntries, user)}</span>`).join(" ") : "")
-            : (yearEntries.length || "");
-          rows.push(`<tr><th class="heat-year ${yearSelected ? "selected" : ""}" data-heat-year="${year}" title="Pokaż tytuły z roku ${year}">${year}</th>${cells}<td class="heat-total">${total}</td></tr>`);
-        }
+        const tiles = PL_MONTHS_FULL.map((name, index) => {
+          const key = `${year}-${String(index + 1).padStart(2, "0")}`;
+          const entries = history.months.get(key) || [];
+          if (!entries.length) return `<div class="cal-month empty-month"><span class="cal-name">${name}</span><span class="cal-none">—</span></div>`;
+          const items = historyUniqueItems(entries);
+          const stat = historyAvg(entries, users);
+          const best = items.map((item) => ({ item, rate: chapterRate(item, users) })).filter((entry) => entry.rate != null)
+            .sort((a, b) => b.rate - a.rate)[0];
+          const poster = best && best.item.poster_url
+            ? `<img class="cal-poster" src="${esc(best.item.poster_url)}" alt="" loading="lazy" onerror="this.style.display='none'">`
+            : "";
+          const people = separate
+            ? `<span class="cal-users">${users.map((user) => `<span style="color:${userColor(user)}" title="${esc(user)}">${userCount(entries, user)}</span>`).join("")}</span>`
+            : "";
+          const tip = `${historyMonthLabel(key)}${best ? ` · hit: ${best.item.title}` : ""}`;
+          const alpha = (0.07 + 0.33 * Math.sqrt(items.length / maxCount)).toFixed(2);
+          const selected = focus && focus.type === "month" && focus.key === key;
+          return `
+            <button type="button" class="cal-month ${selected ? "selected" : ""}" data-heat-month="${key}" title="${esc(tip)}"
+                    style="background-color:rgba(56,189,248,${alpha})">
+              <span class="cal-name">${name}</span>
+              <span class="cal-count"><b>${items.length}</b> ${pluralPl(items.length, "tytuł", "tytuły", "tytułów")}</span>
+              <span class="cal-avg">${stat ? `śr. ${fmtRate(stat.avg, 2)}` : ""}</span>
+              ${people}
+              ${poster}
+            </button>`;
+        }).join("");
+        const total = historyUniqueItems(history.years.get(year) || []).length;
+        const yearSelected = focus && focus.type === "year" && focus.key === year;
         const legend = separate
-          ? users.map((user) => `<span class="heat-legend-user"><i style="background:${userColor(user)}"></i>${esc(user)}</span>`).join("") + " · jasność = liczba seansów osoby w miesiącu"
-          : `mniej ${[0.25, 0.45, 0.65, 0.9].map((alpha) => `<i style="background:rgba(56,189,248,${alpha})"></i>`).join("")} więcej · liczba ${users.length >= 2 ? "wspólnych " : ""}seansów w miesiącu`;
+          ? `liczby w kolorach to seanse: ${users.map((user) => `<span class="cal-legend-user"><i style="background:${userColor(user)}"></i>${esc(user)}</span>`).join("")}`
+          : "im jaśniejszy kafelek, tym więcej seansów";
         container.innerHTML = `
-          <table class="heat-table">
-            <thead><tr><th></th>${PL_MONTHS.map((month) => `<th>${month}</th>`).join("")}<th>Razem</th></tr></thead>
-            <tbody>${rows.join("")}</tbody>
-          </table>
-          <div class="heat-legend">${legend}</div>
+          <div class="cal-nav">
+            <button type="button" class="btn" data-history-year-step="-1" aria-label="Poprzedni rok" ${position <= 0 ? "disabled" : ""}>◀</button>
+            <button type="button" class="cal-year ${yearSelected ? "selected" : ""}" data-heat-year="${year}" title="Pokaż wszystkie tytuły z roku ${year}">${year}</button>
+            <button type="button" class="btn" data-history-year-step="1" aria-label="Następny rok" ${position >= years.length - 1 ? "disabled" : ""}>▶</button>
+            <span class="cal-total">${total} ${pluralPl(total, "tytuł", "tytuły", "tytułów")} w tym roku</span>
+          </div>
+          <div class="cal-grid">${tiles}</div>
+          <div class="cal-legend">${legend}</div>
         `;
       }
 
@@ -2503,12 +2516,28 @@
           button.classList.toggle("active", button.dataset.historyPeriod === type);
         });
         const source = type === "year" ? history.years : type === "month" ? history.months : history.quarters;
-        const all = Array.from(source.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+        document.querySelectorAll("#history-sort-group [data-history-sort]").forEach((button) => {
+          button.classList.toggle("active", button.dataset.historySort === state.historySort);
+        });
+        const ranked = Array.from(source.entries()).map(([key, entries]) => {
+          const items = historyUniqueItems(entries);
+          const rates = items.map((item) => chapterRate(item, users)).filter((value) => value != null);
+          return { key, entries, count: items.length, rated: rates.length, avg: rates.length ? mean(rates) : 0 };
+        });
+        const newest = (a, b) => b.key.localeCompare(a.key);
+        // A single 10/10 must not win the ranking: periods with under 3 ratings go last.
+        const solid = (row) => (row.rated >= 3 ? 1 : 0);
+        ranked.sort({
+          date: newest,
+          count: (a, b) => (b.count - a.count) || newest(a, b),
+          rating: (a, b) => (solid(b) - solid(a)) || (b.avg - a.avg) || (b.count - a.count) || newest(a, b),
+        }[state.historySort]);
+        const all = ranked.map((row) => [row.key, row.entries]);
         const shown = state.historyAll ? all : all.slice(0, HISTORY_LIST_LIMIT);
         const rows = shown.map(([key, entries]) => ({
           key, summary: summarizeChapter(historyUniqueItems(entries), users, 0, { dates: history.mode === "separate" }),
         }));
-        const maxCount = Math.max(1, ...rows.map((row) => row.summary.count));
+        const maxCount = Math.max(1, ...ranked.map((row) => row.count));
         const more = all.length > HISTORY_LIST_LIMIT
           ? `<button class="btn history-more" data-history-more>${state.historyAll ? "Pokaż mniej ▲" : `Pokaż wszystkie okresy (${all.length}) ▼`}</button>`
           : "";
@@ -2522,7 +2551,7 @@
           return `
             <div class="period-row ${open ? "expanded" : ""}" data-period-key="${type}:${key}" tabindex="0">
               <div class="period-main">
-                <div class="period-label">${esc(label.title)}${label.sub ? `<small>${esc(label.sub)}</small>` : ""}</div>
+                <div class="period-label">${esc(label.title)}</div>
                 <div class="period-bar"><div style="width:${Math.round((summary.count / maxCount) * 100)}%"></div><span>${summary.count}</span></div>
                 <div class="period-avg">${summary.avg_rate != null ? `śr. ${fmtRate(summary.avg_rate, 2)}` : "—"}</div>
                 <div class="period-genre">${summary.dominant_genre ? `🎭 ${esc(summary.dominant_genre)}` : ""}</div>
@@ -2558,7 +2587,7 @@
         }
         state.historyHistory = history;
         renderHistoryModeControls(history);
-        renderHistoryHeatmap(history, users);
+        renderHistoryCalendar(history, users);
         document.getElementById("history-highlights").innerHTML = computeHistoryHighlights(history, users).join("");
         renderHistoryFocus(history, users);
         renderHistoryList(history, users);
@@ -4723,7 +4752,7 @@
         const ctx = state.historyCtx;
         const history = state.historyHistory;
         if (!ctx || !history) return;
-        renderHistoryHeatmap(history, ctx.users);
+        renderHistoryCalendar(history, ctx.users);
         renderHistoryFocus(history, ctx.users);
       };
       const toggleHistoryFocus = (type, key) => {
@@ -4735,6 +4764,21 @@
         if (event.target.closest("a")) return;
         const cell = event.target.closest("[data-heat-month]");
         if (cell) { toggleHistoryFocus("month", cell.dataset.heatMonth); return; }
+        const step = event.target.closest("[data-history-year-step]");
+        if (step) {
+          const years = Array.from(state.historyHistory.years.keys()).sort();
+          state.historyYear = years[years.indexOf(state.historyYear) + Number(step.dataset.historyYearStep)] || state.historyYear;
+          state.historyFocus = null;
+          rerenderHistoryParts();
+          return;
+        }
+        const sortButton = event.target.closest("[data-history-sort]");
+        if (sortButton) {
+          state.historySort = sortButton.dataset.historySort;
+          state.historyAll = false;
+          if (state.historyCtx && state.historyHistory) renderHistoryList(state.historyHistory, state.historyCtx.users);
+          return;
+        }
         const yearHead = event.target.closest("[data-heat-year]");
         if (yearHead) { toggleHistoryFocus("year", yearHead.dataset.heatYear); return; }
         if (event.target.closest("[data-history-clear]")) { state.historyFocus = null; rerenderHistoryParts(); return; }
