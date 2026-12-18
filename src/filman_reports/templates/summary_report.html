@@ -346,11 +346,19 @@
     .pop-sub { font-size: 11px; color: var(--dim); margin-bottom: 8px; }
     .pop-chart { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; align-items: end; }
     .pop-col { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 0 2px; }
-    .pop-col.first-main { border-left: 1px dashed var(--dim); padding-left: 5px; }
     .pop-bar-wrap { width: 100%; height: 92px; display: flex; align-items: flex-end; }
-    .pop-bar { width: 100%; border-radius: 4px 4px 0 0; }
-    .pop-col.is-niche .pop-bar { background: linear-gradient(180deg, #a78bfa, #7c3aed); }
-    .pop-col.is-main .pop-bar { background: linear-gradient(180deg, #38bdf8, #0284c7); }
+    .pop-bar { width: 100%; border-radius: 4px 4px 0 0; overflow: hidden; display: flex; flex-direction: column; }
+    .pop-bar > i { display: block; }
+    .pop-bar > i.niche { background: linear-gradient(180deg, #a78bfa, #7c3aed); }
+    .pop-bar > i.main { background: linear-gradient(180deg, #38bdf8, #0284c7); }
+    .niche-slider { margin-bottom: 14px; }
+    .niche-slider label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .niche-slider label strong { color: var(--text); font-size: 15px; }
+    .niche-slider input { width: 100%; accent-color: #a78bfa; cursor: pointer; }
+    .niche-scale { position: relative; height: 14px; font-size: 10px; color: var(--dim); }
+    .niche-scale span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+    .niche-scale span:first-child { transform: none; }
+    .niche-scale span:last-child { transform: translateX(-100%); }
     .pop-count { font-size: 12px; font-weight: 700; color: var(--text); }
     .pop-label { font-size: 10px; color: var(--dim); white-space: nowrap; }
     .pop-avg { font-size: 11px; color: var(--muted); font-weight: 600; }
@@ -367,6 +375,34 @@
       width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent;
       border-bottom: 9px solid var(--color-crit);
     }
+    .crowd-legend .crowd-add { color: var(--dim); }
+    .crowd-key {
+      display: inline-flex; align-items: center; gap: 6px; font: inherit; color: var(--dim); cursor: pointer;
+      background: none; border: 1px dashed var(--border); border-radius: 999px; padding: 3px 10px;
+    }
+    .crowd-key i { opacity: 0.45; }
+    .crowd-key[aria-pressed="true"] { color: var(--text); border-style: solid; border-color: var(--accent); }
+    .crowd-key[aria-pressed="true"] i { opacity: 1; }
+
+    /* Roczniki premier */
+    .release-table-wrap { overflow-x: auto; margin-top: 10px; }
+    .release-table { border-collapse: separate; border-spacing: 3px; width: 100%; font-size: 12px; }
+    .release-table th, .release-table td { padding: 0; border: none; text-align: center; vertical-align: middle; background: none; }
+    .release-table tr:hover td { background: none; }
+    .release-table th[scope="row"] {
+      position: sticky; left: 0; z-index: 1; background: var(--surface); text-align: left; white-space: nowrap; padding-right: 10px; font-weight: 600;
+    }
+    .release-table th[scope="row"] .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+    .release-table thead button { background: none; border: none; color: var(--dim); font: inherit; font-size: 11px; cursor: pointer; white-space: nowrap; padding: 4px 2px; }
+    .release-table thead th.picked button, .release-table thead button:hover { color: var(--accent); }
+    .release-table td { min-width: 48px; height: 38px; border-radius: 6px; cursor: pointer; background: var(--surface-2); }
+    .release-table tbody tr:hover td[data-release-bucket]:hover { outline: 1px solid var(--text); }
+    .release-table td b { display: block; font-size: 13px; line-height: 1.1; }
+    .release-table td small { display: block; font-size: 9px; color: rgba(255, 255, 255, 0.6); line-height: 1.2; }
+    .release-table td.thin, .release-table td.none { color: var(--dim); }
+    .release-table td.none { cursor: default; }
+    .release-table td.picked { box-shadow: inset 0 0 0 1px var(--accent); }
+    .release-table tr.team th, .release-table tr.team td { border-top: 1px solid var(--border); }
 
     /* Gatunki */
     .genre-board { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; }
@@ -899,13 +935,10 @@
           <button class="btn" data-year-bin="5">Co 5 lat</button>
           <button class="btn" data-year-bin="10">Dekady</button>
         </div>
-        <div class="filter-group" id="release-view-group">
-          <button class="btn" data-release-view="people" title="Średnia ocena każdej osoby i różnica gustów w przedziale">👥 Różnice osób</button>
-          <button class="btn" data-release-view="team" title="Jedna linia: średnia ocena całej ekipy">📈 Średnia ekipy</button>
-        </div>
         <span class="hint" id="release-note"></span>
       </div>
-      <div class="chart-box-wide" style="height:360px;"><canvas id="release-chart"></canvas></div>
+      <div class="chart-box-wide" style="height:240px;"><canvas id="release-chart"></canvas></div>
+      <div class="release-table-wrap" id="release-table"></div>
       <div id="release-focus"></div>
       <div class="stat-pills" id="release-insights"></div>
     </section>
@@ -951,11 +984,11 @@
           <span>Mainstream czy nisza?</span>
           <span class="hint" id="niche-hint"></span>
         </div>
-        <div class="controls">
-          <div class="filter-group" id="niche-threshold-group">
-            <button class="btn" data-niche-threshold="1000">&lt; 1 000 ocen</button>
-            <button class="btn" data-niche-threshold="5000">&lt; 5 000 ocen</button>
-            <button class="btn" data-niche-threshold="25000">&lt; 25 000 ocen</button>
+        <div class="niche-slider">
+          <label for="niche-threshold">Nisza to tytuły z mniej niż <strong id="niche-threshold-label"></strong> ocen</label>
+          <input type="range" id="niche-threshold" min="0" max="1000" step="1" />
+          <div class="niche-scale" aria-hidden="true">
+            <span style="left:0%">100</span><span style="left:27%">1 tys.</span><span style="left:54.1%">10 tys.</span><span style="left:81.1%">100 tys.</span><span style="left:100%">500 tys.</span>
           </div>
         </div>
         <div id="niche-body"></div>
@@ -1294,7 +1327,7 @@
         expanded: { opinions: false, watchlist: false, titles: false },
         peopleRole: "directors",
         peopleLens: "all",
-        nicheThreshold: "5000",
+        nicheThreshold: 5000,
         nicheCtx: null,
         historyPeriod: "quarter",
         historyMode: "auto",
@@ -1312,9 +1345,9 @@
         peopleLimit: 15,
         peopleExpanded: new Set(),
         yearBin: "auto",
-        releaseView: "auto",
         releaseFocus: null,
         crowdMode: "gap",
+        crowdShow: new Set(),
         crowdCtx: null,
         genreSort: "count",
         genreLimit: 12,
@@ -1917,6 +1950,17 @@
         }
       }
 
+      // Logarithmic slider 100 .. 500 000 votes: most titles sit in the lower thousands.
+      const NICHE_MIN = 100;
+      const NICHE_MAX = 500000;
+      const nicheFromSlider = (position) => {
+        const raw = NICHE_MIN * Math.pow(NICHE_MAX / NICHE_MIN, position / 1000);
+        const step = Math.pow(10, Math.floor(Math.log10(raw)) - 1);
+        return Math.round(raw / step) * step;
+      };
+      const nicheToSlider = (votes) => Math.round((1000 * Math.log(votes / NICHE_MIN)) / Math.log(NICHE_MAX / NICHE_MIN));
+      const fmtThreshold = (votes) => (votes >= 1000 ? `${String(votes / 1000).replace(".", ",")} tys.` : String(votes));
+
       const POP_BUCKETS = [
         { label: "< 100", max: 100 },
         { label: "100–1 tys.", max: 1000 },
@@ -1930,10 +1974,11 @@
         state.nicheCtx = { stats, users };
         const body = document.getElementById("niche-body");
         if (!body) return;
-        document.querySelectorAll("#niche-threshold-group [data-niche-threshold]").forEach((button) => {
-          button.classList.toggle("active", button.dataset.nicheThreshold === String(state.nicheThreshold));
-        });
         const threshold = Number(state.nicheThreshold);
+        const slider = document.getElementById("niche-threshold");
+        // Only move the thumb when it disagrees with the state, so dragging is never interrupted.
+        if (nicheFromSlider(Number(slider.value)) !== threshold) slider.value = nicheToSlider(threshold);
+        document.getElementById("niche-threshold-label").textContent = fmtThreshold(threshold);
         const withVotes = (stats.items || []).filter((item) => item.community_votes != null && Number.isFinite(Number(item.community_votes)));
         const missing = (stats.items || []).length - withVotes.length;
         const hint = document.getElementById("niche-hint");
@@ -1947,7 +1992,7 @@
         const niche = withVotes.filter(isNiche);
         const mainstream = withVotes.filter((item) => !isNiche(item));
         const pct = Math.round((niche.length / withVotes.length) * 100);
-        if (hint) hint.textContent = `nisza = poniżej ${fmtVotes(threshold)} ocen społeczności`;
+        if (hint) hint.textContent = "liczba ocen na Filmwebie";
 
         const sortedVotes = withVotes.map(votesOf).sort((a, b) => a - b);
         const mid = sortedVotes.length;
@@ -1960,15 +2005,18 @@
           const lower = index ? POP_BUCKETS[index - 1].max : 0;
           const subset = withVotes.filter((item) => votesOf(item) >= lower && votesOf(item) < def.max);
           const rates = subset.map(teamRateOf).filter((value) => value != null);
-          return { ...def, count: subset.length, rated: rates.length, avg: rates.length ? mean(rates) : null, isNiche: def.max <= threshold };
+          return { ...def, count: subset.length, niche: subset.filter(isNiche).length, rated: rates.length, avg: rates.length ? mean(rates) : null };
         });
         const maxCount = Math.max(1, ...buckets.map((bucket) => bucket.count));
         const bestBucket = buckets.filter((bucket) => bucket.rated >= 3).sort((a, b) => b.avg - a.avg)[0] || null;
-        const popChart = buckets.map((bucket, index) => `
-          <div class="pop-col ${bucket.isNiche ? "is-niche" : "is-main"} ${!bucket.isNiche && index > 0 && buckets[index - 1].isNiche ? "first-main" : ""}"
+        const popChart = buckets.map((bucket) => `
+          <div class="pop-col"
                title="${esc(bucket.label)} ocen · ${bucket.count} ${pluralPl(bucket.count, "tytuł", "tytuły", "tytułów")}${bucket.avg != null ? ` · śr. ${fmtRate(bucket.avg, 2)}` : ""}">
             <span class="pop-count">${bucket.count}</span>
-            <div class="pop-bar-wrap"><div class="pop-bar" style="height:${bucket.count ? Math.max(4, Math.round((bucket.count / maxCount) * 100)) : 0}%"></div></div>
+            <div class="pop-bar-wrap"><div class="pop-bar" style="height:${bucket.count ? Math.max(4, Math.round((bucket.count / maxCount) * 100)) : 0}%">
+              ${bucket.count - bucket.niche ? `<i class="main" style="flex:${bucket.count - bucket.niche}"></i>` : ""}
+              ${bucket.niche ? `<i class="niche" style="flex:${bucket.niche}"></i>` : ""}
+            </div></div>
             <span class="pop-label">${esc(bucket.label)}</span>
             <span class="pop-avg ${bucket === bestBucket ? "best" : ""}">${bucket.avg != null ? `${bucket === bestBucket ? "★ " : ""}${fmtRate(bucket.avg, 1)}` : "—"}</span>
           </div>`).join("");
@@ -3564,14 +3612,29 @@
         if (!showCritics) notes.push("brak ocen krytyków w danych — porównanie ze Społecznością");
         if (hint) hint.textContent = notes.join(" · ");
 
-        const teamLabel = users.length >= 2 ? "Średnia ekipy" : users[0];
+        // One definition per series drives both the chart markers and the legend icons.
+        // By default only the team and the community are drawn; the rest is added from the legend.
+        const several = users.length >= 2;
+        const series = [
+          { key: "community", label: "Społeczność", color: COLOR_COMM, shape: "rectRot", radius: 8, order: 3, fixed: true, value: (row) => row.community },
+          several ? { key: "team", label: "Ekipa", color: "#f4f4f5", shape: "circle", radius: 7, order: 2, fixed: true, value: (row) => row.team } : null,
+          ...users.map((user, index) => ({
+            key: `user:${user}`, label: user, color: userColor(user), shape: "circle", radius: 5, order: 1, fixed: !several,
+            value: (row) => row.userRates[index],
+          })),
+          showCritics ? { key: "critics", label: "Krytycy", color: "#94a3b8", shape: "triangle", radius: 6, order: 4, fixed: false, value: (row) => row.critics } : null,
+        ].filter(Boolean);
+        const shown = series.filter((entry) => entry.fixed || state.crowdShow.has(entry.key));
+        const icon = (entry) => (entry.shape === "triangle"
+          ? `<i class="triangle" style="border-bottom-color:${entry.color}"></i>`
+          : `<i class="${entry.shape === "rectRot" ? "diamond" : "dot"}" style="background:${entry.color}"></i>`);
+        const toggles = series.filter((entry) => !entry.fixed);
         legend.innerHTML = [
-          `<span><i class="diamond" style="background:${COLOR_COMM}"></i>Społeczność Filmwebu</span>`,
-          ...users.map((user) => `<span><i class="dot" style="background:${userColor(user)}"></i>${esc(user)}</span>`),
-          users.length >= 2 ? `<span><i class="diamond" style="background:#f59e0b"></i>Średnia ekipy</span>` : "",
-          showCritics ? `<span><i class="triangle"></i>Krytycy</span>` : "",
+          ...series.filter((entry) => entry.fixed).map((entry) => `<span>${icon(entry)}${esc(entry.label)}</span>`),
           `<span><i class="bar" style="background:rgba(52,211,153,0.6)"></i>Wy wyżej niż społeczność</span>`,
           `<span><i class="bar" style="background:rgba(248,113,113,0.6)"></i>Wy niżej niż społeczność</span>`,
+          toggles.length ? `<span class="crowd-add">pokaż też:</span>` : "",
+          ...toggles.map((entry) => `<button type="button" class="crowd-key" data-crowd-key="${esc(entry.key)}" aria-pressed="${state.crowdShow.has(entry.key)}">${icon(entry)}${esc(entry.label)}</button>`),
         ].join("");
 
         if (!rows.length) {
@@ -3590,23 +3653,18 @@
           const text = `${row.item.title}${row.item.year ? ` (${row.item.year})` : ""}`;
           return text.length > 36 ? `${text.slice(0, 35)}…` : text;
         });
-        const point = (label, color, values, radius, style, order) => ({
-          type: "line", indexAxis: "y", label, data: values, order,
-          showLine: false, borderWidth: 2, borderColor: color,
-          pointStyle: style, pointRadius: radius, pointHoverRadius: radius + 3, pointHitRadius: 16,
-          pointBackgroundColor: color, pointBorderColor: "#111113", pointBorderWidth: 1.5,
+        const datasets = shown.map((entry) => ({
+          type: "line", indexAxis: "y", label: entry.label, data: rows.map(entry.value), order: entry.order,
+          showLine: false, borderWidth: 2, borderColor: entry.color,
+          pointStyle: entry.shape, pointRadius: entry.radius, pointHoverRadius: entry.radius + 3, pointHitRadius: 16,
+          pointBackgroundColor: entry.color, pointBorderColor: "#111113", pointBorderWidth: 1.5,
+        }));
+        rows.forEach((row, index) => {
+          const values = shown.map((entry) => entry.value(row)).filter((value) => value != null);
+          rows[index] = { ...row, minValue: Math.min(...values), maxValue: Math.max(...values) };
         });
-        const datasets = [
-          point("Społeczność", COLOR_COMM, rows.map((row) => row.community), 7, "rectRot", 5),
-        ];
-        if (showCritics) datasets.push(point("Krytycy", COLOR_CRIT, rows.map((row) => row.critics), 5, "triangle", 4));
-        users.forEach((user, index) => {
-          datasets.push(point(user, userColor(user), rows.map((row) => row.userRates[index]), 5, "circle", 1));
-        });
-        if (users.length >= 2) datasets.push(point(teamLabel, "#f59e0b", rows.map((row) => row.team), 8, "rectRot", 3));
 
-        const allValues = rows.flatMap((row) => [row.minValue, row.maxValue]);
-        const axisMin = Math.max(1, Math.floor(Math.min(...allValues)) - 1);
+        const axisMin = Math.max(1, Math.floor(Math.min(...rows.map((row) => row.minValue))) - 1);
         // Wide screens reserve a right-hand gutter: vote counts live there at rest and the tooltip
         // always opens in the same place (on the right), never jumping left/right with the cursor.
         const wide = box.clientWidth >= 820;
@@ -3675,9 +3733,14 @@
                     const extra = context.dataset.label === "Społeczność" && row.votes ? ` (${fmtVotes(row.votes)} ocen)` : "";
                     return `${context.dataset.label}: ${fmtRate(context.raw, 2)}${extra}`;
                   },
-                  afterLabel: (context) => {
-                    const row = rows[context.dataIndex];
-                    return row ? `${users.length >= 2 ? "Ekipa" : users[0]} vs Społeczność: ${row.diff > 0 ? "+" : ""}${row.diff.toFixed(2)}` : "";
+                  afterBody: (context) => {
+                    const row = rows[context[0].dataIndex];
+                    if (!row) return [];
+                    const lines = [`${several ? "Ekipa" : users[0]} vs Społeczność: ${row.diff > 0 ? "+" : ""}${row.diff.toFixed(2)}`];
+                    if (several) {
+                      lines.push("", ...users.map((user, index) => `${user}: ${row.userRates[index] ?? "—"}`));
+                    }
+                    return lines;
                   },
                 },
               },
@@ -3863,7 +3926,7 @@
           bucket.byUserN = {};
           users.forEach((user) => {
             const rates = bucket.items.map((item) => userItemRate(item, user)).filter((rate) => rate != null);
-            bucket.byUser[user] = avgOrNull(rates);
+            bucket.byUser[user] = rates.length ? Math.round(mean(rates) * 100) / 100 : null;
             bucket.byUserN[user] = rates.length;
           });
           const ranked = users.filter((user) => bucket.byUser[user] != null).sort((a, b) => bucket.byUser[b] - bucket.byUser[a]);
@@ -3925,29 +3988,65 @@
           </div>`;
       }
 
+      // Ratings per release period as a heat table: one row per person, one column per period.
+      function renderReleaseTable(data, users) {
+        const container = document.getElementById("release-table");
+        const rows = users.map((user) => ({
+          label: `<i class="dot" style="background:${userColor(user)}"></i>${esc(user)}`,
+          cells: data.buckets.map((bucket) => ({ avg: bucket.byUser[user], n: bucket.byUserN[user] })),
+        }));
+        if (users.length >= 2) {
+          rows.push({
+            team: true,
+            label: "Ekipa",
+            cells: data.buckets.map((bucket) => {
+              const rates = bucket.items.map((item) => validRates(item, users)).filter((list) => list.length).map(mean);
+              return { avg: rates.length ? mean(rates) : null, n: rates.length };
+            }),
+          });
+        }
+        const solid = rows.flatMap((row) => row.cells).filter((cell) => cell.avg != null && cell.n >= 3).map((cell) => cell.avg);
+        const low = solid.length ? Math.min(...solid) : 1;
+        const high = solid.length ? Math.max(...solid) : 10;
+        // Colour is relative to this table: red = lowest average shown, green = highest.
+        const heat = (value) => {
+          const share = high > low ? Math.min(1, Math.max(0, (value - low) / (high - low))) : 0.5;
+          return `hsla(${Math.round(share * 130)}, 62%, 40%, 0.55)`;
+        };
+        const picked = (bucket) => (bucket.label === state.releaseFocus ? " picked" : "");
+        const head = data.buckets.map((bucket) =>
+          `<th class="${picked(bucket)}"><button type="button" data-release-bucket="${esc(bucket.label)}">${esc(bucket.label)}</button></th>`).join("");
+        const body = rows.map((row) => `
+          <tr class="${row.team ? "team" : ""}">
+            <th scope="row">${row.label}</th>
+            ${row.cells.map((cell, index) => {
+              const bucket = data.buckets[index];
+              if (cell.avg == null) return `<td class="none${picked(bucket)}">—</td>`;
+              const thin = cell.n < 3;
+              return `<td class="${thin ? "thin" : ""}${picked(bucket)}" data-release-bucket="${esc(bucket.label)}"
+                        style="${thin ? "" : `background:${heat(cell.avg)}`}"
+                        title="${esc(bucket.label)}: śr. ${fmtRate(cell.avg, 2)} z ${cell.n} ${pluralPl(cell.n, "oceny", "ocen", "ocen")}">
+                        <b>${fmtRate(cell.avg, 1)}</b><small>${cell.n}</small></td>`;
+            }).join("")}
+          </tr>`).join("");
+        container.innerHTML = `<table class="release-table"><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table>`;
+      }
+
       function renderReleaseYears(stats, users) {
         state.releaseCtx = { stats, users };
         document.querySelectorAll("#year-bin-group [data-year-bin]").forEach((button) => {
           button.classList.toggle("active", button.dataset.yearBin === state.yearBin);
         });
-        const canShowUsers = users.length >= 2;
-        const view = canShowUsers && state.releaseView !== "team" ? "people" : "team";
-        document.querySelectorAll("#release-view-group [data-release-view]").forEach((button) => {
-          button.classList.toggle("active", button.dataset.releaseView === view);
-        });
-        const viewGroup = document.getElementById("release-view-group");
-        if (viewGroup) viewGroup.style.display = canShowUsers ? "" : "none";
         const releaseNote = document.getElementById("release-note");
         if (releaseNote) {
-          releaseNote.textContent = view === "people"
-            ? `jasne słupki: liczba tytułów · kropki: średnia ocena każdej osoby · kreska: różnica gustów${users.length === 2 ? " (kolor = kto ocenia wyżej)" : " (od najniższej do najwyższej średniej)"} · kliknij przedział, aby zobaczyć tytuły`
-            : "słupki: liczba tytułów · linia: średnia ocena ekipy · zielony słupek: najwyżej oceniany przedział · pusty punkt: mniej niż 3 oceny · kliknij słupek, aby zobaczyć tytuły";
+          releaseNote.textContent = "słupki: liczba tytułów (zielony = najwyżej oceniany) · tabela: średnia ocena i pod nią liczba ocen, kolor od czerwonego (najniższa) do zielonego (najwyższa), bez koloru mniej niż 3 oceny · kliknij okres, aby zobaczyć tytuły";
         }
         destroyChart("release");
         const insights = document.getElementById("release-insights");
         const hint = document.getElementById("release-hint");
         const data = computeReleaseYears(stats, users, state.yearBin);
         if (!data) {
+          document.getElementById("release-table").innerHTML = "";
           if (insights) insights.innerHTML = `<div class="empty">Brak danych o latach premiery.</div>`;
           if (hint) hint.textContent = "brak danych";
           renderReleaseFocus({ buckets: [] }, users);
@@ -3956,65 +4055,18 @@
         if (hint) hint.textContent = `${data.minYear}–${data.maxYear} · ${data.total} ${pluralPl(data.total, "tytuł", "tytuły", "tytułów")} · słupki co ${data.bin === 1 ? "rok" : `${data.bin} lat`}`;
 
         const buckets = data.buckets;
-        const people = view === "people";
+        const several = users.length >= 2;
         const best = buckets.filter((bucket) => bucket.solid && bucket.avg != null).sort((a, b) => b.avg - a.avg)[0] || null;
         const focusLabel = state.releaseFocus;
-        const barColor = (bucket) => {
-          if (bucket === best) return people ? "rgba(52,211,153,0.34)" : "rgba(52,211,153,0.72)";
-          return people ? "rgba(167,139,250,0.3)" : "rgba(167,139,250,0.7)";
+        const toggleBucket = (label) => {
+          state.releaseFocus = state.releaseFocus === label ? null : label;
+          renderReleaseYears(stats, users);
         };
-        const barBorder = (bucket) => (bucket.label === focusLabel ? "#e4e4e7" : (bucket === best ? "#34d399" : "#a78bfa"));
-        const hollow = (color, bucket) => (bucket.solid ? color : "#111113");
-        const lineBase = { type: "line", yAxisID: "y1", tension: 0.25, spanGaps: true };
-        const countDataset = {
-          type: "bar", label: "Liczba tytułów", yAxisID: "y", order: 3,
-          data: buckets.map((bucket) => bucket.count),
-          backgroundColor: buckets.map(barColor), borderColor: buckets.map(barBorder),
-          borderWidth: buckets.map((bucket) => (bucket.label === focusLabel ? 2 : 1)), borderRadius: 4,
-        };
-        const datasets = [countDataset];
-        const spreadColor = (bucket) => {
-          if (users.length !== 2 || !bucket.hiUser) return "rgba(212,212,216,0.55)";
-          return hexToRgba(userColor(bucket.hiUser), 0.75);
-        };
-        if (people) {
-          datasets.push({
-            type: "bar", label: "Różnica gustów", yAxisID: "y1", order: 2, grouped: false,
-            data: buckets.map((bucket) => (bucket.spread != null ? [bucket.byUser[bucket.loUser], bucket.byUser[bucket.hiUser]] : null)),
-            backgroundColor: buckets.map(spreadColor), borderWidth: 0, borderRadius: 5, barThickness: 10,
-          });
-          users.forEach((user) => {
-            datasets.push({
-              ...lineBase, label: user, order: 1, showLine: false,
-              data: buckets.map((bucket) => bucket.byUser[user]),
-              borderColor: userColor(user), backgroundColor: userColor(user),
-              pointBackgroundColor: userColor(user), pointBorderColor: "#111113", pointBorderWidth: 1.5,
-              pointRadius: 6, pointHoverRadius: 6,
-            });
-          });
-        } else {
-          datasets.push({
-            ...lineBase, label: "Średnia ekipy", order: 1,
-            data: buckets.map((bucket) => bucket.avg),
-            borderColor: "#f59e0b", borderWidth: 2.5,
-            pointBackgroundColor: buckets.map((bucket) => hollow("#f59e0b", bucket)),
-            pointBorderColor: "#f59e0b", pointBorderWidth: 2,
-            pointRadius: buckets.map((bucket) => (bucket.solid ? 5 : 3.5)), pointHoverRadius: buckets.map((bucket) => (bucket.solid ? 5 : 3.5)),
-          });
-        }
-        const lineValues = people
-          ? buckets.flatMap((bucket) => users.map((user) => bucket.byUser[user])).filter((value) => value != null)
-          : buckets.map((bucket) => bucket.avg).filter((value) => value != null);
-        const y1Min = lineValues.length ? Math.max(1, Math.floor(Math.min(...lineValues)) - 1) : 1;
-        const comparable = (bucket) => bucket.spread != null && bucket.byUserN[bucket.hiUser] >= 4 && bucket.byUserN[bucket.loUser] >= 4;
-        const spreadTop = people
-          ? buckets.filter(comparable).sort((a, b) => b.spread - a.spread)[0] || null
-          : null;
         const countLabels = {
           id: "releaseCountLabels",
           afterDatasetsDraw(chart) {
             const meta = chart.getDatasetMeta(0);
-            const { ctx, scales } = chart;
+            const { ctx } = chart;
             ctx.save();
             ctx.font = "600 11px -apple-system, 'Segoe UI', sans-serif";
             ctx.textAlign = "center";
@@ -4022,28 +4074,25 @@
             buckets.forEach((bucket, index) => {
               const element = meta.data[index];
               if (!element || bucket.count <= 0) return;
-              const tall = element.base - element.y > 22;
-              ctx.fillStyle = tall ? "rgba(255, 255, 255, 0.88)" : "#a1a1aa";
-              ctx.fillText(String(bucket.count), element.x, tall ? element.base - 5 : element.y - 3);
+              ctx.fillStyle = "#d4d4d8";
+              ctx.fillText(String(bucket.count), element.x, element.y - 3);
             });
-            if (people) {
-              buckets.forEach((bucket, index) => {
-                const element = meta.data[index];
-                if (!element || bucket.spread == null || bucket.spread < 0.5) return;
-                const top = scales.y1.getPixelForValue(bucket.byUser[bucket.hiUser]);
-                const strong = bucket === spreadTop;
-                ctx.font = `${strong ? 800 : 600} ${strong ? 13 : 11}px -apple-system, 'Segoe UI', sans-serif`;
-                ctx.fillStyle = strong ? "#fbbf24" : "#d4d4d8";
-                ctx.textBaseline = "bottom";
-                ctx.fillText(`Δ ${bucket.spread.toFixed(1)}`, element.x, top - 10);
-              });
-            }
             ctx.restore();
           },
         };
         charts.release = new Chart(document.getElementById("release-chart"), {
           type: "bar",
-          data: { labels: buckets.map((bucket) => bucket.label), datasets },
+          data: {
+            labels: buckets.map((bucket) => bucket.label),
+            datasets: [{
+              label: "Liczba tytułów",
+              data: buckets.map((bucket) => bucket.count),
+              backgroundColor: buckets.map((bucket) => (bucket === best ? "rgba(52,211,153,0.72)" : "rgba(167,139,250,0.7)")),
+              borderColor: buckets.map((bucket) => (bucket.label === focusLabel ? "#e4e4e7" : (bucket === best ? "#34d399" : "#a78bfa"))),
+              borderWidth: buckets.map((bucket) => (bucket.label === focusLabel ? 2 : 1)),
+              borderRadius: 4,
+            }],
+          },
           plugins: [countLabels],
           options: {
             responsive: true,
@@ -4054,59 +4103,43 @@
             },
             onClick: (event, elements, chart) => {
               const hits = chart.getElementsAtEventForMode(event, "index", { intersect: false }, true);
-              if (!hits.length) return;
-              const bucket = buckets[hits[0].index];
-              state.releaseFocus = state.releaseFocus === bucket.label ? null : bucket.label;
-              setTimeout(() => renderReleaseYears(stats, users), 0);
+              if (hits.length) setTimeout(() => toggleBucket(buckets[hits[0].index].label), 0);
             },
             plugins: {
-              legend: { display: true, position: "bottom", labels: { boxWidth: 12, filter: (item) => !(people && item.datasetIndex === 1) } },
+              legend: { display: false },
               tooltip: {
                 position: "releaseSide",
-                filter: (item) => item.raw != null && !(people && item.datasetIndex === 1),
                 callbacks: {
                   title: (context) => `Premiery: ${buckets[context[0].dataIndex]?.label}`,
                   label: (context) => {
                     const bucket = buckets[context.dataIndex] || {};
-                    if (context.dataset.type === "bar") return `${bucket.count} ${pluralPl(bucket.count, "tytuł", "tytuły", "tytułów")}`;
-                    if (context.raw == null) return null;
-                    if (!people) return `${context.dataset.label}: ${fmtRate(context.raw, 2)} (z ${bucket.ratedCount} ocenionych)`;
-                    return `${context.dataset.label}: ${fmtRate(context.raw, 2)} (${bucket.byUserN[context.dataset.label] || 0} ocen)`;
+                    return `${bucket.count} ${pluralPl(bucket.count, "tytuł", "tytuły", "tytułów")}`;
                   },
                   afterBody: (context) => {
                     const bucket = buckets[context[0].dataIndex];
-                    if (!bucket) return [];
-                    const lines = [];
-                    if (people && bucket.spread != null) {
-                      lines.push("", `Różnica gustów: ${bucket.spread.toFixed(2)}${users.length === 2 ? ` (wyżej: ${bucket.hiUser})` : ` (${bucket.hiUser} vs ${bucket.loUser})`}`);
-                    }
-                    if (bucket.top.length) {
-                      lines.push("", "Najwyżej oceniane:", ...bucket.top.map((entry) => `• ${String(entry.item.title).slice(0, 34)} (${fmtRate(entry.avg, 1)})`));
-                    }
-                    return lines;
+                    if (!bucket || !bucket.top.length) return [];
+                    return ["", "Najwyżej oceniane:", ...bucket.top.map((entry) => `• ${String(entry.item.title).slice(0, 34)} (${fmtRate(entry.avg, 1)})`)];
                   },
                 },
               },
             },
             scales: {
               x: { grid: { display: false }, ticks: { autoSkip: true, maxRotation: 50 } },
-              y: { beginAtZero: true, grace: "12%", ticks: { precision: 0 }, title: { display: true, text: "Liczba tytułów" } },
-              y1: {
-                position: "right", min: y1Min, max: people ? 10.5 : 10, ticks: { stepSize: 1, callback: (value) => (value > 10 ? "" : value) },
-                grid: { drawOnChartArea: false }, title: { display: true, text: people ? "Średnia ocena osoby" : "Średnia ocena" },
-              },
+              y: { beginAtZero: true, grace: "12%", ticks: { precision: 0 } },
             },
           },
         });
+        renderReleaseTable(data, users);
         renderReleaseFocus(data, users);
 
+        const comparable = (bucket) => bucket.spread != null && bucket.byUserN[bucket.hiUser] >= 4 && bucket.byUserN[bucket.loUser] >= 4;
         const cards = [];
         if (best) {
           cards.push(`<div class="stat-pill"><strong>Najwyżej oceniany przedział: ${esc(best.label)}</strong>śr. ${fmtRate(best.avg, 2)} · ${best.ratedCount} ${pluralPl(best.ratedCount, "ocenony tytuł", "ocenione tytuły", "ocenionych tytułów")}</div>`);
         } else if (data.bestDecade) {
           cards.push(`<div class="stat-pill"><strong>Najwyżej oceniacie: ${releaseDecadeLabel(data.bestDecade.start)}</strong>śr. ${fmtRate(data.bestDecade.avg, 2)} · ${data.bestDecade.ratedCount} ${pluralPl(data.bestDecade.ratedCount, "ocenony tytuł", "ocenione tytuły", "ocenionych tytułów")}</div>`);
         }
-        if (people) {
+        if (several) {
           const comparableBuckets = buckets.filter(comparable);
           const who = (bucket) => (users.length === 2
             ? `${esc(bucket.hiUser)} ${fmtRate(bucket.byUser[bucket.hiUser], 1)} vs ${esc(bucket.loUser)} ${fmtRate(bucket.byUser[bucket.loUser], 1)}`
@@ -4607,15 +4640,11 @@
         if (state.releaseCtx) renderReleaseYears(state.releaseCtx.stats, state.releaseCtx.users);
       });
 
-      document.getElementById("release-view-group").addEventListener("click", (event) => {
-        const button = event.target.closest("[data-release-view]");
-        if (!button) return;
-        state.releaseView = button.dataset.releaseView;
-        if (state.releaseCtx) renderReleaseYears(state.releaseCtx.stats, state.releaseCtx.users);
-      });
       document.getElementById("release-section").addEventListener("click", (event) => {
-        if (!event.target.closest("[data-release-clear]")) return;
-        state.releaseFocus = null;
+        const picked = event.target.closest("[data-release-bucket]");
+        if (!picked && !event.target.closest("[data-release-clear]")) return;
+        const label = picked ? picked.dataset.releaseBucket : null;
+        state.releaseFocus = state.releaseFocus === label ? null : label;
         if (state.releaseCtx) renderReleaseYears(state.releaseCtx.stats, state.releaseCtx.users);
       });
 
@@ -4674,11 +4703,17 @@
         track.scrollBy({ left: Number(button.dataset.recNav) * track.clientWidth * 0.85, behavior: "smooth" });
       });
 
-      // Niche threshold control
-      document.getElementById("niche-threshold-group").addEventListener("click", (event) => {
-        const button = event.target.closest("[data-niche-threshold]");
-        if (!button) return;
-        state.nicheThreshold = button.dataset.nicheThreshold;
+      // Extra series of the community chart are switched on from its legend
+      document.getElementById("crowd-legend").addEventListener("click", (event) => {
+        const key = event.target.closest("[data-crowd-key]")?.dataset.crowdKey;
+        if (!key || !state.crowdCtx) return;
+        if (!state.crowdShow.delete(key)) state.crowdShow.add(key);
+        renderCrowd(state.crowdCtx.stats, state.crowdCtx.users);
+      });
+
+      // Niche threshold slider
+      document.getElementById("niche-threshold").addEventListener("input", (event) => {
+        state.nicheThreshold = nicheFromSlider(Number(event.target.value));
         if (state.nicheCtx) renderNiche(state.nicheCtx.stats, state.nicheCtx.users);
       });
 
