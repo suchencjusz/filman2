@@ -352,7 +352,10 @@
     .pop-bar > i.niche { background: linear-gradient(180deg, #a78bfa, #7c3aed); }
     .pop-bar > i.main { background: linear-gradient(180deg, #38bdf8, #0284c7); }
     .niche-slider { margin-bottom: 14px; }
-    .niche-slider label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .niche-slider-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .niche-slider label { font-size: 12px; color: var(--muted); }
+    .niche-natural { padding: 3px 9px; font-size: 11px; }
+    .niche-natural:disabled { opacity: 0.35; cursor: default; }
     .niche-slider label strong { color: var(--text); font-size: 15px; }
     .niche-slider input { width: 100%; accent-color: #a78bfa; cursor: pointer; }
     .niche-scale { position: relative; height: 14px; font-size: 10px; color: var(--dim); }
@@ -385,6 +388,10 @@
     .crowd-key[aria-pressed="true"] i { opacity: 1; }
 
     /* Roczniki premier */
+    .release-best { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+    .release-best:empty { display: none; }
+    .release-best i { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 2px; background: rgba(52, 211, 153, 0.72); }
+    .release-best strong { color: #34d399; }
     .release-table-wrap { overflow-x: auto; margin-top: 10px; }
     .release-table { border-collapse: separate; border-spacing: 3px; width: 100%; font-size: 12px; }
     .release-table th, .release-table td { padding: 0; border: none; text-align: center; vertical-align: middle; background: none; }
@@ -953,6 +960,7 @@
         <span class="hint" id="release-note"></span>
       </div>
       <div class="chart-box-wide" style="height:240px;"><canvas id="release-chart"></canvas></div>
+      <div class="release-best" id="release-best"></div>
       <div class="release-table-wrap" id="release-table"></div>
       <div id="release-focus"></div>
       <div class="stat-pills" id="release-insights"></div>
@@ -1000,7 +1008,10 @@
           <span class="hint" id="niche-hint"></span>
         </div>
         <div class="niche-slider">
-          <label for="niche-threshold">Nisza to tytuły z mniej niż <strong id="niche-threshold-label"></strong> ocen</label>
+          <div class="niche-slider-head">
+            <label for="niche-threshold">Nisza to tytuły z mniej niż <strong id="niche-threshold-label"></strong> ocen</label>
+            <button type="button" class="btn niche-natural" id="niche-natural" title="Ustawia próg tam, gdzie przy przesuwaniu suwaka liczba niszowych tytułów rośnie najwolniej">📍 naturalna granica</button>
+          </div>
           <input type="range" id="niche-threshold" min="0" max="1000" step="1" />
           <div class="niche-scale" aria-hidden="true">
             <span style="left:0%">100</span><span style="left:27%">1 tys.</span><span style="left:54.1%">10 tys.</span><span style="left:81.1%">100 tys.</span><span style="left:100%">500 tys.</span>
@@ -1978,6 +1989,26 @@
       const nicheToSlider = (votes) => Math.round((1000 * Math.log(votes / NICHE_MIN)) / Math.log(NICHE_MAX / NICHE_MIN));
       const fmtThreshold = (votes) => (votes >= 1000 ? `${String(votes / 1000).replace(".", ",")} tys.` : String(votes));
 
+      // Where the niche count grows slowest along the slider: the sparsest point of the vote
+      // distribution on the log scale. The outer 10% on both sides is skipped, because the
+      // empty tails would always win.
+      const naturalThreshold = (votes) => {
+        if (votes.length < 10) return null;
+        const logs = votes.map((value) => Math.log10(Math.max(1, value))).sort((a, b) => a - b);
+        const quantile = (share) => logs[Math.round(share * (logs.length - 1))];
+        const clamp = (value) => Math.min(NICHE_MAX, Math.max(NICHE_MIN, value));
+        const from = nicheToSlider(clamp(Math.pow(10, quantile(0.1))));
+        const to = nicheToSlider(clamp(Math.pow(10, quantile(0.9))));
+        const density = (x) => logs.reduce((sum, value) => sum + Math.exp(-0.5 * Math.pow((value - x) / 0.15, 2)), 0);
+        let best = null;
+        for (let position = from; position <= to; position++) {
+          const threshold = nicheFromSlider(position);
+          const value = density(Math.log10(threshold));
+          if (!best || value < best.value) best = { threshold, value };
+        }
+        return best ? best.threshold : null;
+      };
+
       const POP_BUCKETS = [
         { label: "< 100", max: 100 },
         { label: "100–1 tys.", max: 1000 },
@@ -2005,6 +2036,11 @@
           return;
         }
         const votesOf = (item) => Number(item.community_votes);
+        const natural = naturalThreshold(withVotes.map(votesOf));
+        const naturalButton = document.getElementById("niche-natural");
+        naturalButton.disabled = natural == null;
+        naturalButton.classList.toggle("active", natural === threshold);
+        naturalButton.dataset.threshold = natural ?? "";
         const isNiche = (item) => votesOf(item) < threshold;
         const niche = withVotes.filter(isNiche);
         const mainstream = withVotes.filter((item) => !isNiche(item));
@@ -4068,7 +4104,7 @@
         });
         const releaseNote = document.getElementById("release-note");
         if (releaseNote) {
-          releaseNote.textContent = "słupki: liczba tytułów (zielony = najwyżej oceniany) · tabela: średnia ocena i pod nią liczba ocen, kolor od czerwonego (najniższa) do zielonego (najwyższa), bez koloru mniej niż 3 oceny · kliknij okres, aby zobaczyć tytuły";
+          releaseNote.textContent = "słupki: liczba tytułów · tabela: średnia ocena i pod nią liczba ocen, kolor od czerwonego (najniższa) do zielonego (najwyższa), bez koloru mniej niż 3 oceny · kliknij okres, aby zobaczyć tytuły";
         }
         destroyChart("release");
         const insights = document.getElementById("release-insights");
@@ -4076,6 +4112,7 @@
         const data = computeReleaseYears(stats, users, state.yearBin);
         if (!data) {
           document.getElementById("release-table").innerHTML = "";
+          document.getElementById("release-best").innerHTML = "";
           if (insights) insights.innerHTML = `<div class="empty">Brak danych o latach premiery.</div>`;
           if (hint) hint.textContent = "brak danych";
           renderReleaseFocus({ buckets: [] }, users);
@@ -4158,6 +4195,9 @@
             },
           },
         });
+        document.getElementById("release-best").innerHTML = best
+          ? `<i></i><span><strong>Zielony słupek (${esc(best.label)})</strong> to okres z najwyższą średnią oceną ${several ? "ekipy" : ""} (${fmtRate(best.avg, 2)}), liczony od 3 ocenionych tytułów. Wysokość słupka to nadal liczba tytułów.</span>`
+          : "";
         renderReleaseTable(data, users);
         renderReleaseFocus(data, users);
 
@@ -4738,6 +4778,14 @@
         if (!key || !state.crowdCtx) return;
         if (!state.crowdShow.delete(key)) state.crowdShow.add(key);
         renderCrowd(state.crowdCtx.stats, state.crowdCtx.users);
+      });
+
+      // Jump the slider to the sparsest point of the distribution
+      document.getElementById("niche-natural").addEventListener("click", (event) => {
+        const threshold = Number(event.currentTarget.dataset.threshold);
+        if (!threshold || !state.nicheCtx) return;
+        state.nicheThreshold = threshold;
+        renderNiche(state.nicheCtx.stats, state.nicheCtx.users);
       });
 
       // Niche threshold slider
