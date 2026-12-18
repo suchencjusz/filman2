@@ -156,6 +156,40 @@ class BuildSeansDataTests(unittest.TestCase):
         self.assertEqual(data["meta"]["watchlist_counts"], {"test_user_a": 0, "test_user_b": 0})
 
 
+class TasteProfileTests(unittest.TestCase):
+    def test_means_per_genre_and_overall(self):
+        horror = {"tags": {"genres": ["Horror"]}}
+        data = build_seans_data(
+            {
+                "test_user_a": export(
+                    movies=[
+                        media(1, "A", user_rate=3, **horror),
+                        media(2, "B", user_rate=5, **horror),
+                        media(3, "C", user_rate=9, tags={"genres": ["Dramat", "Horror"]}),
+                        media(4, "D", user_rate=0, **horror),  # unrated: no information
+                    ],
+                    series=[media(5, "E", "serial", user_rate=8, tags={"genres": ["Dramat"]})],
+                )
+            }
+        )
+        taste = data["taste"]["test_user_a"]
+        self.assertEqual(taste["rated"], 4)
+        self.assertEqual(taste["overall"], 6.25)  # (3 + 5 + 9 + 8) / 4
+        self.assertEqual(taste["genres"]["Horror"], [5.67, 3])
+        self.assertEqual(taste["genres"]["Dramat"], [8.5, 2])
+
+    def test_a_genre_repeated_on_one_title_counts_once(self):
+        data = build_seans_data(
+            {"test_user_a": export(movies=[media(1, "A", user_rate=4, tags=[{"type": "genre", "name": "X"}] * 2)])}
+        )
+        self.assertEqual(data["taste"]["test_user_a"]["genres"]["X"], [4.0, 1])
+
+    def test_nobody_rated_anything(self):
+        data = build_seans_data({"test_user_a": export(movies=[media(1, "A")]), "test_user_b": {}})
+        for user in ("test_user_a", "test_user_b"):
+            self.assertEqual(data["taste"][user], {"overall": None, "rated": 0, "genres": {}})
+
+
 class SummarizeSeansTests(unittest.TestCase):
     def test_headline_numbers(self):
         data = build_seans_data(

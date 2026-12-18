@@ -27,7 +27,7 @@ from .summary_service import (
     filmweb_url,
 )
 
-SEANS_VERSION = "1.0"
+SEANS_VERSION = "1.1"
 SYNOPSIS_MAX_CHARS = 320
 # Filmweb "want to see" levels are small integers; used to normalise priority.
 DEFAULT_MAX_PRIORITY = 3
@@ -61,6 +61,35 @@ def _watched_rates(export_payload: dict[str, Any]) -> dict[tuple[str, int], int 
             rate = _normalize_rate(raw.get("user_rate") if raw.get("user_rate") is not None else raw.get("rate"))
             watched[(kind, media_id)] = rate
     return watched
+
+
+def _taste_profile(export_payload: dict[str, Any]) -> dict[str, Any]:
+    """How a person rates, overall and per genre, from their own watched titles.
+
+    Used by the page to warn "this genre usually gets a low score from X" and
+    to forecast ratings. ``genres`` maps a name to ``[mean, rated_count]``.
+    Unrated titles carry no taste information and are ignored.
+    """
+    sums: dict[str, list[int]] = {}
+    total = rated = 0
+    for key in ("movies", "series"):
+        for raw in export_payload.get(key) or []:
+            if not isinstance(raw, dict):
+                continue
+            rate = _normalize_rate(raw.get("user_rate") if raw.get("user_rate") is not None else raw.get("rate"))
+            if rate is None:
+                continue
+            total += rate
+            rated += 1
+            for genre in set(_names(_default_tags(raw.get("tags") or []), "genres")):
+                bucket = sums.setdefault(genre, [0, 0])
+                bucket[0] += rate
+                bucket[1] += 1
+    return {
+        "overall": round(total / rated, 2) if rated else None,
+        "rated": rated,
+        "genres": {genre: [round(s / n, 2), n] for genre, (s, n) in sums.items()},
+    }
 
 
 def _fresh_candidate(kind: str, media_id: int, raw: dict[str, Any]) -> dict[str, Any]:
@@ -187,6 +216,7 @@ def build_seans_data(
         "candidates": candidates,
         "genres": _vocabulary(candidates, "genres"),
         "countries": _vocabulary(candidates, "countries"),
+        "taste": {user: _taste_profile(exports[user]) for user in users},
     }
 
 
