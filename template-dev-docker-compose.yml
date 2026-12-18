@@ -24,15 +24,20 @@ services:
       - ./:/app:delegated
 
     environment:
+      - TZ=Europe/Warsaw
       - SQLALCHEMY_DATABASE_URL=mysql://root:root1234@mariadb/filman_dev
+      # same random secret in filman_server, filman_crawler and filman_discord
+      # (guards reading/replacing the Filmweb session cookie)
+      - FILMAN_INTERNAL_TOKEN=
       - SENTRY_ENABLED=false
       - SENTRY_DSN=
       - PYTHONPATH=/app/src
       - MIGRATIONS_PATH=/app/migrations
       - ALEMBIC_INI=/app/alembic.ini
 
-    # run uvicorn with --reload so the process restarts on file changes
-    command: ["uvicorn", "filman_server.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    # run uvicorn with --reload so the process restarts on file changes;
+    # --reload-dir limits polling to our code (without it the whole /app incl. .venv is scanned)
+    command: ["uvicorn", "filman_server.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "/app/src"]
 
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -54,7 +59,10 @@ services:
       - ./:/app:delegated
 
     environment:
+      - TZ=Europe/Warsaw
       - DISCORD_TOKEN=
+      # same random secret in filman_server, filman_crawler and filman_discord
+      - FILMAN_INTERNAL_TOKEN=
       - PYTHONPATH=/app/src
 
     # use watchmedo to restart the bot process when Python files change
@@ -78,7 +86,14 @@ services:
       - ./:/app:delegated
 
     environment:
+      - TZ=Europe/Warsaw
       - CORE_ENDPOINT=http://filman_server:8000
+      # Filmweb session for the full vote history: paste cookies on Discord with
+      # /admin filmweb_cookies (stored on the server); this variable is only a fallback
+      # (value of the _artuser_prm cookie; login via API is blocked by reCAPTCHA)
+      - FILMWEB_REMEMBER_ME_COOKIE=
+      # same random secret in filman_server, filman_crawler and filman_discord
+      - FILMAN_INTERNAL_TOKEN=
       - SENTRY_ENABLED=false
       - SENTRY_DSN=
       - PYTHONPATH=/app/src
@@ -95,6 +110,7 @@ services:
     image: mariadb:10.6
     restart: always
     environment:
+      TZ: Europe/Warsaw
       MYSQL_ROOT_PASSWORD: root1234
       MYSQL_USER: root1234
       MYSQL_PASSWORD: root1234
@@ -115,6 +131,7 @@ services:
     ports:
       - "40001:80"
     environment:
+      - TZ=Europe/Warsaw
       - PMA_HOST=mariadb
       - PMA_PORT=3306 
     networks:

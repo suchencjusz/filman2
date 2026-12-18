@@ -292,7 +292,8 @@ def test_tasks_new_scrap_filmweb_users_movies(test_client: TestClient):
             params={"task_types": ["scrap_filmweb_user_watched_movies"]},
         )
         assert response.status_code == 200
-        assert response.json()["task_id"] == 1
+        # Mapping users already queued their full-sync tasks, so ids do not start at 1.
+        first_task_id = response.json()["task_id"]
         assert response.json()["task_status"] == "running"
         assert response.json()["task_type"] == "scrap_filmweb_user_watched_movies"
         # task_job order depends on the DB scan order, so only require a valid mapping job
@@ -312,7 +313,7 @@ def test_tasks_new_scrap_filmweb_users_movies(test_client: TestClient):
             params={"task_types": ["scrap_filmweb_user_watched_movies"]},
         )
         assert response.status_code == 200
-        assert response.json()["task_id"] == 1
+        assert response.json()["task_id"] == first_task_id
 
         frozen_time.tick(delta=61)
 
@@ -325,7 +326,7 @@ def test_tasks_new_scrap_filmweb_users_movies(test_client: TestClient):
             params={"task_types": ["scrap_filmweb_user_watched_movies"]},
         )
         assert response.status_code == 200
-        assert response.json()["task_id"] == 2
+        assert response.json()["task_id"] == first_task_id + 1
         assert response.json()["task_job"] in set(test_filmweb_nicknames) - {first_task_job}
 
 

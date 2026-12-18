@@ -352,38 +352,6 @@ def extract_vote_media_ids(votes: list) -> list[int]:
     return media_ids
 
 
-def extract_watchlist_media_ids(items: list | dict | None) -> list[int]:
-    """Extract numeric media IDs from a Filmweb want2see response."""
-    if isinstance(items, dict):
-        items = items.get("want2see") or items.get("items") or items.get("watchlist") or []
-
-    media_ids: list[int] = []
-    for item in items or []:
-        if isinstance(item, int):
-            media_id = item
-        elif isinstance(item, dict):
-            media_id = (
-                item.get("entity")
-                or item.get("id")
-                or item.get("mediaId")
-                or item.get("entityId")
-                or item.get("filmId")
-            )
-            if isinstance(media_id, dict):
-                media_id = media_id.get("id")
-        elif isinstance(item, (list, tuple)) and item:
-            media_id = item[0]
-        else:
-            media_id = None
-
-        if media_id is not None:
-            try:
-                media_ids.append(int(media_id))
-            except (TypeError, ValueError):
-                continue
-    return media_ids
-
-
 def extract_watchlist_entries(items: list | dict | None) -> list[dict]:
     """Parse Filmweb want2see entries: entity id, timestamp (ms) and level."""
     if isinstance(items, dict):

@@ -1,3 +1,24 @@
+"""Detect newly watched series of a user (task ``scrap_filmweb_user_watched_series``).
+
+Runs every 10 minutes for every mapped user and is the source of the Discord
+"X watched Y" notifications. ``task_job`` is the Filmweb nickname.
+
+Flow:
+1. resolve the nickname to Filmweb's numeric user id (cached for an hour),
+2. read the series already stored for the user from the server,
+3. fetch the user's vote list anonymously - Filmweb only exposes the 100
+   newest votes this way (older ones come from the authenticated full sync in
+   ``sync_user_watched.py``),
+4. for every title not stored yet fetch the vote details (date, rate, comment,
+   favorite, cinema flag) and store it,
+5. queue metadata scraping for titles without fresh metadata and a Discord
+   notification for every new title - except on the very first scrape of a
+   user, so registering does not flood the channel with 100 old titles.
+
+Changes to already stored votes (new rate/comment) are not handled here; the
+silent refresh task (``refresh_user_watched.py``) takes care of them.
+"""
+
 import datetime
 import logging
 
@@ -14,17 +35,20 @@ from .utils import (
     TaskTypes,
     Updaters,
     extract_vote_media_ids,
-    extract_watchlist_media_ids,
     fetch_filmweb_user_id,
 )
 
 
 class Scraper:
+    """New watched series of one user + Discord notifications."""
+
     def __init__(self, headers=None, endpoint_url=None, session=None, server_session=None):
         self.headers = headers
         self.endpoint_url = endpoint_url.rstrip("/") if endpoint_url else endpoint_url
         self.session = session
         self.server_session = server_session
+        # Filmweb requests (rate limited, anonymous) and filman_server requests use
+        # separate sessions; both helpers return the body text or None.
         self.fetch = Updaters(headers, self.endpoint_url, session=session).fetch
         self.server_fetch = Updaters(headers, self.endpoint_url, session=server_session).fetch
 
@@ -39,6 +63,7 @@ class Scraper:
             logging.error(f"Error resolving Filmweb user id for {task.task_job}")
             return False
 
+        # Anonymous vote list: only the 100 newest votes, newest first.
         last_100_watched = f"https://www.filmweb.pl/api/v1/users/{filmweb_user_id}/votes/serial"
         user_already_watched = f"{self.endpoint_url}/filmweb/watched"
 
@@ -84,6 +109,7 @@ class Scraper:
             logging.error(f"Error fetching last 100 watched series from filmweb: {e}")
             return False
 
+        # Nothing stored yet = first scrape of this user: store silently, no notifications.
         first_time_scrap = user_already_watched_ids == []
         already_watched_set = set(user_already_watched_ids)
 
@@ -93,6 +119,7 @@ class Scraper:
 
         logging.debug(f"Found {len(new_series_watched)} new series watched")
 
+        # One Filmweb request per new title (usually 0-2 per run, up to 100 on the first scrape).
         for series_id in new_series_watched:
             try:
                 logging.debug(f"Fetching user series rate for series from filmweb: {series_id}")
@@ -149,21 +176,6 @@ class Scraper:
             logging.error(e)
             return False
 
-    def _sync_watchlist(self, filmweb_id: str, filmweb_user_id: int) -> None:
-        try:
-            raw = self.fetch(
-                f"https://www.filmweb.pl/api/v1/user/{filmweb_user_id}/want2see/serial"
-            )
-            if raw is None:
-                logging.warning(f"Error fetching watchlist for {filmweb_id}")
-                return
-            media_ids = extract_watchlist_media_ids(ujson.loads(raw))
-            filmweb = FilmWeb(self.headers, self.endpoint_url, session=self.server_session)
-            if not filmweb.sync_watchlist(filmweb_id, "serial", media_ids):
-                logging.warning(f"Error syncing watchlist for {filmweb_id}")
-        except Exception as e:
-            logging.warning(f"Error syncing watchlist for {filmweb_id}: {e}")
-
     def update_data(
         self,
         filmweb_id: str,
@@ -174,6 +186,8 @@ class Scraper:
     ) -> bool:
         logging.debug(f"Updating series data for user: {filmweb_id}")
 
+        # For every new title: store it, queue metadata if missing/stale, notify Discord.
+        # A failure for one title is logged and skipped; the task still completes.
         filmweb = FilmWeb(self.headers, self.endpoint_url, session=self.server_session)
         tasks = Tasks(self.headers, self.endpoint_url, session=self.server_session)
         dc_notifications = DiscordNotifications(self.headers, self.endpoint_url, session=self.server_session)
@@ -214,5 +228,4 @@ class Scraper:
                 logging.error(e)
                 continue
 
-        self._sync_watchlist(filmweb_id, filmweb_user_id)
         return tasks.update_task_status(task_id, TaskStatus.COMPLETED)

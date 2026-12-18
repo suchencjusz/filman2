@@ -56,6 +56,8 @@ def _make_task(task_type: TaskTypes = TaskTypes.REFRESH_FILMWEB_USER_WATCHED_MOV
 def _server_handler(method, url, kwargs):
     if url.endswith("/filmweb/user/watched/stale"):
         media_type = kwargs["params"]["media_type"]
+        if kwargs["params"].get("never_refreshed"):
+            return _FakeResponse(200, [])  # no backlog from a full sync
         assert kwargs["params"]["limit"] == 20
         return _FakeResponse(200, [10, 20, 30] if media_type == "film" else [201])
     if "/filmweb/watched/fw_user/30" in url:
@@ -225,3 +227,107 @@ def test_do_task_dispatches_refresh_tasks_with_media_type(monkeypatch):
 
     assert created["media_type"] == "serial"
     assert created["task_type"] == TaskTypes.REFRESH_FILMWEB_USER_WATCHED_SERIES
+
+
+def _backlog_server(backlog, regular, created):
+    def handler(method, url, kwargs):
+        if url.endswith("/filmweb/user/watched/stale"):
+            params = kwargs["params"]
+            if params.get("never_refreshed"):
+                assert params["limit"] == 50
+                return _FakeResponse(200, backlog)
+            return _FakeResponse(200, regular[: params["limit"]])
+        if url.endswith("/filmweb/watched") and method == "POST":
+            return _FakeResponse(200, {"ok": True})
+        if "/tasks/update/status/" in url:
+            return _FakeResponse(200, {"ok": True})
+        if url.endswith("/tasks/create"):
+            created.append(kwargs["json"])
+            return _FakeResponse(200, {"ok": True})
+        raise AssertionError(f"Unexpected server request: {method} {url}")
+
+    return handler
+
+
+def _vote_handler(failing=()):
+    def handler(method, url, kwargs):
+        if url.endswith("/api/v1/users/fw_user/id"):
+            return _FakeResponse(200, {"userId": 555})
+        media_id = int(url.rsplit("/", 1)[-1])
+        if media_id in failing:
+            return _FakeResponse(404, None)
+        return _FakeResponse(200, {"timestamp": 1700000000000, "rate": 7})
+
+    return handler
+
+
+def _refreshed_ids(server_session):
+    return [
+        call["kwargs"]["json"]["id_media"]
+        for call in server_session.calls
+        if call["method"] == "POST" and call["url"].endswith("/filmweb/watched")
+    ]
+
+
+def test_full_backlog_batch_queues_continuation_after_completing():
+    backlog = list(range(1000, 1050))
+    created = []
+    server_session = _FakeSession(_backlog_server(backlog, backlog, created))
+    scraper = Scraper(
+        headers={},
+        endpoint_url="http://filman_server:8000",
+        session=_FakeSession(_vote_handler()),
+        server_session=server_session,
+        media_type="film",
+    )
+
+    assert scraper.scrap(_make_task(task_id=21)) is True
+
+    assert _refreshed_ids(server_session) == backlog
+    # Regular rotation is skipped while a full backlog batch is processed.
+    stale_calls = [c for c in server_session.calls if c["url"].endswith("/watched/stale")]
+    assert len(stale_calls) == 1
+    # The task is completed before its continuation is queued (dedup of active tasks).
+    urls = server_session.urls()
+    assert urls.index("http://filman_server:8000/tasks/update/status/21/completed") < urls.index(
+        "http://filman_server:8000/tasks/create"
+    )
+    assert [(c["task_type"], c["task_job"]) for c in created] == [
+        ("refresh_filmweb_user_watched_movies", "fw_user")
+    ]
+
+
+def test_small_backlog_is_combined_with_regular_rotation_without_continuation():
+    created = []
+    backlog = [1, 2]
+    regular = [1, 2, 3, 4]  # never refreshed rows sort first in the rotation
+    server_session = _FakeSession(_backlog_server(backlog, regular, created))
+    scraper = Scraper(
+        headers={},
+        endpoint_url="http://filman_server:8000",
+        session=_FakeSession(_vote_handler()),
+        server_session=server_session,
+        media_type="film",
+    )
+
+    assert scraper.scrap(_make_task()) is True
+
+    assert _refreshed_ids(server_session) == [1, 2, 3, 4]
+    assert created == []
+
+
+def test_backlog_that_keeps_failing_does_not_loop():
+    backlog = list(range(2000, 2050))
+    created = []
+    server_session = _FakeSession(_backlog_server(backlog, backlog, created))
+    scraper = Scraper(
+        headers={},
+        endpoint_url="http://filman_server:8000",
+        session=_FakeSession(_vote_handler(failing=set(backlog))),
+        server_session=server_session,
+        media_type="serial",
+    )
+
+    assert scraper.scrap(_make_task(TaskTypes.REFRESH_FILMWEB_USER_WATCHED_SERIES)) is True
+    assert _refreshed_ids(server_session) == []
+    assert created == []

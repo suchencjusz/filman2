@@ -21,6 +21,9 @@ services:
       - SENTRY_DSN=
       - SQLALCHEMY_DATABASE_URL=mysql://root:root1234@mariadb/filman_db
       - RUN_MIGRATIONS_ON_STARTUP=1
+      # same random secret in filman_server, filman_crawler and filman_discord
+      # (guards reading/replacing the Filmweb session cookie)
+      - FILMAN_INTERNAL_TOKEN=
       
       # - MIGRATIONS_PATH=/app/migrations
       # - ALEMBIC_INI=/app/alembic.ini
@@ -40,6 +43,8 @@ services:
 
     environment:
       - DISCORD_TOKEN=
+      # same random secret in filman_server, filman_crawler and filman_discord
+      - FILMAN_INTERNAL_TOKEN=
       - TZ=Europe/Warsaw
 
     networks:
@@ -56,6 +61,12 @@ services:
     environment:
       - TZ=Europe/Warsaw
       - CORE_ENDPOINT=http://filman_server:8000
+      # Filmweb session for the full vote history: paste cookies on Discord with
+      # /admin filmweb_cookies (stored on the server); this variable is only a fallback
+      # (value of the _artuser_prm cookie; login via API is blocked by reCAPTCHA)
+      - FILMWEB_REMEMBER_ME_COOKIE=
+      # same random secret in filman_server, filman_crawler and filman_discord
+      - FILMAN_INTERNAL_TOKEN=
       - SENTRY_ENABLED=false
       # - SENTRY_DSN=
 

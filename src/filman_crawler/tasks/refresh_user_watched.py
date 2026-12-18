@@ -7,6 +7,13 @@ re-fetches the per-title vote payload.
 
 Refreshing must be completely silent: no ``send_discord_notification`` tasks and
 no metadata scraping tasks are created here.
+
+Titles inserted by the full history sync have never been refreshed
+(``updated_at`` is NULL). While such a backlog exists, a task processes up to
+``BACKLOG_BATCH_SIZE`` of them and queues its own continuation, so a fresh
+history of hundreds of titles is completed within minutes instead of waiting
+for the 2-hourly rotation. A batch stays small enough to finish well before the
+server's 5-minute stuck-task recovery.
 """
 
 from __future__ import annotations
@@ -17,9 +24,10 @@ from urllib.parse import quote
 
 from filman_server.database.schemas import FilmWebUserWatchedCreate
 
-from .utils import FilmWeb, Task, Tasks, TaskStatus, Updaters, fetch_filmweb_user_id
+from .utils import FilmWeb, Task, Tasks, TaskStatus, TaskTypes, Updaters, fetch_filmweb_user_id
 
 REFRESH_BATCH_SIZE = 20
+BACKLOG_BATCH_SIZE = 50
 FILMWEB_VOTE_URL = "https://www.filmweb.pl/api/v1/users/{user_id}/votes/{kind}/{media_id}"
 
 
@@ -81,9 +89,20 @@ class Scraper:
     def scrap(self, task: Task) -> bool:
         logging.info(f"Refreshing watched {self._vote_kind} entries for user: {task.task_job}")
 
-        media_ids = self._stale_media_ids(task.task_job)
-        if media_ids is None:
+        backlog = self._stale_media_ids(task.task_job, limit=BACKLOG_BATCH_SIZE, never_refreshed=True)
+        if backlog is None:
             return False
+
+        if len(backlog) >= BACKLOG_BATCH_SIZE:
+            media_ids = backlog
+        else:
+            # Small (or no) backlog: also run the regular rotation. Never refreshed rows
+            # sort first, so titles that keep failing cannot starve the rotation.
+            regular = self._stale_media_ids(task.task_job, limit=len(backlog) + self.batch_size)
+            if regular is None:
+                return False
+            media_ids = list(dict.fromkeys(backlog + regular))
+        backlog_ids = set(backlog)
 
         if not media_ids:
             logging.info(f"No watched {self._vote_kind} entries to refresh for {task.task_job}")
@@ -95,6 +114,7 @@ class Scraper:
             return False
 
         refreshed = 0
+        refreshed_backlog = 0
         for media_id in media_ids:
             payload = self._fetch_vote(filmweb_user_id, media_id)
             if payload is None:
@@ -107,21 +127,48 @@ class Scraper:
                 continue
 
             refreshed += 1
+            if media_id in backlog_ids:
+                refreshed_backlog += 1
 
         logging.info(
             f"Refreshed {refreshed}/{len(media_ids)} watched {self._vote_kind} entries for {task.task_job}"
         )
-        return self._tasks.update_task_status(task.task_id, TaskStatus.COMPLETED)
+        if not self._tasks.update_task_status(task.task_id, TaskStatus.COMPLETED):
+            return False
 
-    def _stale_media_ids(self, filmweb_id: str) -> list[int] | None:
+        # More never-refreshed titles are probably waiting; continue only while making
+        # progress so titles that keep failing cannot loop forever.
+        if len(backlog) >= BACKLOG_BATCH_SIZE and refreshed_backlog > 0:
+            self._queue_continuation(task)
+        return True
+
+    def _queue_continuation(self, task: Task) -> None:
+        created = self._tasks.create_task(
+            Task(
+                task_id=0,
+                task_status=TaskStatus.QUEUED,
+                task_type=(
+                    TaskTypes.REFRESH_FILMWEB_USER_WATCHED_SERIES
+                    if self.media_type == "serial"
+                    else TaskTypes.REFRESH_FILMWEB_USER_WATCHED_MOVIES
+                ),
+                task_job=task.task_job,
+                task_created=datetime.datetime.now(),
+            )
+        )
+        if created:
+            logging.info(f"Queued next watched {self._vote_kind} backlog batch for {task.task_job}")
+        else:
+            logging.warning(f"Could not queue next watched {self._vote_kind} backlog batch for {task.task_job}")
+
+    def _stale_media_ids(self, filmweb_id: str, limit: int, never_refreshed: bool = False) -> list[int] | None:
+        params = {"filmweb_id": filmweb_id, "media_type": self.media_type, "limit": limit}
+        if never_refreshed:
+            params["never_refreshed"] = "true"
         response = self._server._request(
             "GET",
             f"{self.endpoint_url}/filmweb/user/watched/stale",
-            params={
-                "filmweb_id": filmweb_id,
-                "media_type": self.media_type,
-                "limit": self.batch_size,
-            },
+            params=params,
         )
         if response is None:
             logging.error(f"Error fetching stale watched ids for {filmweb_id}")

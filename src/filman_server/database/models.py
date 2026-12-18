@@ -191,3 +191,13 @@ class Task(Base):
     task_created = Column(DateTime)
     task_started = Column(DateTime)
     task_finished = Column(DateTime)
+
+
+class AppSetting(Base):
+    """Small key/value store for runtime configuration (e.g. the Filmweb session cookie)."""
+
+    __tablename__ = "app_settings"
+
+    key = Column(String(64), primary_key=True)
+    value = Column(Text, nullable=True)
+    updated_at = Column(DateTime, nullable=True, default=datetime.now, onupdate=datetime.now)

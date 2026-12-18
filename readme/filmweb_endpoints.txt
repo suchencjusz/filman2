@@ -158,39 +158,3 @@ response (jakie sa oczekiwane w kodzie)
 
 krotki opis co to moze robic albo co robi
 Alternatywny generator linku do filmu na Filmweb (uzywany w powiadomieniach Discord).
-
----
-url
-https://www.filmweb.pl/api/v1/users/6737292/votes/film/31793
-
-response (jakie sa oczekiwane w kodzie)
-- timestamp
-- rate
-- comment
-- favorite
-
-krotki opis co to moze robic albo co robi
-Szczegoly oceny konkretnego filmu przez specyficznego uzytkownika filip_prorok. Test reachability dla tego endpointu.
-
----
-url
-https://www.filmweb.pl/api/v1/users/6737292/votes/film
-
-response (jakie sa oczekiwane w kodzie)
-- lista elementow, gdzie kazdy element ma co najmniej index [0] = id filmu
-
-krotki opis co to moze robic albo co robi
-Lista wszystkich ocen filmow dla uzytkownika filip_prorok. Test reachability dla tego endpointu.
-
----
-url
-https://www.filmweb.pl/api/v1/users/5604439/votes/film/10112240
-
-response (jakie sa oczekiwane w kodzie)
-- timestamp
-- rate
-- comment
-- favorite
-
-krotki opis co to moze robic albo co robi
-Szczegoly oceny konkretnego filmu przez specyficznego uzytkownika tirstus. Test reachability dla tego endpointu.

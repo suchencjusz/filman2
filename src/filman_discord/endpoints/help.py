@@ -124,6 +124,7 @@ async def info_subcommand(ctx: lightbulb.SlashContext) -> None:
     embed.add_field(name="`/info basic`", value="Podstawowe informacje o bocie")
     embed.add_field(name="`/info database`", value="Informacje o bazie danych")
     embed.add_field(name="`/info tasks`", value="Statystyki i aktualne zadania bota")
+    embed.add_field(name="`/info filmweb`", value="Ważność sesji (tokenu) Filmweb do pełnej historii ocen")
 
     embed.set_footer(
         text=f"Requested by {ctx.author}",

@@ -758,7 +758,7 @@
         </div>
         <div class="revolver-controls">
           <button type="button" id="revolver-prev" aria-label="Poprzedni wskaźnik">◀</button>
-          <span class="revolver-counter" id="revolver-counter">1 / 7</span>
+          <span class="revolver-counter" id="revolver-counter">1 / 6</span>
           <button type="button" id="revolver-next" aria-label="Następny wskaźnik">▶</button>
         </div>
       </div>
@@ -770,6 +770,14 @@
         <div class="stage-context" id="stage-context"></div>
         <div class="stage-preview" id="stage-preview"></div>
       </div>
+    </section>
+
+    <section class="card" id="solo-section" style="margin-bottom: 24px;">
+      <div class="section-title">
+        <span>Seanse ogółem</span>
+        <span class="hint">cała biblioteka każdej osoby, nie tylko wspólne tytuły</span>
+      </div>
+      <div class="stat-pills" id="solo-pills" style="margin-top: 0;"></div>
     </section>
 
     <section class="card" id="pairwise-section" style="margin-bottom: 24px; display: none;">
@@ -1127,17 +1135,6 @@
         if (arr.length < 2) return 0;
         const m = mean(arr);
         return Math.sqrt(arr.reduce((acc, v) => acc + (v - m) ** 2, 0) / arr.length);
-      };
-      const pearson = (xs, ys) => {
-        if (xs.length < 2 || xs.length !== ys.length) return null;
-        const mx = mean(xs), my = mean(ys);
-        let num = 0, dx = 0, dy = 0;
-        for (let i = 0; i < xs.length; i++) {
-          const ax = xs[i] - mx, ay = ys[i] - my;
-          num += ax * ay; dx += ax * ax; dy += ay * ay;
-        }
-        if (dx === 0 || dy === 0) return null;
-        return Math.round((num / Math.sqrt(dx * dy)) * 10000) / 10000;
       };
       const pluralPl = (count, one, few, many) => {
         const n = Math.abs(Number(count) || 0);
@@ -1641,19 +1638,10 @@
               agreement_pct: pairSpreads.length
                 ? Math.round(mean(pairSpreads.map((spread) => Math.max(0, 1 - spread / 9) * 100)) * 10) / 10
                 : 0,
-              pearson_r: pearson(r1, r2),
             });
           }
         }
         pairwise.sort((a, b) => (b.agreement_pct - a.agreement_pct) || a.user_a.localeCompare(b.user_a, "pl"));
-
-        let pearsonR = null;
-        if (users.length === 2) {
-          pearsonR = pairwise[0]?.pearson_r ?? null;
-        } else {
-          const valid = pairwise.map((pair) => pair.pearson_r).filter((value) => value != null);
-          pearsonR = valid.length ? Math.round(mean(valid) * 10000) / 10000 : null;
-        }
 
         let harsherPerson = null, harsherBy = 0;
         if (rated.length) {
@@ -1777,7 +1765,6 @@
           rated,
           ratedCount: rated.length,
           agreementPct,
-          pearsonR,
           byUserRatings,
           pairwise,
           harsherPerson,
@@ -3163,7 +3150,7 @@
             const classes = ["matrix-cell"];
             if (key === bestKey) classes.push("best-pair");
             if (key === worstKey && pair !== best) classes.push("worst-pair");
-            const title = `${rowUser} × ${colUser}: ${agreement.toFixed(1)}% · r=${pair.pearson_r != null ? pair.pearson_r.toFixed(2) : "—"} · ${pair.rated_count} tyt.`;
+            const title = `${rowUser} × ${colUser}: ${agreement.toFixed(1)}% · ${pair.rated_count} tyt.`;
             return `<td class="${classes.join(" ")}" style="background:${background}" title="${esc(title)}">${agreement.toFixed(1)}%</td>`;
           }).join("");
           return `<tr><th style="color:${userColor(rowUser)}">${esc(rowUser)}</th>${cells}</tr>`;
@@ -4220,8 +4207,6 @@
         const movieTimeSub = stats.movieMinutes
           ? `${stats.moviesCount} wspólnych filmów · ok. ${days.toFixed(1)} doby ciągłego seansu`
           : "Brak danych o czasie trwania filmów";
-        const pearsonText = stats.pearsonR != null ? stats.pearsonR.toFixed(2) : "—";
-        const sigmaSub = users.map((user) => `${user}: σ=${stats.byUserRatings[user].std.toFixed(2)}`).join(" · ");
         const biasText = stats.harsherPerson
           ? `${stats.harsherPerson} zaniża średnią o ${stats.harsherBy.toFixed(2)} pkt`
           : "Idealny remis (0.00 pkt)";
@@ -4233,7 +4218,6 @@
         const watchlistCoverage = stats.watchlist.total
           ? (stats.watchlist.shared_count / stats.watchlist.total) * 100
           : 0;
-        const pearsonGauge = stats.pearsonR != null ? Math.max(0, Math.min(100, ((stats.pearsonR + 1) / 2) * 100)) : 0;
         const kpis = [
           {
             label: "Zgodność gustu",
@@ -4254,18 +4238,6 @@
             sub: `${stats.moviesCount} filmów · ${stats.seriesCount} seriali`,
             context: `Udział wspólnych seansów w bibliotekach: ${coverage.map((row) => `${row.user} ${row.pct.toFixed(0)}%`).join(" · ") || "Brak danych o pokryciu bibliotek."}`,
             tooltip: "Liczba filmów i seriali obejrzanych przez wszystkich aktualnie zaznaczonych uczestników.",
-          },
-          {
-            label: users.length === 2 ? "Korelacja Pearsona" : "Śr. korelacja par",
-            short: "Pearson",
-            icon: "ρ",
-            value: pearsonText,
-            gauge: pearsonGauge,
-            sub: `rozrzut ocen: ${sigmaSub}`,
-            context: stats.pearsonR == null
-              ? "Za mało wspólnych ocen, by wyznaczyć kierunek Waszych reakcji."
-              : (stats.pearsonR >= 0.7 ? "Reagujecie niemal identycznie — gdy jednemu się podoba, reszta też daje wysokie noty." : (stats.pearsonR >= 0.3 ? "Zbieżny kierunek, różna skala — zgadzacie się co jest dobre, choć różni Was entuzjazm." : "Brak wspólnego wzorca — oceny rozchodzą się niezależnie lub wręcz odwrotnie.")),
-            tooltip: "Współczynnik od -1 do +1 pokazujący, czy Wasze oceny rosną i spadają na tych samych tytułach.",
           },
           {
             label: "Surowszy krytyk",
@@ -4336,6 +4308,8 @@
             </div>
           `;
         }).join("");
+
+        renderSoloPills(users);
 
         document.getElementById("hipster-pills").innerHTML = users.map((user) => {
           const overall = stats.crowd.overall.by_user[user] || {};
@@ -4469,6 +4443,40 @@
 
         renderCharts(stats, users);
         renderTable(activeTitles, users);
+      }
+
+      // Short per-person block computed from each participant's whole library
+      // (not only the titles everyone shares), so it follows the user pills.
+      function renderSoloPills(users) {
+        const target = document.getElementById("solo-pills");
+        if (!target) return;
+        const profiles = data.profiles || {};
+        target.innerHTML = users.map((user) => {
+          const entries = userItems(user).map((item) => ({ item, own: item.by_user[user] || {} }));
+          const movies = entries.filter(({ item }) => item.type !== "series");
+          const seriesCount = entries.length - movies.length;
+          const rates = entries.map(({ own }) => own.rate).filter((rate) => rate != null);
+          const mean = rates.length ? rates.reduce((sum, rate) => sum + rate, 0) / rates.length : null;
+          const minutes = movies.reduce((sum, { item }) => sum + (Number(item.duration_minutes) || 0), 0);
+          const hearts = entries.filter(({ own }) => own.favorite).length;
+          const cinema = entries.filter(({ own }) => own.seen_in_cinema).length;
+          const lastDate = entries.map(({ own }) => own.date).filter(Boolean).sort().pop();
+          const watchlist = profiles[user]?.watchlist_count;
+          const extras = [
+            minutes ? `${Math.round(minutes / 60).toLocaleString("pl")} h filmów` : null,
+            `♥ ${hearts}`,
+            `🎟 ${cinema}`,
+            watchlist != null ? `chcę zobaczyć: ${watchlist}` : null,
+          ].filter(Boolean).join(" · ");
+          return `
+            <div class="stat-pill">
+              <strong style="color:${userColor(user)}">${esc(user)}</strong>
+              ${entries.length.toLocaleString("pl")} tytułów (${movies.length} filmów, ${seriesCount} seriali)
+              · śr. ${fmtRate(mean, 2)} z ${rates.length} ocen
+              <div style="margin-top:4px;color:var(--dim);">${extras}${lastDate ? ` · ostatni seans: ${esc(lastDate.slice(0, 10))}` : ""}</div>
+            </div>
+          `;
+        }).join("");
       }
 
       function renderAll() {

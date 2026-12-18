@@ -20,8 +20,10 @@ pytestmark = pytest.mark.skipif(
 
 MOVIE_ID = "734"
 SERIES_ID = "697645"
-FILMWEB_USER_ID = "sucheta348"
-FILMWEB_USER_NUMERIC_ID = "4347201"
+# A public Filmweb account to probe user endpoints with. Not hardcoded: pick an
+# account you own (ideally one that rated MOVIE_ID and SERIES_ID).
+FILMWEB_USER_ID = os.environ.get("FILMWEB_LIVE_TEST_USER", "").strip()
+FILMWEB_USER_NUMERIC_ID = os.environ.get("FILMWEB_LIVE_TEST_USER_ID", "").strip()
 MOVIE_TITLE_SLUG = "placeholder-title"
 MOVIE_YEAR = "2024"
 
@@ -63,6 +65,11 @@ def _build_urls() -> list[str]:
     urls: list[str] = []
 
     for template in templates:
+        needs_user = "{filmweb_id}" in template or "{filmweb_user_id}" in template
+        if needs_user and not (FILMWEB_USER_ID and FILMWEB_USER_NUMERIC_ID):
+            # Set FILMWEB_LIVE_TEST_USER (nick) and FILMWEB_LIVE_TEST_USER_ID
+            # (numeric id) to include the per-user endpoints.
+            continue
         urls.extend(_expand_template(template))
 
     # Keep insertion order while deduplicating.
@@ -132,7 +139,7 @@ def test_filmweb_endpoint_reachable(url: str):
     if url == "https://www.filmweb.pl/api/v1/film/10119673/preview":
         _assert_preview_payload(response.json())
 
-    if url == "https://www.filmweb.pl/api/v1/users/4347201/votes/film":
+    if FILMWEB_USER_NUMERIC_ID and url == f"https://www.filmweb.pl/api/v1/users/{FILMWEB_USER_NUMERIC_ID}/votes/film":
         _assert_votes_payload(response.json())
 
     if url.endswith("/rating") and "/api/v1/film/" in url and "/critics/" not in url:

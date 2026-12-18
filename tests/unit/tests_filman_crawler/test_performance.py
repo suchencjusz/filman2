@@ -171,7 +171,7 @@ def test_watched_scraper_does_not_queue_fresh_metadata(
     monkeypatch.setattr(f"{module}.Tasks", MagicMock(return_value=tasks))
 
     scraper = scraper_class(headers={}, endpoint_url="http://server")
-    monkeypatch.setattr(scraper, "_sync_watchlist", lambda filmweb_id, filmweb_user_id: None)
+    scraper.fetch = MagicMock()
     watched = FilmWebUserWatchedCreate(id_media=628, filmweb_id="user", media_type=media_type)
     kwargs = {
         "filmweb_id": "user",
@@ -184,6 +184,8 @@ def test_watched_scraper_does_not_queue_fresh_metadata(
     assert scraper.update_data(**kwargs) is True
     tasks.create_task.assert_not_called()
     tasks.update_task_status.assert_called_once_with(7, TaskStatus.COMPLETED)
+    # Storing votes makes no Filmweb request (the watchlist has its own task).
+    scraper.fetch.assert_not_called()
 
 
 WATCHED_SCRAPERS_ARGNAMES = (
@@ -236,7 +238,6 @@ def _watched_scraper(
     monkeypatch.setattr(f"{module}.DiscordNotifications", MagicMock(return_value=notifications))
 
     scraper = scraper_class(headers={}, endpoint_url="http://server")
-    monkeypatch.setattr(scraper, "_sync_watchlist", lambda filmweb_id, filmweb_user_id: None)
     return scraper, filmweb, tasks, notifications
 
 
@@ -359,12 +360,12 @@ def test_watched_scraper_survives_failing_notification(
     tasks.update_task_status.assert_called_once_with(7, TaskStatus.COMPLETED)
 
 
-def test_stuck_task_recovery_uses_dedicated_endpoint():
+def test_orphaned_task_recovery_requeues_all_running_tasks():
     session = MagicMock(spec=requests.Session)
     session.get.return_value = MagicMock(status_code=200)
-    assert main.recover_stuck_tasks(session) is True
+    assert main.recover_orphaned_tasks(session) is True
     session.get.assert_called_once_with(
-        f"{main.CORE_ENDPOINT}/tasks/update/stuck/15",
+        f"{main.CORE_ENDPOINT}/tasks/update/stuck/0",
         headers=utils.SERVER_HEADERS,
         timeout=utils.DEFAULT_TIMEOUT,
     )

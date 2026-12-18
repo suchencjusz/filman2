@@ -130,11 +130,11 @@ class TestSummaryService(unittest.TestCase):
         self.assertEqual(summary["basics"]["total_count"], 0)
         self.assertIsNone(summary["basics"]["total_duration_minutes"])
         self.assertEqual(summary["ratings"]["agreement_pct"], 0.0)
-        self.assertIsNone(summary["ratings"]["pearson_r"])
+        self.assertNotIn("pearson_r", summary["ratings"])
         self.assertEqual(summary["ratings"]["bias"]["harsher_by"], 0.0)
         self.assertEqual(summary["titles"], [])
 
-    def test_pearson_bias_quadrants_and_dynamics(self):
+    def test_bias_quadrants_and_dynamics(self):
         pairs = _make_sample_pairs()
         summary = compute_summary(
             pairs,
@@ -160,8 +160,6 @@ class TestSummaryService(unittest.TestCase):
         self.assertEqual(ratings["bias"]["harsher_person"], "ania")
         self.assertAlmostEqual(ratings["bias"]["harsher_by"], 1.75)
         self.assertEqual(ratings["bias"]["wider_spread_person"], "ania")
-        self.assertIsNotNone(ratings["pearson_r"])
-        self.assertGreater(ratings["pearson_r"], 0.5)
 
         self.assertEqual(
             ratings["quadrants"],
@@ -173,14 +171,6 @@ class TestSummaryService(unittest.TestCase):
             summary["extremes"]["biggest_disagreements_3"][0]["title"], "Kontrowersyjny Serial"
         )
 
-
-    def test_pearson_zero_variance_returns_none(self):
-        pairs = [
-            WatchedPair(1, "A", "movie", 2020, date(2026, 1, 1), 7, 8),
-            WatchedPair(2, "B", "movie", 2021, date(2026, 1, 2), 7, 9),
-        ]
-        summary = compute_summary(pairs, period="all")
-        self.assertIsNone(summary["ratings"]["pearson_r"])
 
     def test_sqlite_loader_without_optional_columns(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -383,7 +373,6 @@ class TestSummaryService(unittest.TestCase):
             self.assertEqual(summary["meta"]["participants"], ["ania", "janek", "piotr"])
             self.assertEqual(summary["basics"]["total_count"], 2)
             self.assertEqual(len(summary["ratings"]["pairwise"]), 3)
-            self.assertIsNotNone(summary["ratings"]["pearson_r"])
 
             by_id = {t["id"]: t for t in summary["titles"]}
             self.assertEqual(by_id[1]["max_days_diff"], 0)

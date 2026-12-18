@@ -922,19 +922,6 @@ def _std(values: list[float]) -> float:
     return math.sqrt(variance)
 
 
-def _pearson(xs: list[float], ys: list[float]) -> float | None:
-    if len(xs) < 2 or len(xs) != len(ys):
-        return None
-    mx = _mean(xs)
-    my = _mean(ys)
-    num = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
-    den_x = math.sqrt(sum((x - mx) ** 2 for x in xs))
-    den_y = math.sqrt(sum((y - my) ** 2 for y in ys))
-    if den_x == 0.0 or den_y == 0.0:
-        return None
-    return round(num / (den_x * den_y), 4)
-
-
 def _agreement_pct_from_spreads(spreads: list[int | float]) -> float:
     if not spreads:
         return 0.0
@@ -1475,7 +1462,7 @@ def compute_summary(
             "distribution": dist,
         }
 
-    # Pairwise matrix & Pearson correlation
+    # Pairwise agreement matrix
     pairwise: list[dict[str, Any]] = []
     for u1, u2 in combinations(users, 2):
         r1 = rates_by_user[u1]
@@ -1487,17 +1474,10 @@ def compute_summary(
                 "user_b": u2,
                 "rated_count": len(r1),
                 "agreement_pct": _agreement_pct_from_spreads(pair_spreads),
-                "pearson_r": _pearson(r1, r2),
                 "mean_diff": round(_mean(r1) - _mean(r2), 2) if r1 else 0.0,
             }
         )
     pairwise.sort(key=lambda p: (-p["agreement_pct"], p["user_a"], p["user_b"]))
-
-    if len(users) == 2:
-        pearson_r = pairwise[0]["pearson_r"] if pairwise else None
-    else:
-        valid_pearsons = [p["pearson_r"] for p in pairwise if p["pearson_r"] is not None]
-        pearson_r = round(_mean(valid_pearsons), 4) if valid_pearsons else None
 
     if rated_items:
         means_list = [(u, by_user_ratings[u]["mean"]) for u in users]
@@ -1701,7 +1681,6 @@ def compute_summary(
         "ratings": {
             "rated_count": len(rated_items),
             "agreement_pct": _agreement_pct_from_spreads(spreads),
-            "pearson_r": pearson_r,
             "by_user": by_user_ratings,
             "pairwise": pairwise,
             "bias": {

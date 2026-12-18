@@ -167,6 +167,53 @@ class FilmWebUserWatchedCreate(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class FilmWebUserWatchedSyncItem(BaseModel):
+    id_media: int
+    date: datetime | None = None
+    rate: int | None = None
+
+
+class FilmWebUserWatchedSync(BaseModel):
+    """Complete watched history of one user and media type (full Filmweb sync).
+
+    Missing titles are created silently; ``remove_missing`` deletes stored titles
+    absent from ``items`` and must only be set when the history is complete.
+    """
+
+    filmweb_id: str
+    media_type: str = "film"
+    items: list[FilmWebUserWatchedSyncItem] = Field(default_factory=list)
+    remove_missing: bool = False
+    model_config = ConfigDict(from_attributes=True)
+
+
+class FilmWebUserWatchedSyncResult(BaseModel):
+    created: int = 0
+    updated: int = 0
+    removed: int = 0
+    total: int = 0
+
+
+class FilmwebSessionCookieSet(BaseModel):
+    """Raw cookies pasted by the bot admin; only ``_artuser_prm`` is extracted and stored."""
+
+    cookies: str = Field(min_length=1, max_length=20000)
+
+
+class FilmwebSessionCookie(BaseModel):
+    remember_me: str
+
+
+class FilmwebSessionStatus(BaseModel):
+    configured: bool
+    valid: bool
+    reason: str | None = None
+    account_name: str | None = None
+    account_id: int | None = None
+    jwt_expires_at: str | None = None
+    cookie_updated_at: datetime | None = None
+
+
 class FilmWebUserWatched(BaseModel):
     media: FilmWebMedia
     id_media: int
@@ -298,6 +345,8 @@ class TaskTypes(str, Enum):
     SCRAP_FILMWEB_USER_WATCHLIST_SERIES = "scrap_filmweb_user_watchlist_series"
     REFRESH_FILMWEB_USER_WATCHED_MOVIES = "refresh_filmweb_user_watched_movies"
     REFRESH_FILMWEB_USER_WATCHED_SERIES = "refresh_filmweb_user_watched_series"
+    SYNC_FILMWEB_USER_WATCHED_MOVIES = "sync_filmweb_user_watched_movies"
+    SYNC_FILMWEB_USER_WATCHED_SERIES = "sync_filmweb_user_watched_series"
     SEND_DISCORD_NOTIFICATION = "send_discord_notification"
 
 

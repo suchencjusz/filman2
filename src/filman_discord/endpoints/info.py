@@ -4,6 +4,7 @@ from datetime import datetime
 import hikari
 import lightbulb
 
+from filman_discord.utils.filmweb_session import format_session_status
 from filman_discord.utils.tasks_summary import format_tasks_summary, tasks_summary_embed_state
 
 info_plugin = lightbulb.Plugin("Info")
@@ -118,6 +119,36 @@ async def info_tasks_command(ctx: lightbulb.SlashContext) -> None:
     for name, value in format_tasks_summary(data):
         embed.add_field(name=name, value=value, inline=False)
 
+    embed.set_footer(
+        text=f"Requested by {ctx.author}",
+        icon=ctx.author.display_avatar_url,
+    )
+    await ctx.respond(embed)
+
+
+@info_group.child
+@lightbulb.command("filmweb", "ważność sesji (tokenu) Filmweb używanej do pełnej historii ocen")
+@lightbulb.implements(lightbulb.SlashSubCommand)
+async def info_filmweb_session_command(ctx: lightbulb.SlashContext) -> None:
+    # The live check talks to Filmweb (a few seconds) - defer past Discord's 3s limit.
+    await ctx.respond(hikari.ResponseType.DEFERRED_MESSAGE_CREATE)
+
+    try:
+        async with ctx.bot.d.client_session.get(
+            "http://filman_server:8000/filmweb/session/status"
+        ) as response:
+            if not response.ok:
+                raise RuntimeError(f"HTTP {response.status} {response.reason}")
+            data = await response.json()
+    except Exception as exc:
+        logging.exception(f"Error fetching Filmweb session status: {exc}")
+        await ctx.respond("Nie udało się sprawdzić sesji Filmweb.")
+        return
+
+    colour, title, fields = format_session_status(data)
+    embed = hikari.Embed(title=title, colour=colour, timestamp=datetime.now().astimezone())
+    for name, value in fields:
+        embed.add_field(name=name, value=value, inline=False)
     embed.set_footer(
         text=f"Requested by {ctx.author}",
         icon=ctx.author.display_avatar_url,

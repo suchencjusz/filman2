@@ -474,6 +474,30 @@ def delete_filmweb_user_mapping(
 
 
 #
+# APP SETTINGS
+#
+
+FILMWEB_REMEMBER_ME_SETTING = "filmweb_remember_me_cookie"
+
+
+def get_setting(db: Session, key: str) -> models.AppSetting | None:
+    return db.get(models.AppSetting, key)
+
+
+def set_setting(db: Session, key: str, value: str | None) -> models.AppSetting:
+    setting = db.get(models.AppSetting, key)
+    if setting is None:
+        setting = models.AppSetting(key=key, value=value, updated_at=datetime.now())
+        db.add(setting)
+    else:
+        setting.value = value
+        setting.updated_at = datetime.now()
+    db.commit()
+    db.refresh(setting)
+    return setting
+
+
+#
 # FILMWEB USER WATCHED
 #
 
@@ -539,23 +563,32 @@ def get_stale_user_watched_media_ids(
     filmweb_id: str,
     media_type: str = "film",
     limit: int = 20,
+    never_refreshed_only: bool = False,
 ) -> list[int]:
     """Return media ids of watched items refreshed the longest time ago.
 
     Ordering is "never refreshed first, then oldest refresh first". MariaDB 10.6
     does not support ``NULLS FIRST``, so the NULL grouping is expressed with a
-    ``CASE`` expression that works on both MariaDB and SQLite.
+    ``CASE`` expression that works on both MariaDB and SQLite. With
+    ``never_refreshed_only`` only rows whose details were never fetched (e.g.
+    inserted by the full history sync) are returned.
     """
     if limit <= 0:
         return []
 
-    rows = (
+    query = (
         db.query(models.FilmWebUserWatched.id_media)
         .join(models.FilmWebMedia, models.FilmWebMedia.id == models.FilmWebUserWatched.id_media)
         .filter(
             models.FilmWebUserWatched.filmweb_id == filmweb_id,
             models.FilmWebMedia.media_type == media_type,
         )
+    )
+    if never_refreshed_only:
+        query = query.filter(models.FilmWebUserWatched.updated_at.is_(None))
+
+    rows = (
+        query
         .order_by(
             case((models.FilmWebUserWatched.updated_at.is_(None), 0), else_=1),
             models.FilmWebUserWatched.updated_at.asc(),
@@ -566,6 +599,110 @@ def get_stale_user_watched_media_ids(
     )
 
     return [int(row[0]) for row in rows]
+
+
+def sync_user_watched(
+    db: Session,
+    payload: schemas.FilmWebUserWatchedSync,
+) -> tuple[schemas.FilmWebUserWatchedSyncResult, list[int]] | None:
+    """Mirror a user's complete Filmweb watched history for one media type.
+
+    Missing titles are inserted with ``updated_at = NULL`` so the silent refresh
+    rotation fetches their comment/favorite/cinema details first. Existing rows
+    only get their rate updated (and a date filled in when missing); ``updated_at``
+    is left untouched. Titles absent from the payload are deleted only when
+    ``remove_missing`` is set and the payload is not empty.
+
+    Returns ``(result, created_media_ids)`` or ``None`` when the user is unknown.
+    """
+    user_mapping = get_filmweb_user_mapping(db, None, payload.filmweb_id, None)
+    if user_mapping is None:
+        return None
+
+    filmweb_id = user_mapping.filmweb_id
+    media_type = "serial" if payload.media_type in {"serial", "series"} else "film"
+    items_by_id = {int(item.id_media): item for item in payload.items}
+    wanted_ids = set(items_by_id)
+    result = schemas.FilmWebUserWatchedSyncResult(total=len(wanted_ids))
+
+    existing_rows = (
+        db.query(models.FilmWebUserWatched).filter(models.FilmWebUserWatched.filmweb_id == filmweb_id).all()
+    )
+    existing_by_id = {row.id_media: row for row in existing_rows}
+
+    known_media_ids = set()
+    if wanted_ids:
+        known_media_ids = {
+            media_id
+            for (media_id,) in db.query(models.FilmWebMedia.id)
+            .filter(models.FilmWebMedia.id.in_(wanted_ids))
+            .all()
+        }
+
+    created_ids: list[int] = []
+    for media_id, item in items_by_id.items():
+        if media_id not in known_media_ids:
+            _ensure_base_media(db, id_media=media_id, media_type=media_type)
+
+        db_row = existing_by_id.get(media_id)
+        if db_row is None:
+            db.add(
+                models.FilmWebUserWatched(
+                    id_media=media_id,
+                    filmweb_id=filmweb_id,
+                    date=item.date,
+                    rate=item.rate,
+                    comment=None,
+                    favorite=None,
+                    seen_in_cinema=False,
+                )
+            )
+            created_ids.append(media_id)
+            continue
+
+        changes = {}
+        if item.rate is not None and db_row.rate != item.rate:
+            changes[models.FilmWebUserWatched.rate] = item.rate
+        if item.date is not None and db_row.date is None:
+            changes[models.FilmWebUserWatched.date] = item.date
+        if changes:
+            # Pass updated_at explicitly so the column's ``onupdate`` does not mark the
+            # row as refreshed: comments/favorites still come from the refresh rotation.
+            changes[models.FilmWebUserWatched.updated_at] = db_row.updated_at
+            db.query(models.FilmWebUserWatched).filter(
+                models.FilmWebUserWatched.filmweb_id == filmweb_id,
+                models.FilmWebUserWatched.id_media == media_id,
+            ).update(changes, synchronize_session=False)
+            result.updated += 1
+
+    if payload.remove_missing and wanted_ids:
+        stale_ids = [
+            media_id
+            for (media_id,) in db.query(models.FilmWebUserWatched.id_media)
+            .join(models.FilmWebMedia, models.FilmWebMedia.id == models.FilmWebUserWatched.id_media)
+            .filter(
+                models.FilmWebUserWatched.filmweb_id == filmweb_id,
+                models.FilmWebMedia.media_type == media_type,
+            )
+            .all()
+            if media_id not in wanted_ids
+        ]
+        for media_id in stale_ids:
+            db.delete(existing_by_id[media_id])
+        result.removed = len(stale_ids)
+
+    if created_ids:
+        # The column default stamps new rows with "now"; reset them to NULL so the
+        # silent refresh rotation fetches their details first.
+        db.flush()
+        db.query(models.FilmWebUserWatched).filter(
+            models.FilmWebUserWatched.filmweb_id == filmweb_id,
+            models.FilmWebUserWatched.id_media.in_(created_ids),
+        ).update({models.FilmWebUserWatched.updated_at: None}, synchronize_session=False)
+
+    db.commit()
+    result.created = len(created_ids)
+    return result, created_ids
 
 
 def update_user_watched_cinema(
@@ -945,6 +1082,8 @@ def update_task_status(db: Session, task_id: int, task_status: schemas.TaskStatu
 
 
 def get_task_to_do(db: Session, task_types: schemas.TaskTypes, head: bool = False):
+    # 0: new votes (notifications), 1: watched details refresh (one task per user and
+    # media type at a time, so it never starves metadata scraping), 2: everything else.
     priority = case(
         (
             models.Task.task_type.in_(
@@ -955,7 +1094,16 @@ def get_task_to_do(db: Session, task_types: schemas.TaskTypes, head: bool = Fals
             ),
             0,
         ),
-        else_=1,
+        (
+            models.Task.task_type.in_(
+                [
+                    schemas.TaskTypes.REFRESH_FILMWEB_USER_WATCHED_MOVIES,
+                    schemas.TaskTypes.REFRESH_FILMWEB_USER_WATCHED_SERIES,
+                ]
+            ),
+            1,
+        ),
+        else_=2,
     )
     query = (
         db.query(models.Task)
@@ -1127,6 +1275,16 @@ def create_refresh_filmweb_users_movies_task(db: Session) -> bool:
     )
 
 
+def queue_watched_refresh_for_user(db: Session, filmweb_id: str, media_type: str = "film") -> bool:
+    """Queue a silent refresh of one user's watched items (deduplicated)."""
+    task_type = (
+        schemas.TaskTypes.REFRESH_FILMWEB_USER_WATCHED_SERIES
+        if media_type in {"serial", "series"}
+        else schemas.TaskTypes.REFRESH_FILMWEB_USER_WATCHED_MOVIES
+    )
+    return _create_bulk_tasks(db, task_type, [str(filmweb_id)])
+
+
 def create_refresh_filmweb_users_series_task(db: Session) -> bool:
     """Queue a silent refresh of existing watched series for every mapped user."""
     filmweb_users = db.query(models.FilmWebUserMapping).all()
@@ -1135,6 +1293,28 @@ def create_refresh_filmweb_users_series_task(db: Session) -> bool:
         schemas.TaskTypes.REFRESH_FILMWEB_USER_WATCHED_SERIES,
         [str(user.filmweb_id) for user in filmweb_users],
     )
+
+
+_SYNC_TASK_TYPES = (
+    schemas.TaskTypes.SYNC_FILMWEB_USER_WATCHED_MOVIES,
+    schemas.TaskTypes.SYNC_FILMWEB_USER_WATCHED_SERIES,
+)
+
+
+def create_sync_filmweb_users_watched_task(db: Session, media_type: str = "film") -> bool:
+    """Queue a full (authenticated) watched-history sync for every mapped user."""
+    task_type = _SYNC_TASK_TYPES[1] if media_type in {"serial", "series"} else _SYNC_TASK_TYPES[0]
+    filmweb_users = db.query(models.FilmWebUserMapping).all()
+    return _create_bulk_tasks(db, task_type, [str(user.filmweb_id) for user in filmweb_users])
+
+
+def queue_full_sync_for_user(db: Session, filmweb_id: str) -> bool:
+    """Queue a full watched-history sync (movies and series) for one user."""
+    if not filmweb_id:
+        return False
+    for task_type in _SYNC_TASK_TYPES:
+        _create_bulk_tasks(db, task_type, [str(filmweb_id)])
+    return True
 
 
 def create_scrap_filmweb_series_task(db: Session) -> bool:

@@ -884,8 +884,6 @@ async def summary_subcommand(
     people = summary.get("people", {}).get("group", {})
     genres = summary.get("genres", {}).get("most_watched", [])
     watchlist = summary.get("watchlist", {})
-    pearson = ratings["pearson_r"]
-    pearson_txt = f"{pearson:.2f}" if pearson is not None else "—"
     range_txt = f"{date_from or 'początek'} → {date_to or 'dziś'}" if (date_from or date_to) else period
     minutes = basics.get("total_duration_minutes")
     screen_time = (
@@ -906,7 +904,7 @@ async def summary_subcommand(
             f"Zakres: **{range_txt}**\n"
             f"Uczestnicy: **{len(participant_names)}**\n"
             f"Wspólne tytuły: **{basics['total_count']}** ({basics['movies_count']} filmów, {basics['series_count']} seriali)\n"
-            f"Zgodność gustu: **{ratings['agreement_pct']:.1f}%** · Korelacja: **{pearson_txt}**\n"
+            f"Zgodność gustu: **{ratings['agreement_pct']:.1f}%**\n"
             f"Czas filmów: **{screen_time}** · Wspólne wyjścia do kina: **{cinema.get('shared_outing_count', 0)}**\n"
             f"Top gatunek: **{top_genre}** · Top aktor: **{top_actor}**\n"
             f"Wspólna watchlista: **{watchlist.get('shared_count', 0)}** tytułów"
@@ -915,6 +913,24 @@ async def summary_subcommand(
         colour=0x38BDF8,
         timestamp=datetime.now().astimezone(),
     )
+    profiles = summary.get("profiles") or {}
+    solo_lines = []
+    for name in participant_names:
+        profile = profiles.get(name)
+        if not profile:
+            continue
+        mean_all = profile.get("mean_all")
+        mean_txt = f" · śr. {mean_all:.2f}" if mean_all is not None else ""
+        solo_lines.append(
+            f"**{name}**: {profile.get('total_count', 0)} tytułów "
+            f"({profile.get('movies_count', 0)} filmów, {profile.get('series_count', 0)} seriali){mean_txt}"
+        )
+    if solo_lines:
+        embed.add_field(
+            name="Seanse ogółem (nie tylko wspólne)",
+            value="\n".join(solo_lines)[:1024],
+            inline=False,
+        )
     embed.add_field(
         name="Interaktywny raport HTML",
         value=(
