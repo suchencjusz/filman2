@@ -10,11 +10,10 @@ from __future__ import annotations
 
 import random
 import re
-import unicodedata
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Sequence
 
-from filman_reports.summary_service import build_poster_url
+from filman_reports.summary_service import build_poster_url, filmweb_url, slugify
 
 MENTION_RE = re.compile(r"^<@!?(\d+)>$")
 AT_ID_RE = re.compile(r"^@(\d+)$")
@@ -505,18 +504,6 @@ def pick_candidates(
         )
     )
     return candidates[: max(1, limit)]
-
-
-def slugify(value: str) -> str:
-    text = unicodedata.normalize("NFKD", str(value or ""))
-    text = "".join(char for char in text if not unicodedata.combining(char))
-    text = re.sub(r"[^a-z0-9]+", "-", text.casefold()).strip("-")
-    return text or "x"
-
-
-def filmweb_url(media_type: str, title: str, year: int | None, media_id: int) -> str:
-    kind = "serial" if media_type == "series" else "film"
-    return f"https://www.filmweb.pl/{kind}/{slugify(title)}-{year or 2000}-{media_id}"
 
 
 __all__ = [

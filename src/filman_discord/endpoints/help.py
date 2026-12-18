@@ -98,6 +98,14 @@ async def filmweb_subcommand(ctx: lightbulb.SlashContext) -> None:
     )
 
     embed.add_field(
+        name="`/seans [user_1..user_4]`",
+        value=(
+            "Wybór filmu lub serialu z watchlist ekipy: dostajesz plik HTML z filtrami (czas, gatunki ✅/⛔ "
+            "z kolejnością, ocena, rok, kraje) i losowaniem 🎲. Działa lokalnie, bez odpytywania Filmwebu."
+        ),
+    )
+
+    embed.add_field(
         name="`/filmweb summary user_1..user_4`",
         value="Generuje interaktywny raport HTML/PNG wspólnych seansów (KPI, wykresy, macierz par)",
     )

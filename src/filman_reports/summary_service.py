@@ -12,6 +12,7 @@ from __future__ import annotations
 import math
 import os
 import re
+import unicodedata
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -48,6 +49,20 @@ def build_poster_url(raw_url: str | None) -> str | None:
     if cleaned.startswith(("http://", "https://")):
         return cleaned
     return f"{FILMWEB_POSTER_BASE}{cleaned.lstrip('/')}"
+
+
+def slugify(value: str) -> str:
+    """ASCII slug as used in Filmweb page URLs (``Dziady`` -> ``dziady``)."""
+    text = unicodedata.normalize("NFKD", str(value or ""))
+    text = "".join(char for char in text if not unicodedata.combining(char))
+    text = re.sub(r"[^a-z0-9]+", "-", text.casefold()).strip("-")
+    return text or "x"
+
+
+def filmweb_url(media_type: str, title: str, year: int | None, media_id: int) -> str:
+    """Public Filmweb page for a title; the id is what Filmweb actually routes on."""
+    kind = "serial" if media_type == "series" else "film"
+    return f"https://www.filmweb.pl/{kind}/{slugify(title)}-{year or 2000}-{media_id}"
 
 
 def _normalize_rate(value: Any) -> int | None:

@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Seans — co oglądamy?</title>
+  <style>
+    :root {
+      --bg: #09090b;
+      --surface: #111113;
+      --surface-2: #18181b;
+      --surface-3: #202024;
+      --border: #27272a;
+      --text: #e4e4e7;
+      --muted: #a1a1aa;
+      --dim: #71717a;
+      --accent: #38bdf8;
+      --amber: #f59e0b;
+      --good: #34d399;
+      --bad: #f87171;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums;
+    }
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    a { color: inherit; }
+    .container { max-width: 1400px; margin: 0 auto; padding: 24px 18px 72px; }
+
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
+      gap: 14px; padding-bottom: 16px; border-bottom: 1px solid var(--border); margin-bottom: 18px;
+    }
+    h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .people { display: flex; flex-wrap: wrap; gap: 8px; }
+    .person {
+      display: inline-flex; align-items: center; gap: 7px; background: var(--surface-2);
+      border: 1px solid var(--border); border-radius: 999px; padding: 4px 11px; font-size: 12px; color: var(--muted);
+    }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+
+    .layout { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 18px; align-items: start; }
+    @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+
+    .filters { display: flex; flex-direction: column; gap: 12px; }
+    @media (min-width: 901px) {
+      .filters { position: sticky; top: 14px; max-height: calc(100vh - 28px); overflow-y: auto; padding-right: 4px; }
+    }
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+    .panel h2 {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted);
+      font-weight: 700; margin-bottom: 9px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+    }
+    .panel h2 .hint { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--dim); font-size: 11px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .row + .row { margin-top: 8px; }
+
+    .seg { display: flex; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; width: 100%; }
+    .seg button { flex: 1; background: none; border: 0; padding: 7px 6px; color: var(--muted); font-size: 12px; }
+    .seg button + button { border-left: 1px solid var(--border); }
+    .seg button.active { background: rgba(56, 189, 248, 0.16); color: var(--text); }
+
+    .btn {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px;
+      padding: 5px 10px; font-size: 12px; color: var(--muted); transition: border-color .15s, color .15s;
+    }
+    .btn:hover { color: var(--text); border-color: var(--dim); }
+    .btn.active { color: var(--text); border-color: var(--accent); background: rgba(56, 189, 248, 0.13); }
+    .btn.primary { background: linear-gradient(135deg, #d97706, #f59e0b); border-color: #fbbf24; color: #1c1405; font-weight: 700; }
+    .btn.primary:hover { filter: brightness(1.08); color: #1c1405; }
+    .btn.wide { width: 100%; padding: 8px 10px; }
+
+    label.field { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--dim); flex: 1; min-width: 86px; }
+    input[type="number"], select {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px; padding: 6px 8px;
+      color: var(--text); width: 100%; font-size: 13px;
+    }
+    input[type="number"]:focus, select:focus { outline: 1px solid var(--accent); }
+    .check { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); cursor: pointer; }
+    .check input { accent-color: var(--accent); width: 15px; height: 15px; }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px;
+      padding: 3px 10px; font-size: 12px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center;
+    }
+    .chip .n { color: var(--dim); font-size: 11px; }
+    .chip:hover { color: var(--text); border-color: var(--dim); }
+    .chip.want { border-color: var(--good); background: rgba(52, 211, 153, 0.13); color: var(--text); }
+    .chip.ban { border-color: var(--bad); background: rgba(248, 113, 113, 0.13); color: var(--text); text-decoration: line-through; }
+    .chip.want::before { content: "✅"; font-size: 11px; }
+    .chip.ban::before { content: "⛔"; font-size: 11px; }
+
+    .order { margin-top: 10px; display: flex; flex-direction: column; gap: 5px; }
+    .order-row { display: flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px; padding: 4px 6px 4px 10px; font-size: 12.5px; }
+    .order-row .rank { color: var(--amber); font-weight: 700; width: 16px; }
+    .order-row .name { flex: 1; }
+    .order-row button { background: none; border: 1px solid var(--border); border-radius: 5px; width: 24px; height: 22px; color: var(--muted); font-size: 10px; }
+    .order-row button:hover:not(:disabled) { color: var(--text); border-color: var(--dim); }
+    .order-row button:disabled { opacity: 0.3; cursor: default; }
+    .note { font-size: 11px; color: var(--dim); margin-top: 8px; }
+
+    .toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; margin-bottom: 14px;
+    }
+    .count { font-size: 15px; font-weight: 600; }
+    .count small { color: var(--muted); font-weight: 400; font-size: 12.5px; }
+    .toolbar .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .toolbar select { width: auto; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+    .movie { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+    .movie.rec { border-color: rgba(245, 158, 11, 0.55); }
+    .poster { position: relative; aspect-ratio: 2 / 3; background: var(--surface-2); }
+    .poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .dismiss {
+      position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 50%;
+      background: rgba(9, 9, 11, 0.78); border: 1px solid var(--border); color: var(--muted); font-size: 12px;
+      opacity: 0; transition: opacity .15s;
+    }
+    .movie:hover .dismiss, .dismiss:focus { opacity: 1; }
+    .dismiss:hover { color: var(--bad); border-color: var(--bad); }
+    @media (hover: none) { .dismiss { opacity: 1; } }
+    .kind {
+      position: absolute; left: 6px; top: 6px; background: rgba(9, 9, 11, 0.78); border: 1px solid var(--border);
+      border-radius: 5px; font-size: 10px; padding: 1px 6px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted);
+    }
+    .body { padding: 9px 10px 11px; display: flex; flex-direction: column; gap: 5px; flex: 1; }
+    .title { font-weight: 600; font-size: 13.5px; line-height: 1.3; text-decoration: none; }
+    .title:hover { color: var(--accent); }
+    .sub { font-size: 12px; color: var(--muted); }
+    .tags { display: flex; flex-wrap: wrap; gap: 4px; }
+    .tags span { font-size: 10.5px; color: var(--muted); background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; }
+    .tags span.hit { color: var(--text); border-color: var(--good); }
+    .rating { font-size: 12.5px; }
+    .rating .star { color: var(--amber); }
+    .rating small { color: var(--dim); }
+    .who { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; padding-top: 4px; }
+    .who .dot { width: 18px; height: 18px; font-size: 9px; font-weight: 700; color: #09090b; display: inline-flex; align-items: center; justify-content: center; }
+    .badge { font-size: 11px; color: #fbbf24; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 5px; padding: 1px 6px; }
+
+    .empty { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 48px 12px; background: var(--surface); border: 1px dashed var(--border); border-radius: 10px; }
+    .empty strong { display: block; color: var(--text); font-size: 15px; margin-bottom: 6px; }
+    .more { text-align: center; margin-top: 16px; }
+
+    .overlay {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.78); display: flex; align-items: center;
+      justify-content: center; padding: 18px; z-index: 50; overflow-y: auto;
+    }
+    .overlay[hidden] { display: none; }
+    .roll-card {
+      background: var(--surface); border: 1px solid var(--amber); border-radius: 14px; max-width: 720px; width: 100%;
+      display: grid; grid-template-columns: 230px 1fr; gap: 18px; padding: 18px;
+      box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.12), 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+    @media (max-width: 600px) { .roll-card { grid-template-columns: 1fr; } .roll-card .poster { width: 200px; max-width: 100%; margin: 0 auto; } }
+    .roll-card .poster { border-radius: 10px; overflow: hidden; align-self: start; }
+    .roll-info { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+    .roll-info h3 { font-size: 22px; line-height: 1.2; letter-spacing: -0.01em; }
+    .roll-info h3 a { text-decoration: none; }
+    .roll-info h3 a:hover { color: var(--accent); }
+    .roll-info .synopsis { color: var(--muted); font-size: 13px; }
+    .roll-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 8px; }
+    .eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--amber); font-weight: 700; }
+    .people-line { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12.5px; color: var(--muted); }
+    .people-line span { display: inline-flex; align-items: center; gap: 5px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1 id="title">Seans</h1>
+        <div class="subtitle" id="subtitle"></div>
+      </div>
+      <div class="people" id="people"></div>
+    </header>
+
+    <div class="layout">
+      <aside class="filters" id="filters">
+        <div class="panel">
+          <h2>Typ</h2>
+          <div class="seg" id="type-seg">
+            <button type="button" data-type="all" class="active">Wszystko</button>
+            <button type="button" data-type="movie">Filmy</button>
+            <button type="button" data-type="series">Seriale</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Czas trwania <span class="hint">minuty</span></h2>
+          <div class="row">
+            <label class="field">od<input type="number" id="dur-min" min="0" step="5" placeholder="—" /></label>
+            <label class="field">do<input type="number" id="dur-max" min="0" step="5" placeholder="—" /></label>
+          </div>
+          <div class="row" id="dur-quick">
+            <button type="button" class="btn" data-max="90">≤ 90</button>
+            <button type="button" class="btn" data-max="120">≤ 2 h</button>
+            <button type="button" class="btn" data-max="150">≤ 2,5 h</button>
+            <button type="button" class="btn" data-max="">dowolny</button>
+          </div>
+          <div class="note">Dla seriali to długość odcinka.</div>
+        </div>
+
+        <div class="panel">
+          <h2>Gatunki <span class="hint">klik: ✅ chcę → ⛔ nie → wyczyść</span></h2>
+          <div class="chips" id="genre-chips"></div>
+          <div class="order" id="genre-order"></div>
+          <div class="row" id="require-row" hidden>
+            <label class="check"><input type="checkbox" id="require-want" checked /> tytuł musi mieć choć jeden ✅ gatunek</label>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Oceny na Filmwebie</h2>
+          <div class="row">
+            <label class="field">ocena od
+              <select id="rate-min">
+                <option value="">dowolna</option>
+                <option value="5">5,0</option><option value="6">6,0</option><option value="6.5">6,5</option>
+                <option value="7">7,0</option><option value="7.5">7,5</option><option value="8">8,0</option>
+              </select>
+            </label>
+          </div>
+          <div class="row">
+            <label class="field">liczba ocen od
+              <select id="votes-min">
+                <option value="">dowolna</option><option value="500">500</option><option value="1000">1 tys.</option>
+                <option value="5000">5 tys.</option><option value="10000">10 tys.</option>
+                <option value="50000">50 tys.</option><option value="100000">100 tys.</option>
+              </select>
+            </label>
+            <label class="field">do (nisza)
+              <select id="votes-max">
+                <option value="">dowolna</option><option value="1000">1 tys.</option><option value="5000">5 tys.</option>
+                <option value="10000">10 tys.</option><option value="50000">50 tys.</option><option value="100000">100 tys.</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Rok premiery</h2>
+          <div class="row">
+            <label class="field">od<input type="number" id="year-min" min="1880" max="2100" placeholder="—" /></label>
+            <label class="field">do<input type="number" id="year-max" min="1880" max="2100" placeholder="—" /></label>
+          </div>
+        </div>
+
+        <div class="panel" id="coverage-panel">
+          <h2>Kto to chce</h2>
+          <label class="field">na liście u co najmniej
+            <select id="coverage-min"></select>
+          </label>
+        </div>
+
+        <div class="panel" id="country-panel">
+          <h2>Kraje <span class="hint">klik: wyklucz</span></h2>
+          <div class="chips" id="country-chips"></div>
+          <div class="row"><button type="button" class="btn" id="country-more" hidden></button></div>
+        </div>
+
+        <div class="panel">
+          <h2>Obejrzane przez ekipę</h2>
+          <label class="check"><input type="checkbox" id="show-rec" /> pokaż jako polecane, jeśli ktoś dał ≥</label>
+          <div class="row"><label class="field"><input type="number" id="rec-rate" min="1" max="10" value="8" /></label></div>
+          <div class="note">Domyślnie ukrywamy wszystko, co ktoś z ekipy już widział.</div>
+        </div>
+
+        <button type="button" class="btn wide" id="reset">Wyczyść filtry</button>
+        <div class="note" id="meta-note"></div>
+      </aside>
+
+      <section class="results">
+        <div class="toolbar">
+          <div class="count" id="count"></div>
+          <div class="tools">
+            <select id="sort" aria-label="Sortowanie">
+              <option value="match">Sortuj: dopasowanie</option>
+              <option value="rate">Sortuj: ocena</option>
+              <option value="short">Sortuj: najkrótsze</option>
+              <option value="new">Sortuj: najnowsze</option>
+              <option value="random">Sortuj: losowo</option>
+            </select>
+            <button type="button" class="btn" id="restore" hidden></button>
+            <button type="button" class="btn primary" id="roll">🎲 Losuj</button>
+          </div>
+        </div>
+        <div class="grid" id="grid"></div>
+        <div class="more"><button type="button" class="btn" id="more" hidden></button></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="overlay" id="overlay" hidden role="dialog" aria-modal="true" aria-label="Wylosowany tytuł">
+    <div class="roll-card" id="roll-card"></div>
+  </div>
+
+  <script id="seans-data" type="application/json">__SEANS_DATA__</script>
+  <script>
+    (function () {
+      "use strict";
+
+      const data = JSON.parse(document.getElementById("seans-data").textContent);
+      const meta = data.meta || {};
+      const people = Array.isArray(meta.participants) ? meta.participants : [];
+      const MAX_PRIORITY = Math.max(1, Number(meta.max_priority) || 3);
+      const PAGE = 48;
+      const COUNTRY_PREVIEW = 14;
+      const PALETTE = ["#38bdf8", "#fbbf24", "#34d399", "#f472b6", "#a78bfa"];
+      const FALLBACK_POSTER =
+        "data:image/svg+xml;utf8," +
+        encodeURIComponent(
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><rect width="200" height="300" fill="#18181b"/>' +
+          '<rect x="12" y="12" width="176" height="276" rx="8" fill="none" stroke="#27272a" stroke-width="2"/>' +
+          '<text x="100" y="152" fill="#71717a" font-family="sans-serif" font-size="14" text-anchor="middle">Brak plakatu</text></svg>'
+        );
+
+      const candidates = (data.candidates || []).map((c) => ({
+        ...c,
+        key: `${c.type}:${c.id}`,
+        genres: c.genres || [],
+        countries: c.countries || [],
+        wanted_by: c.wanted_by || [],
+        seen_by: c.seen_by || [],
+        rnd: Math.random(),
+      }));
+
+      const $ = (id) => document.getElementById(id);
+      const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => (
+        { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]
+      ));
+      const mean = (values) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0);
+      const userColor = (user) => PALETTE[Math.max(0, people.indexOf(user)) % PALETTE.length];
+      const fmtRate = (value) => Number(value).toFixed(1).replace(".", ",");
+      const fmtVotes = (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(".", ",")} tys.` : String(n));
+      const fmtDuration = (minutes) => {
+        if (!minutes) return "";
+        const h = Math.floor(minutes / 60), m = minutes % 60;
+        return h && m ? `${h} h ${m} min` : h ? `${h} h` : `${m} min`;
+      };
+      const kindLabel = (c) => (c.type === "series" ? "serial" : "film");
+
+      /* ------------------------------------------------------------- state */
+
+      const defaultState = () => ({
+        type: "all",
+        durMin: null, durMax: null,
+        genres: {},            // name -> "want" | "ban"
+        wantOrder: [],         // wanted genres, most important first
+        requireWant: true,
+        rateMin: null, votesMin: null, votesMax: null,
+        yearMin: null, yearMax: null,
+        coverageMin: 1,
+        bannedCountries: [],
+        showRecommended: false, recommendRate: 8,
+        sort: "match",
+        dismissed: [],
+        limit: PAGE,
+        showAllCountries: false,
+      });
+      let state = defaultState();
+
+      /* -------------------------------------------------- filtering + score */
+
+      const inRange = (value, lo, hi) => {
+        if (lo == null && hi == null) return true;
+        if (value == null) return false;           // unknown value never satisfies an active filter
+        return (lo == null || value >= lo) && (hi == null || value <= hi);
+      };
+
+      function passes(c, s) {
+        if (s.dismissed.includes(c.key)) return false;
+        if (s.type !== "all" && c.type !== s.type) return false;
+        if (c.wanted_by.length < s.coverageMin) return false;
+        if (c.seen_by.length) {
+          if (!s.showRecommended) return false;
+          if (!c.seen_by.some((v) => v.rate != null && v.rate >= s.recommendRate)) return false;
+        }
+        if (!inRange(c.duration, s.durMin, s.durMax)) return false;
+        if (!inRange(c.year, s.yearMin, s.yearMax)) return false;
+        if (s.rateMin != null && !(c.community_rate != null && c.community_rate >= s.rateMin)) return false;
+        if (!inRange(c.community_votes, s.votesMin, s.votesMax)) return false;
+        for (const genre of c.genres) if (s.genres[genre] === "ban") return false;
+        if (s.requireWant && s.wantOrder.length && !c.genres.some((g) => s.wantOrder.includes(g))) return false;
+        if (c.countries.some((country) => s.bannedCountries.includes(country))) return false;
+        return true;
+      }
+
+      // Weighted share of the wanted genres: the first genre counts most.
+      function genreScore(c, s) {
+        const n = s.wantOrder.length;
+        if (!n) return 0;
+        let got = 0, total = 0;
+        s.wantOrder.forEach((genre, index) => {
+          const weight = (n - index) / n;
+          total += weight;
+          if (c.genres.includes(genre)) got += weight;
+        });
+        return total ? got / total : 0;
+      }
+
+      // 0-100: how many people want it (40) + their priority (10) + genre fit (30) + community rating (20).
+      function matchScore(c, s) {
+        const total = people.length || 1;
+        const priorities = c.wanted_by.map((w) => w.priority).filter((p) => p != null);
+        const priority = priorities.length ? mean(priorities) / MAX_PRIORITY : 0;
+        const rate = c.community_rate != null ? c.community_rate / 10 : 0;
+        return 40 * (c.wanted_by.length / total) + 10 * Math.min(1, priority) + 30 * genreScore(c, s) + 20 * rate;
+      }
+
+      const nullsLast = (a, b, dir) => {
+        if (a == null && b == null) return 0;
+        if (a == null) return 1;
+        if (b == null) return -1;
+        return dir * (a - b);
+      };
+
+      function visible(s) {
+        const rows = candidates.filter((c) => passes(c, s)).map((c) => ({ c, score: matchScore(c, s) }));
+        const byTitle = (x, y) => x.c.title.localeCompare(y.c.title, "pl");
+        const sorters = {
+          match: (x, y) => y.score - x.score || byTitle(x, y),
+          rate: (x, y) => nullsLast(x.c.community_rate, y.c.community_rate, -1) || byTitle(x, y),
+          short: (x, y) => nullsLast(x.c.duration, y.c.duration, 1) || byTitle(x, y),
+          new: (x, y) => nullsLast(x.c.year, y.c.year, -1) || byTitle(x, y),
+          random: (x, y) => x.c.rnd - y.c.rnd,
+        };
+        rows.sort(sorters[s.sort] || sorters.match);
+        return rows;
+      }
+
+      // Better matches are more likely, but a long shot can still win.
+      function rollOne(s, avoidKey) {
+        let rows = visible(s);
+        if (avoidKey && rows.length > 1) rows = rows.filter((row) => row.c.key !== avoidKey);
+        if (!rows.length) return null;
+        const max = Math.max(...rows.map((row) => row.score)) || 1;
+        const weights = rows.map((row) => 1 + 3 * (row.score / max));
+        let pick = Math.random() * weights.reduce((a, b) => a + b, 0);
+        for (let i = 0; i < rows.length; i++) {
+          pick -= weights[i];
+          if (pick <= 0) return rows[i].c;
+        }
+        return rows[rows.length - 1].c;
+      }
+
+      /* ---------------------------------------------------------- rendering */
+
+      function whoDots(c) {
+        return c.wanted_by.map((w) => {
+          const tip = `${w.user}${w.priority != null ? ` · priorytet ${w.priority}` : ""}${w.since ? ` · od ${w.since}` : ""}`;
+          return `<span class="dot" style="background:${userColor(w.user)}" title="${esc(tip)}">${esc(String(w.user).slice(0, 1).toUpperCase())}</span>`;
+        }).join("");
+      }
+
+      function seenBadge(c) {
+        if (!c.seen_by.length) return "";
+        const text = c.seen_by.map((v) => `${v.user} ${v.rate != null ? v.rate : "—"}`).join(", ");
+        return `<span class="badge" title="Ktoś z ekipy już to widział">👀 ${esc(text)}</span>`;
+      }
+
+      function genreTags(c, max) {
+        return c.genres.slice(0, max).map((g) => `<span class="${state.genres[g] === "want" ? "hit" : ""}">${esc(g)}</span>`).join("");
+      }
+
+      function subLine(c) {
+        const years = c.year ? (c.type === "series" && c.end_year && c.end_year !== c.year ? `${c.year}–${c.end_year}` : `${c.year}`) : "";
+        let length = "";
+        if (c.type === "series") {
+          const parts = [];
+          if (c.seasons) parts.push(`${c.seasons} sez.`);
+          if (c.duration) parts.push(`odc. ~${c.duration} min`);
+          length = parts.join(", ");
+        } else {
+          length = fmtDuration(c.duration);
+        }
+        return [years, length].filter(Boolean).join(" · ");
+      }
+
+      function ratingLine(c) {
+        if (c.community_rate == null) return `<span class="rating"><small>brak oceny</small></span>`;
+        const votes = c.community_votes ? ` <small>(${fmtVotes(c.community_votes)})</small>` : "";
+        return `<span class="rating"><span class="star">★</span> ${fmtRate(c.community_rate)}${votes}</span>`;
+      }
+
+      function movieCard(c) {
+        const recommended = c.seen_by.length > 0;
+        return `
+          <article class="movie${recommended ? " rec" : ""}">
+            <div class="poster">
+              <img src="${esc(c.poster_url || FALLBACK_POSTER)}" alt="${esc(c.title)}" loading="lazy"
+                   onerror="this.onerror=null;this.src='${FALLBACK_POSTER}';" />
+              <span class="kind">${kindLabel(c)}</span>
+              <button type="button" class="dismiss" data-dismiss="${esc(c.key)}" title="Odpada na dziś" aria-label="Odrzuć ${esc(c.title)}">✕</button>
+            </div>
+            <div class="body">
+              <a class="title" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${esc(c.title)}</a>
+              <div class="sub">${esc(subLine(c))}</div>
+              <div class="tags">${genreTags(c, 3)}</div>
+              ${ratingLine(c)}
+              ${recommended ? seenBadge(c) : ""}
+              <div class="who">${whoDots(c)}</div>
+            </div>
+          </article>`;
+      }
+
+      function renderPeople() {
+        $("title").textContent = people.length ? `Seans: ${people.join(" × ")}` : "Seans";
+        document.title = `Seans — ${people.join(" × ")}`;
+        const counts = meta.watchlist_counts || {};
+        $("people").innerHTML = people.map((user) =>
+          `<span class="person"><span class="dot" style="background:${userColor(user)}"></span>${esc(user)}` +
+          `${counts[user] != null ? ` · ${counts[user]} na liście` : ""}</span>`
+        ).join("");
+        const generated = String(meta.generated_at || "").slice(0, 10);
+        $("subtitle").textContent = `${candidates.length} tytułów z watchlist ekipy${generated ? ` · stan na ${generated}` : ""}`;
+
+        const select = $("coverage-min");
+        select.innerHTML = people.map((_, i) => {
+          const n = i + 1;
+          const everyone = n === people.length && people.length > 1 ? " (wszyscy)" : "";
+          return `<option value="${n}">${n} ${n === 1 ? "osoby" : "osób"}${everyone}</option>`;
+        }).join("");
+        $("coverage-panel").hidden = people.length < 2;
+
+        const gaps = candidates.filter((c) => c.duration == null || c.community_rate == null).length;
+        $("meta-note").textContent = gaps
+          ? `${gaps} tytułów nie ma jeszcze pełnych danych (czas lub ocena) — aktywny filtr na to pole je ukrywa.`
+          : "";
+      }
+
+      function renderGenres() {
+        const vocabulary = data.genres || [];
+        $("genre-chips").innerHTML = vocabulary.map((g) =>
+          `<button type="button" class="chip ${state.genres[g.name] || ""}" data-genre="${esc(g.name)}">${esc(g.name)} <span class="n">${g.count}</span></button>`
+        ).join("") || '<span class="note">Brak danych o gatunkach.</span>';
+
+        const order = state.wantOrder;
+        $("genre-order").innerHTML = order.length
+          ? order.map((genre, index) => `
+              <div class="order-row">
+                <span class="rank">${index + 1}</span><span class="name">${esc(genre)}</span>
+                <button type="button" data-move="-1" data-genre="${esc(genre)}" ${index === 0 ? "disabled" : ""} aria-label="Wyżej">▲</button>
+                <button type="button" data-move="1" data-genre="${esc(genre)}" ${index === order.length - 1 ? "disabled" : ""} aria-label="Niżej">▼</button>
+              </div>`).join("") + '<div class="note">Im wyżej gatunek, tym więcej punktów w sortowaniu „dopasowanie”.</div>'
+          : "";
+        $("require-row").hidden = !order.length;
+      }
+
+      function renderCountries() {
+        const vocabulary = data.countries || [];
+        const shown = state.showAllCountries ? vocabulary : vocabulary.slice(0, COUNTRY_PREVIEW);
+        $("country-chips").innerHTML = shown.map((c) =>
+          `<button type="button" class="chip ${state.bannedCountries.includes(c.name) ? "ban" : ""}" data-country="${esc(c.name)}">${esc(c.name)} <span class="n">${c.count}</span></button>`
+        ).join("") || '<span class="note">Brak danych o krajach.</span>';
+        const more = $("country-more");
+        more.hidden = vocabulary.length <= COUNTRY_PREVIEW;
+        more.textContent = state.showAllCountries ? "pokaż mniej" : `pokaż wszystkie (${vocabulary.length})`;
+      }
+
+      function renderResults() {
+        const rows = visible(state);
+        const shown = rows.slice(0, state.limit);
+        $("count").innerHTML = `Pasuje ${rows.length} <small>z ${candidates.length}</small>`;
+        $("grid").innerHTML = shown.length
+          ? shown.map((row) => movieCard(row.c)).join("")
+          : `<div class="empty"><strong>Nic nie pasuje</strong>Poluzuj filtry albo przywróć odrzucone tytuły.</div>`;
+
+        const more = $("more");
+        more.hidden = rows.length <= shown.length;
+        more.textContent = `Pokaż więcej (${rows.length - shown.length})`;
+
+        const restore = $("restore");
+        restore.hidden = !state.dismissed.length;
+        restore.textContent = `Przywróć odrzucone (${state.dismissed.length})`;
+        $("roll").disabled = !rows.length;
+      }
+
+      function syncControls() {
+        document.querySelectorAll("#type-seg button").forEach((b) => b.classList.toggle("active", b.dataset.type === state.type));
+        const set = (id, value) => { const el = $(id); const text = value == null ? "" : String(value); if (el.value !== text) el.value = text; };
+        set("dur-min", state.durMin); set("dur-max", state.durMax);
+        set("year-min", state.yearMin); set("year-max", state.yearMax);
+        set("rate-min", state.rateMin); set("votes-min", state.votesMin); set("votes-max", state.votesMax);
+        set("coverage-min", state.coverageMin); set("sort", state.sort); set("rec-rate", state.recommendRate);
+        $("show-rec").checked = state.showRecommended;
+        $("require-want").checked = state.requireWant;
+        document.querySelectorAll("#dur-quick .btn").forEach((b) => {
+          const max = b.dataset.max === "" ? null : Number(b.dataset.max);
+          b.classList.toggle("active", state.durMin == null && state.durMax === max);
+        });
+      }
+
+      function render() {
+        syncControls();
+        renderGenres();
+        renderCountries();
+        renderResults();
+      }
+
+      /* ------------------------------------------------------------ rolling */
+
+      let rolled = null;
+
+      function showRoll(c) {
+        rolled = c;
+        const overlay = $("overlay");
+        if (!c) { overlay.hidden = true; return; }
+        const dots = c.wanted_by.map((w) =>
+          `<span><span class="dot" style="background:${userColor(w.user)}"></span>${esc(w.user)}${w.priority != null ? ` (${w.priority})` : ""}</span>`
+        ).join("");
+        const credits = [
+          c.directors.length ? `reż. ${c.directors.join(", ")}` : "",
+          c.actors.length ? `wyst. ${c.actors.join(", ")}` : "",
+        ].filter(Boolean).join(" · ");
+        $("roll-card").innerHTML = `
+          <div class="poster"><img src="${esc(c.poster_url || FALLBACK_POSTER)}" alt="${esc(c.title)}"
+               onerror="this.onerror=null;this.src='${FALLBACK_POSTER}';" /></div>
+          <div class="roll-info">
+            <div class="eyebrow">Dziś oglądacie</div>
+            <h3><a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${esc(c.title)}</a></h3>
+            <div class="sub">${esc([kindLabel(c), subLine(c)].filter(Boolean).join(" · "))}</div>
+            <div class="tags">${genreTags(c, 6)}</div>
+            ${ratingLine(c)}
+            ${c.seen_by.length ? seenBadge(c) : ""}
+            ${c.synopsis ? `<div class="synopsis">${esc(c.synopsis)}</div>` : ""}
+            ${credits ? `<div class="sub">${esc(credits)}</div>` : ""}
+            <div class="people-line">${dots}</div>
+            <div class="roll-actions">
+              <button type="button" class="btn primary" id="roll-again">🎲 Losuj jeszcze raz</button>
+              <button type="button" class="btn" id="roll-skip">Odrzuć i losuj dalej</button>
+              <button type="button" class="btn" id="roll-close">Zamknij</button>
+            </div>
+          </div>`;
+        overlay.hidden = false;
+        $("roll-again").focus();
+      }
+
+      function dismiss(key) {
+        if (!state.dismissed.includes(key)) state.dismissed = [...state.dismissed, key];
+      }
+
+      /* ------------------------------------------------------------- events */
+
+      const num = (el) => {
+        if (el.value === "") return null;
+        const n = Number(el.value);
+        return Number.isFinite(n) ? n : null;
+      };
+      const update = (patch) => { state = { ...state, ...patch, limit: PAGE }; render(); };
+      const bindNumber = (id, field) => $(id).addEventListener("input", (e) => update({ [field]: num(e.target) }));
+
+      document.querySelectorAll("#type-seg button").forEach((b) => b.addEventListener("click", () => update({ type: b.dataset.type })));
+      bindNumber("dur-min", "durMin"); bindNumber("dur-max", "durMax");
+      bindNumber("year-min", "yearMin"); bindNumber("year-max", "yearMax");
+      $("rate-min").addEventListener("change", (e) => update({ rateMin: num(e.target) }));
+      $("votes-min").addEventListener("change", (e) => update({ votesMin: num(e.target) }));
+      $("votes-max").addEventListener("change", (e) => update({ votesMax: num(e.target) }));
+      $("coverage-min").addEventListener("change", (e) => update({ coverageMin: num(e.target) || 1 }));
+      $("rec-rate").addEventListener("input", (e) => update({ recommendRate: num(e.target) || 8 }));
+      $("show-rec").addEventListener("change", (e) => update({ showRecommended: e.target.checked }));
+      $("require-want").addEventListener("change", (e) => update({ requireWant: e.target.checked }));
+      $("sort").addEventListener("change", (e) => {
+        if (e.target.value === "random") candidates.forEach((c) => { c.rnd = Math.random(); });
+        update({ sort: e.target.value });
+      });
+
+      $("dur-quick").addEventListener("click", (e) => {
+        const button = e.target.closest("button[data-max]");
+        if (!button) return;
+        update({ durMin: null, durMax: button.dataset.max === "" ? null : Number(button.dataset.max) });
+      });
+
+      $("genre-chips").addEventListener("click", (e) => {
+        const button = e.target.closest("button[data-genre]");
+        if (!button) return;
+        const genre = button.dataset.genre;
+        const genres = { ...state.genres };
+        let order = state.wantOrder.filter((g) => g !== genre);
+        if (!genres[genre]) { genres[genre] = "want"; order = [...order, genre]; }
+        else if (genres[genre] === "want") { genres[genre] = "ban"; }
+        else { delete genres[genre]; }
+        update({ genres, wantOrder: order });
+      });
+
+      $("genre-order").addEventListener("click", (e) => {
+        const button = e.target.closest("button[data-move]");
+        if (!button || button.disabled) return;
+        const order = [...state.wantOrder];
+        const index = order.indexOf(button.dataset.genre);
+        const target = index + Number(button.dataset.move);
+        if (index < 0 || target < 0 || target >= order.length) return;
+        [order[index], order[target]] = [order[target], order[index]];
+        update({ wantOrder: order });
+      });
+
+      $("country-chips").addEventListener("click", (e) => {
+        const button = e.target.closest("button[data-country]");
+        if (!button) return;
+        const country = button.dataset.country;
+        const banned = state.bannedCountries.includes(country)
+          ? state.bannedCountries.filter((c) => c !== country)
+          : [...state.bannedCountries, country];
+        update({ bannedCountries: banned });
+      });
+      $("country-more").addEventListener("click", () => update({ showAllCountries: !state.showAllCountries }));
+
+      $("grid").addEventListener("click", (e) => {
+        const button = e.target.closest("button[data-dismiss]");
+        if (!button) return;
+        dismiss(button.dataset.dismiss);
+        render();
+      });
+      $("more").addEventListener("click", () => { state = { ...state, limit: state.limit + PAGE }; renderResults(); });
+      $("restore").addEventListener("click", () => update({ dismissed: [] }));
+      $("reset").addEventListener("click", () => { state = defaultState(); render(); });
+
+      $("roll").addEventListener("click", () => showRoll(rollOne(state, null)));
+      $("overlay").addEventListener("click", (e) => {
+        if (e.target === $("overlay") || e.target.id === "roll-close") { showRoll(null); return; }
+        if (e.target.id === "roll-again") { showRoll(rollOne(state, rolled && rolled.key)); return; }
+        if (e.target.id === "roll-skip") {
+          if (rolled) { dismiss(rolled.key); render(); }
+          showRoll(rollOne(state, null));
+        }
+      });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") showRoll(null); });
+
+      renderPeople();
+      render();
+
+      // Small surface for automated checks of the pure logic (no effect on the page).
+      window.__seans = {
+        candidates, defaultState, passes, visible, matchScore, genreScore, rollOne,
+        getState: () => state,
+        setState: (patch) => { state = { ...state, ...patch }; render(); },
+      };
+    })();
+  </script>
+</body>
+</html>

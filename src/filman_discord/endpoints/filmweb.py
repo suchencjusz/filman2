@@ -12,6 +12,7 @@ import hikari
 import lightbulb
 
 from filman_discord.utils import watchlist_pick_logic
+from filman_discord.utils.local_api import fetch_local_mappings as _fetch_local_mappings
 from filman_discord.utils.filmweb_last10_logic import last10, last_n_media
 from filman_discord.utils.filmweb_w2s_logic import MediaType, process_media
 from filman_discord.utils.star_counter import star_emoji_counter
@@ -967,18 +968,6 @@ def _cleanup_pick_sessions() -> None:
 def _truncate(value: object, limit: int) -> str:
     text = str(value or "")
     return text if len(text) <= limit else text[: limit - 1] + "…"
-
-
-async def _fetch_local_mappings(client_session) -> list[dict]:
-    if client_session is None:
-        raise watchlist_pick_logic.WatchlistPickError("Brak połączenia z lokalnym API.")
-    async with client_session.get("http://filman_server:8000/filmweb/user/mappings") as resp:
-        if not resp.ok:
-            raise watchlist_pick_logic.WatchlistPickError(
-                f"Nie udało się pobrać listy użytkowników (HTTP {resp.status})."
-            )
-        data = await resp.json()
-        return data if isinstance(data, list) else []
 
 
 async def _fetch_local_genres(client_session) -> list[str]:
