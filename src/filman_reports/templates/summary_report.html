@@ -313,8 +313,9 @@
       padding: 4px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface);
       font-size: 11px; font-weight: 700; color: var(--text); white-space: nowrap;
     }
-    .novelty-median strong { font-size: 22px; }
-    .novelty-median span { font-size: 12px; color: var(--muted); margin-left: 6px; }
+    .novelty-median { font-size: 14px; }
+    .novelty-median strong { font-size: 18px; }
+    .novelty-median span { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
     .novelty-bar {
       display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: #1f2937; border: 1px solid var(--border);
     }
@@ -324,7 +325,10 @@
     .novelty-cell b { display: flex; align-items: center; gap: 6px; color: var(--text); font-size: 12px; margin-bottom: 3px; }
     .novelty-cell b i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--seg); }
     .novelty-best { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted); }
-    .novelty-best em { font-style: normal; color: var(--dim); text-transform: uppercase; font-size: 9px; letter-spacing: 0.08em; margin-right: 6px; }
+    .novelty-best em { font-style: normal; color: var(--dim); text-transform: uppercase; font-size: 9px; letter-spacing: 0.08em; }
+    .novelty-line { display: flex; justify-content: space-between; gap: 8px; }
+    .novelty-line span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+    .novelty-best details > summary { cursor: pointer; color: var(--accent); }
     .novelty-note { font-size: 10px; color: var(--dim); }
     .niche-split { display: flex; height: 18px; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); background: #1f2937; }
     .niche-split .niche-part { background: linear-gradient(90deg, #7c3aed, #a78bfa); }
@@ -359,6 +363,10 @@
     .crowd-legend i.dot { border-radius: 50%; }
     .crowd-legend i.diamond { transform: rotate(45deg); width: 9px; height: 9px; }
     .crowd-legend i.bar { width: 16px; height: 6px; border-radius: 3px; }
+    .crowd-legend i.triangle {
+      width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent;
+      border-bottom: 9px solid var(--color-crit);
+    }
 
     /* Gatunki */
     .genre-board { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; }
@@ -584,6 +592,7 @@
       padding: 10px 12px; font-size: 12px;
     }
     .stat-pill strong { display: block; font-size: 13px; margin-bottom: 2px; }
+    .stat-pill .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
     .poster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 12px; }
     .poster-card {
       background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
@@ -903,8 +912,8 @@
 
     <section class="card" id="novelty-section" style="margin-bottom: 24px;">
       <div class="section-title">
-        <span>Jak szybko łapiecie nowości</span>
-        <span class="hint" id="novelty-hint">wiek tytułu = rok seansu − rok premiery</span>
+        <span>Oglądacie nowości czy starocie?</span>
+        <span class="hint" id="novelty-hint">ile lat miał tytuł, gdy go oglądaliście</span>
       </div>
       <div class="novelty-grid" id="novelty-grid"></div>
     </section>
@@ -957,14 +966,14 @@
       <div class="card">
         <div class="section-title">
           <span>Ukryte perełki</span>
-          <span class="hint">Wasza śr. ≥ 8.0, tłum &lt; 6.5</span>
+          <span class="hint">Wasza śr. ≥ 8.0, społeczność &lt; 6.5</span>
         </div>
         <ul class="mini-list" id="hidden-gems-list"></ul>
       </div>
       <div class="card">
         <div class="section-title">
           <span>Przehajpowane</span>
-          <span class="hint">Wasza śr. ≤ 5.0, tłum ≥ 7.5</span>
+          <span class="hint">Wasza śr. ≤ 5.0, społeczność ≥ 7.5</span>
         </div>
         <ul class="mini-list" id="overhyped-list"></ul>
       </div>
@@ -1113,6 +1122,7 @@
       const summaryWatchlistShared = Array.isArray(data.watchlist?.shared) ? data.watchlist.shared : [];
 
       const PALETTE = ["#38bdf8", "#fbbf24", "#34d399", "#f472b6", "#a78bfa"];
+      const COUNTRY_PALETTE = [...PALETTE, "#fb7185", "#94a3b8", "#f97316"];
       const COLOR_COMM = "#a78bfa";
       const COLOR_CRIT = "#34d399";
       const FALLBACK_POSTER =
@@ -1130,6 +1140,13 @@
       }[char]));
       const fmtRate = (value, digits = 1) => (value != null ? Number(value).toFixed(digits) : "—");
       const fmtSigned = (value) => (value == null ? "—" : (value >= 0 ? `+${value.toFixed(2)}` : value.toFixed(2)));
+      // Vote counts: exact below a thousand, rounded to thousands above.
+      const fmtVotes = (value) => {
+        const count = Math.round(Number(value) || 0);
+        if (count >= 999500) return `${String(Math.round(count / 100000) / 10).replace(".", ",")} mln`;
+        if (count >= 1000) return `${Math.round(count / 1000)} tys.`;
+        return String(count);
+      };
       const mean = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
       const std = (arr) => {
         if (arr.length < 2) return 0;
@@ -1202,9 +1219,11 @@
         const flag = String.fromCodePoint(...iso.toUpperCase().split("").map((char) => 127397 + char.charCodeAt(0)));
         return `${flag} ${iso}`;
       };
-      const countryLabel = (value) => {
+      // Flag followed by the full country name (escaped, ready for innerHTML).
+      const countryWithFlag = (value) => {
         const iso = isoFromCountry(value);
-        return iso ? countryFlag(value) : String(value || "");
+        const flag = iso ? countryFlag(iso).split(" ")[0] : "";
+        return `${flag ? `<span class="flag">${flag}</span> ` : ""}${esc(value)}`;
       };
       const validRates = (item, users) => users
         .map((user) => item.by_user?.[user]?.rate)
@@ -1792,12 +1811,14 @@
 
 
       const NOVELTY_BUCKETS = [
-        { key: "same", label: "Rok premiery", color: "#34d399", test: (age) => age <= 0 },
-        { key: "recent", label: "1–5 lat", color: "#38bdf8", test: (age) => age >= 1 && age <= 5 },
-        { key: "mid", label: "6–20 lat", color: "#a78bfa", test: (age) => age >= 6 && age <= 20 },
-        { key: "old", label: "ponad 20 lat", color: "#f59e0b", test: (age) => age > 20 },
+        { key: "same", label: "W roku premiery", color: "#34d399", test: (age) => age <= 0 },
+        { key: "recent", label: "1–5 lat po premierze", color: "#38bdf8", test: (age) => age >= 1 && age <= 5 },
+        { key: "mid", label: "6–20 lat po premierze", color: "#a78bfa", test: (age) => age >= 6 && age <= 20 },
+        { key: "old", label: "ponad 20 lat po premierze", color: "#f59e0b", test: (age) => age > 20 },
       ];
 
+      const NOVELTY_LIST_SHOWN = 5;
+      const NOVELTY_LIST_MAX = 20;
       const ageLabel = (years) => years <= 0 ? "w roku premiery" : `${years} ${pluralPl(years, "rok", "lata", "lat")}`;
 
       function computeNovelty(stats, users) {
@@ -1820,7 +1841,8 @@
             ? Math.round(ages.length % 2 ? ages[(ages.length - 1) / 2] : (ages[ages.length / 2 - 1] + ages[ages.length / 2]) / 2)
             : null;
           const best = (subset) => subset.filter((entry) => entry.rate != null)
-            .sort((a, b) => (b.rate - a.rate) || String(a.item.title).localeCompare(String(b.item.title), "pl"))[0] || null;
+            .sort((a, b) => (b.rate - a.rate) || String(a.item.title).localeCompare(String(b.item.title), "pl"))
+            .slice(0, NOVELTY_LIST_MAX);
           const groups = NOVELTY_BUCKETS.map((bucket) => {
             const subset = entries.filter((entry) => bucket.test(entry.age));
             const rates = subset.map((entry) => entry.rate).filter((rate) => rate != null);
@@ -1862,19 +1884,27 @@
               śr. ocena ${fmtRate(group.avg, 2)}
             </div>
           `).join("");
-          const bestLine = (label, entry) => entry
-            ? `<div><em>${label}</em>${titleAnchor(entry.item)} (${entry.item.year}) · ${entry.rate}★</div>`
-            : "";
+          const line = (entry) => `<div class="novelty-line"><span>${titleAnchor(entry.item)} (${entry.item.year})</span><b>${entry.rate}★</b></div>`;
+          const bestList = (label, entries) => {
+            if (!entries.length) return "";
+            const rest = entries.slice(NOVELTY_LIST_SHOWN);
+            return `<div class="novelty-best"><em>${label}</em>${entries.slice(0, NOVELTY_LIST_SHOWN).map(line).join("")}${
+              rest.length ? `<details><summary>jeszcze ${rest.length}</summary>${rest.map(line).join("")}</details>` : ""}</div>`;
+          };
+          const sentence = row.median > 0
+            ? `Połowa tytułów miała w dniu seansu najwyżej <strong>${ageLabel(row.median)}</strong>.`
+            : "Co najmniej połowa tytułów to <strong>seanse w roku premiery</strong>.";
           return `
             <article class="novelty-card">
               <div class="novelty-head">
                 <span class="novelty-user" style="color:${userColor(row.user)}">${esc(row.user)}</span>
                 <span class="novelty-badge">${profile}</span>
               </div>
-              <div class="novelty-median"><strong>${ageLabel(row.median)}</strong><span>mediana wieku tytułu w dniu seansu · ${row.recentPct}% to tytuły do 5 lat od premiery</span></div>
+              <div class="novelty-median">${sentence}<span>Nowości (do 5 lat od premiery): ${row.recentPct}% z ${row.total}.</span></div>
               <div class="novelty-bar">${segments}</div>
               <div class="novelty-legend">${cells}</div>
-              <div class="novelty-best">${bestLine("Najlepsza nowość (do 5 lat)", row.bestNew)}${bestLine("Najlepszy klasyk (6+ lat)", row.bestOld)}</div>
+              ${bestList("Najlepsze nowości (do 5 lat po premierze)", row.bestNew)}
+              ${bestList("Najlepsze starsze tytuły (6 lat i więcej)", row.bestOld)}
               ${row.skipped ? `<div class="novelty-note">Pominięto ${row.skipped} ${pluralPl(row.skipped, "tytuł", "tytuły", "tytułów")} bez daty seansu.</div>` : ""}
             </article>
           `;
@@ -1883,7 +1913,7 @@
         if (hint) {
           const total = rows.reduce((sum, row) => sum + row.total, 0);
           const recent = rows.reduce((sum, row) => sum + Math.round(((row.recentPct || 0) / 100) * row.total), 0);
-          hint.textContent = `wiek tytułu = rok seansu − rok premiery${total ? ` · razem ${Math.round((recent / total) * 100)}% seansów to tytuły do 5 lat od premiery` : ""}`;
+          hint.textContent = `ile lat miał tytuł, gdy go oglądaliście${total ? ` · razem ${Math.round((recent / total) * 100)}% seansów to nowości` : ""}`;
         }
       }
 
@@ -1917,7 +1947,7 @@
         const niche = withVotes.filter(isNiche);
         const mainstream = withVotes.filter((item) => !isNiche(item));
         const pct = Math.round((niche.length / withVotes.length) * 100);
-        if (hint) hint.textContent = `nisza = poniżej ${threshold.toLocaleString("pl")} ocen społeczności`;
+        if (hint) hint.textContent = `nisza = poniżej ${fmtVotes(threshold)} ocen społeczności`;
 
         const sortedVotes = withVotes.map(votesOf).sort((a, b) => a - b);
         const mid = sortedVotes.length;
@@ -1972,10 +2002,10 @@
         const topNiche = ratedNiche.slice(0, 5).map((item) => `
           <div class="dossier-row">
             <span class="dossier-title">${titleAnchor(item)}${item.year ? ` (${item.year})` : ""}</span>
-            <span class="dossier-rates"><span class="dossier-rate">śr. ${fmtRate(teamRateOf(item), 2)} · ${votesOf(item).toLocaleString("pl")} ocen</span></span>
+            <span class="dossier-rates"><span class="dossier-rate">śr. ${fmtRate(teamRateOf(item), 2)} · ${fmtVotes(votesOf(item))} ocen</span></span>
           </div>`).join("");
         if (deepest) {
-          notes.push(`<div>🔦 <strong>Najbardziej niszowy tytuł:</strong> ${titleAnchor(deepest)} · ${votesOf(deepest).toLocaleString("pl")} ocen</div>`);
+          notes.push(`<div>🔦 <strong>Najbardziej niszowy tytuł:</strong> ${titleAnchor(deepest)} · ${fmtVotes(votesOf(deepest))} ocen</div>`);
         }
         if (missing > 0) notes.push(`<div class="novelty-note">Pominięto ${missing} ${pluralPl(missing, "tytuł", "tytuły", "tytułów")} bez danych o liczbie ocen.</div>`);
 
@@ -1986,7 +2016,7 @@
           </div>
           <div class="niche-legend">
             <span>🟣 nisza: <strong>${niche.length}</strong> (${pct}%)</span>
-            <span>mediana: <strong>${medianVotes.toLocaleString("pl")}</strong> ocen na tytuł</span>
+            <span>mediana: <strong>${fmtVotes(medianVotes)}</strong> ocen na tytuł</span>
             <span>🔵 mainstream: <strong>${mainstream.length}</strong> (${100 - pct}%)</span>
           </div>
           <div class="pop-title">Gdzie leżą Wasze tytuły</div>
@@ -3432,10 +3462,10 @@
         charts.country = new Chart(document.getElementById("country-chart"), {
           type: "doughnut",
           data: {
-            labels: countryEntries.map((entry) => countryLabel(entry.name)),
+            labels: countryEntries.map((entry) => entry.name),
             datasets: [{
               data: countryEntries.map((entry) => entry.count),
-              backgroundColor: countryEntries.map((entry, index) => PALETTE[index % PALETTE.length]),
+              backgroundColor: countryEntries.map((entry, index) => COUNTRY_PALETTE[index % COUNTRY_PALETTE.length]),
               borderColor: "#111113",
               borderWidth: 2,
             }],
@@ -3445,13 +3475,13 @@
             maintainAspectRatio: false,
             layout: { padding: { top: 4, bottom: 4 } },
             plugins: {
-              legend: { position: "bottom", align: "center", labels: { boxWidth: 12, font: { size: 13, weight: "600" } } },
+              legend: { display: false },
               tooltip: {
                 callbacks: {
-                  title: (context) => countryLabel(countryEntries[context[0].dataIndex]?.name),
+                  title: (context) => countryEntries[context[0].dataIndex]?.name,
                   label: (context) => {
                     const entry = countryEntries[context.dataIndex] || {};
-                    return `${countryLabel(entry.name)} · ${entry.count} tyt. · śr. ${fmtRate(entry.avg_rate, 2)}`;
+                    return `${entry.count} tyt. · śr. ${fmtRate(entry.avg_rate, 2)}`;
                   },
                 },
               },
@@ -3539,9 +3569,9 @@
           `<span><i class="diamond" style="background:${COLOR_COMM}"></i>Społeczność Filmwebu</span>`,
           ...users.map((user) => `<span><i class="dot" style="background:${userColor(user)}"></i>${esc(user)}</span>`),
           users.length >= 2 ? `<span><i class="diamond" style="background:#f59e0b"></i>Średnia ekipy</span>` : "",
-          showCritics ? `<span><i class="dot" style="background:${COLOR_CRIT}"></i>Krytycy</span>` : "",
-          `<span><i class="bar" style="background:rgba(52,211,153,0.6)"></i>Wy wyżej niż tłum</span>`,
-          `<span><i class="bar" style="background:rgba(248,113,113,0.6)"></i>Wy niżej niż tłum</span>`,
+          showCritics ? `<span><i class="triangle"></i>Krytycy</span>` : "",
+          `<span><i class="bar" style="background:rgba(52,211,153,0.6)"></i>Wy wyżej niż społeczność</span>`,
+          `<span><i class="bar" style="background:rgba(248,113,113,0.6)"></i>Wy niżej niż społeczność</span>`,
         ].join("");
 
         if (!rows.length) {
@@ -3609,7 +3639,7 @@
               if (wide && row.votes) {
                 ctx.font = "11px -apple-system, 'Segoe UI', sans-serif";
                 ctx.fillStyle = "#71717a";
-                ctx.fillText(`${row.votes.toLocaleString("pl")} ocen`, chartArea.right + gutterX, y);
+                ctx.fillText(`${fmtVotes(row.votes)} ocen`, chartArea.right + gutterX, y);
               }
             });
             ctx.restore();
@@ -3642,7 +3672,7 @@
                   label: (context) => {
                     const row = rows[context.dataIndex];
                     if (!row) return null;
-                    const extra = context.dataset.label === "Społeczność" && row.votes ? ` (${row.votes.toLocaleString("pl")} ocen)` : "";
+                    const extra = context.dataset.label === "Społeczność" && row.votes ? ` (${fmtVotes(row.votes)} ocen)` : "";
                     return `${context.dataset.label}: ${fmtRate(context.raw, 2)}${extra}`;
                   },
                   afterLabel: (context) => {
@@ -4323,7 +4353,7 @@
           return `
             <div class="stat-pill" data-tooltip="${esc(tooltip)}" style="cursor: help;">
               <strong style="color:${userColor(user)}">Indeks Hipstera — ${esc(user)}</strong>
-              vs Tłum: ${fmtSigned(overall.vs_community)}${criticsPart}
+              vs Społeczność: ${fmtSigned(overall.vs_community)}${criticsPart}
               <div style="margin-top:4px;color:var(--dim);">Śr. odchylenie: ${fmtRate(overall.mad_vs_community, 2)} pkt</div>
             </div>
           `;
@@ -4418,11 +4448,15 @@
 
         renderWatchlist(stats, users);
 
-        renderTagMiniList("country-pills", stats.countries.most.map((entry) => ({ ...entry, name: countryLabel(entry.name) })), (entry) =>
-          `${entry.count} tyt. · śr. ${fmtRate(entry.avg_rate, 2)}`
-        );
+        document.getElementById("country-pills").innerHTML = stats.countries.most.length
+          ? stats.countries.most.slice(0, 8).map((entry, index) => `
+              <div class="stat-pill">
+                <strong><i class="swatch" style="background:${COUNTRY_PALETTE[index % COUNTRY_PALETTE.length]}"></i>${countryWithFlag(entry.name)}</strong>
+                ${entry.count} tyt. · śr. ${fmtRate(entry.avg_rate, 2)}
+              </div>`).join("")
+          : `<div class="empty">Brak danych.</div>`;
         document.getElementById("countries-hint").textContent =
-          stats.countries.most.length ? `najczęściej: ${countryLabel(stats.countries.most[0].name)}` : "brak danych";
+          stats.countries.most.length ? `najczęściej: ${stats.countries.most[0].name}` : "brak danych";
         document.getElementById("awards-hint").textContent =
           `${stats.awards.count} nagrodzonych/festiwalowych tytułów (${stats.awards.pct.toFixed(1)}%)`;
         const awardsPills = [
