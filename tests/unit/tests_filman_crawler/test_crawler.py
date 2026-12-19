@@ -14,7 +14,6 @@ from filman_crawler.tasks.utils import (
     Tasks,
     Updaters,
     extract_watchlist_entries,
-    extract_watchlist_media_ids,
     fetch_media_details,
 )
 from filman_server.database.schemas import (
@@ -228,10 +227,6 @@ def test_fetch_media_details_builds_full_metadata():
     assert next(tag for tag in media.tags if tag.type == "director").external_id == 1
 
 
-def test_extract_watchlist_media_ids_handles_nested_payloads():
-    assert extract_watchlist_media_ids({"want2see": [{"id": 1}, {"id": {"id": 2}}, 3]}) == [1, 2, 3]
-
-
 def test_extract_watchlist_entries_reads_entity_timestamp_and_level():
     entries = extract_watchlist_entries(
         [
@@ -259,7 +254,7 @@ def test_watchlist_scraper_does_not_clear_store_on_empty_payload(monkeypatch):
         task_id=2,
         task_status=TaskStatus.RUNNING,
         task_type=TaskTypes.SCRAP_FILMWEB_USER_WATCHLIST_MOVIES,
-        task_job="tirstus",
+        task_job="fw_user_beta",
         task_created=datetime.datetime.now(),
     )
 
@@ -295,18 +290,21 @@ def test_watchlist_scraper_uses_username_and_syncs_entries(monkeypatch):
         task_id=1,
         task_status=TaskStatus.RUNNING,
         task_type=TaskTypes.SCRAP_FILMWEB_USER_WATCHLIST_MOVIES,
-        task_job="sucheta348",
+        task_job="fw_user_alpha",
         task_created=datetime.datetime.now(),
     )
 
     assert scraper.scrap(task) is True
     assert requested_urls == [
-        "https://www.filmweb.pl/api/v1/user/sucheta348/want2see/film"
+        "https://www.filmweb.pl/api/v1/user/fw_user_alpha/want2see/film"
     ]
     filmweb.sync_watchlist.assert_called_once()
     assert filmweb.sync_watchlist.call_args.args[:3] == (
-        "sucheta348",
+        "fw_user_alpha",
         "film",
         [10099866],
     )
     assert filmweb.sync_watchlist.call_args.args[3][0]["priority"] == 2
+    # One request to Filmweb and one sync: no per-title metadata checks from the crawler.
+    filmweb.has_fresh_metadata.assert_not_called()
+    tasks.create_task.assert_not_called()

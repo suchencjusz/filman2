@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import os
+from datetime import date
 from pathlib import Path
 
 import pytest
 import requests
+
+from filman_crawler.tasks import utils
 
 
 # These checks talk to the live Filmweb API: they need network access, are rate
@@ -20,8 +23,10 @@ pytestmark = pytest.mark.skipif(
 
 MOVIE_ID = "734"
 SERIES_ID = "697645"
-FILMWEB_USER_ID = "sucheta348"
-FILMWEB_USER_NUMERIC_ID = "4347201"
+# A public Filmweb account to probe user endpoints with. Not hardcoded: pick an
+# account you own (ideally one that rated MOVIE_ID and SERIES_ID).
+FILMWEB_USER_ID = os.environ.get("FILMWEB_LIVE_TEST_USER", "").strip()
+FILMWEB_USER_NUMERIC_ID = os.environ.get("FILMWEB_LIVE_TEST_USER_ID", "").strip()
 MOVIE_TITLE_SLUG = "placeholder-title"
 MOVIE_YEAR = "2024"
 
@@ -63,6 +68,11 @@ def _build_urls() -> list[str]:
     urls: list[str] = []
 
     for template in templates:
+        needs_user = "{filmweb_id}" in template or "{filmweb_user_id}" in template
+        if needs_user and not (FILMWEB_USER_ID and FILMWEB_USER_NUMERIC_ID):
+            # Set FILMWEB_LIVE_TEST_USER (nick) and FILMWEB_LIVE_TEST_USER_ID
+            # (numeric id) to include the per-user endpoints.
+            continue
         urls.extend(_expand_template(template))
 
     # Keep insertion order while deduplicating.
@@ -132,8 +142,26 @@ def test_filmweb_endpoint_reachable(url: str):
     if url == "https://www.filmweb.pl/api/v1/film/10119673/preview":
         _assert_preview_payload(response.json())
 
-    if url == "https://www.filmweb.pl/api/v1/users/4347201/votes/film":
+    if FILMWEB_USER_NUMERIC_ID and url == f"https://www.filmweb.pl/api/v1/users/{FILMWEB_USER_NUMERIC_ID}/votes/film":
         _assert_votes_payload(response.json())
 
     if url.endswith("/rating") and "/api/v1/film/" in url and "/critics/" not in url:
         _assert_rating_payload(response.json())
+
+
+class _LivePages:
+    def fetch(self, url: str) -> str | None:
+        response = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=15, allow_redirects=True)
+        return response.text if response.status_code == 200 else None
+
+
+# The premiere date is read from the title page, not from the API, so a layout change
+# would otherwise go unnoticed. Old titles: their dates do not move.
+def test_release_date_of_a_movie_is_the_polish_premiere():
+    assert utils._fetch_release_date(_LivePages(), 628, "film") == date(1999, 8, 13)  # Matrix
+
+
+def test_release_date_of_a_series_is_the_world_premiere():
+    found = utils._fetch_release_date(_LivePages(), 476848, "serial")  # Game of Thrones
+
+    assert found is not None and found.year in (2010, 2011)

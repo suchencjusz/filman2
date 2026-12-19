@@ -245,3 +245,27 @@ def create_refresh_users_series_task(db: Session = Depends(get_db)):
         raise HTTPException(status_code=400, detail="Tasks not created! Something went wrong")
     return True
 
+
+
+@tasks_router.get(
+    "/new/sync/filmweb/users/movies",
+    response_model=bool,
+    summary="Add full sync users watched movies task",
+    description="Add task to fetch the complete watched movies history (requires Filmweb session in the crawler)",
+)
+def create_sync_users_movies_task(db: Session = Depends(get_db)):
+    if not crud.create_sync_filmweb_users_watched_task(db, "film"):
+        raise HTTPException(status_code=400, detail="Tasks not created! Something went wrong")
+    return True
+
+
+@tasks_router.get(
+    "/new/sync/filmweb/users/series",
+    response_model=bool,
+    summary="Add full sync users watched series task",
+    description="Add task to fetch the complete watched series history (requires Filmweb session in the crawler)",
+)
+def create_sync_users_series_task(db: Session = Depends(get_db)):
+    if not crud.create_sync_filmweb_users_watched_task(db, "serial"):
+        raise HTTPException(status_code=400, detail="Tasks not created! Something went wrong")
+    return True

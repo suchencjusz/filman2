@@ -1,6 +1,7 @@
 import logging
 import os
 import sys
+from contextlib import asynccontextmanager
 
 from fastapi.responses import JSONResponse
 import sentry_sdk
@@ -40,7 +41,19 @@ trigger_migrations()
 models.Base.metadata.create_all(bind=engine)
 
 cron = Cron()
-app = FastAPI()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Start the scheduler with the app itself, so it also runs under
+    # `uvicorn --reload` (dev), not only via `python -m filman_server.main`.
+    if os.environ.get("FILMAN_CRON_ENABLED", "1") != "0":
+        cron.start()
+        logging.debug("cron running")
+    yield
+
+
+app = FastAPI(lifespan=lifespan)
 
 app.include_router(users.users_router)
 app.include_router(discord.discord_router)
@@ -72,6 +85,4 @@ async def global_exception_handler(request: Request, exc: Exception):
 
 if __name__ == "__main__":
     logging.info("Filman server started")
-    cron.start()
-    logging.debug("cron running")
     uvicorn.run(app, host="0.0.0.0", port=8000)

@@ -11,6 +11,8 @@ from urllib.parse import quote
 import requests
 import ujson
 
+from filman_server.database.metadata_ttl import first_new_release_year, metadata_ttl
+from filman_server.database.release import parse_release_date
 from filman_server.database.schemas import (
     FilmWebMediaCreate,
     FilmWebTagBase,
@@ -27,7 +29,6 @@ FILMWEB_REQUEST_MIN_INTERVAL_SECONDS = 0.5
 FILMWEB_REQUEST_MAX_INTERVAL_SECONDS = 1.5
 FILMWEB_429_MIN_COOLDOWN_SECONDS = 10.0
 FILMWEB_USER_ID_CACHE_TTL_SECONDS = 3600.0
-METADATA_TTL = datetime.timedelta(days=7)
 
 
 class FilmWebRateLimiter:
@@ -99,7 +100,12 @@ def _retry_after_seconds(response: requests.Response) -> float:
     return max(FILMWEB_429_MIN_COOLDOWN_SECONDS, seconds)
 
 
-def is_metadata_fresh(metadata_updated_at, now: datetime.datetime | None = None) -> bool:
+def is_metadata_fresh(
+    metadata_updated_at,
+    now: datetime.datetime | None = None,
+    year: int | None = None,
+    end_year: int | None = None,
+) -> bool:
     if not metadata_updated_at:
         return False
     if isinstance(metadata_updated_at, str):
@@ -115,7 +121,7 @@ def is_metadata_fresh(metadata_updated_at, now: datetime.datetime | None = None)
         metadata_updated_at = metadata_updated_at.astimezone(datetime.timezone.utc).replace(tzinfo=None)
     if now.tzinfo is not None:
         now = now.astimezone(datetime.timezone.utc).replace(tzinfo=None)
-    return metadata_updated_at >= now - METADATA_TTL
+    return metadata_updated_at >= now - metadata_ttl(year, end_year, now)
 
 
 class Updaters:
@@ -243,10 +249,24 @@ class FilmWeb(Updaters):
             logging.warning(f"Error checking metadata freshness for {media_id}: HTTP {response.status_code}")
             return False
         try:
-            return is_metadata_fresh(response.json().get("metadata_updated_at"))
+            media = response.json()
+            return is_metadata_fresh(
+                media.get("metadata_updated_at"), year=media.get("year"), end_year=media.get("end_year")
+            )
         except (AttributeError, ValueError, TypeError) as exc:
             logging.warning(f"Invalid metadata response for {media_id}: {exc}")
             return False
+
+    def stored_release_date(self, media_id: int) -> datetime.date | None:
+        """Premiere date the server already has, None when unknown."""
+        response = self._request("GET", f"{self.endpoint_url}/filmweb/media/{media_id}")
+        if response is None or response.status_code != 200:
+            return None
+        try:
+            return parse_release_date(response.json().get("release_date"))
+        except (AttributeError, ValueError, TypeError) as exc:
+            logging.warning(f"Invalid metadata response for {media_id}: {exc}")
+            return None
 
     def update_media(self, media: FilmWebMediaCreate) -> bool:
         return self._call_server(
@@ -349,38 +369,6 @@ def extract_vote_media_ids(votes: list) -> list[int]:
 
         if media_id is not None:
             media_ids.append(media_id)
-    return media_ids
-
-
-def extract_watchlist_media_ids(items: list | dict | None) -> list[int]:
-    """Extract numeric media IDs from a Filmweb want2see response."""
-    if isinstance(items, dict):
-        items = items.get("want2see") or items.get("items") or items.get("watchlist") or []
-
-    media_ids: list[int] = []
-    for item in items or []:
-        if isinstance(item, int):
-            media_id = item
-        elif isinstance(item, dict):
-            media_id = (
-                item.get("entity")
-                or item.get("id")
-                or item.get("mediaId")
-                or item.get("entityId")
-                or item.get("filmId")
-            )
-            if isinstance(media_id, dict):
-                media_id = media_id.get("id")
-        elif isinstance(item, (list, tuple)) and item:
-            media_id = item[0]
-        else:
-            media_id = None
-
-        if media_id is not None:
-            try:
-                media_ids.append(int(media_id))
-            except (TypeError, ValueError):
-                continue
     return media_ids
 
 
@@ -624,12 +612,33 @@ def _fetch_award_page_tags(fetcher, media_id: int, media_type: str, year: int | 
     return tags
 
 
+def _fetch_release_date(fetcher, media_id: int, media_type: str) -> datetime.date | None:
+    """Premiere date from the title page: the Polish one, else the world one (series have only that)."""
+    path = "serial" if media_type == "serial" else "film"
+    raw = fetcher.fetch(f"https://www.filmweb.pl/{path}/x-1-{media_id}")
+    if not raw:
+        return None
+    for key in ("releaseCountryPublicString", "releaseWorldString"):
+        match = re.search(key + r':\s*"(\d{4}-\d{2}-\d{2})"', raw)
+        if match:
+            return parse_release_date(match.group(1))
+    logging.warning(
+        f"No premiere date on the Filmweb page of {media_type} {media_id}: "
+        "Filmweb has none, or the page layout changed"
+    )
+    return None
+
+
 def fetch_media_details(
     fetcher,
     media_id: int,
     media_type: str,
+    known_release_date: datetime.date | None = None,
 ) -> FilmWebMediaCreate | None:
-    """Fetch complete Filmweb metadata for a movie or series."""
+    """Fetch complete Filmweb metadata for a movie or series.
+
+    ``known_release_date`` is the premiere date already stored for the title.
+    """
     info_url = f"https://www.filmweb.pl/api/v1/title/{media_id}/info"
     rating_url = f"https://www.filmweb.pl/api/v1/film/{media_id}/rating"
 
@@ -756,6 +765,14 @@ def fetch_media_details(
                 elif episodes_count and duration:
                     duration = episodes_count * duration
 
+    # The page is requested only for recent and upcoming titles, and not once the stored
+    # premiere has passed. A future date is re-read, because premieres get postponed.
+    year = _as_int(info.get("year"))
+    release_date = parse_release_date(known_release_date)
+    premiered = release_date is not None and release_date <= datetime.date.today()
+    if not premiered and (year is None or year >= first_new_release_year(datetime.datetime.now())):
+        release_date = _fetch_release_date(fetcher, media_id, media_type) or release_date
+
     return FilmWebMediaCreate(
         id=media_id,
         media_type=media_type,
@@ -763,8 +780,9 @@ def fetch_media_details(
         title=title,
         original_title=info.get("originalTitle"),
         international_title=international_title,
-        year=_as_int(info.get("year")),
+        year=year,
         end_year=_as_int(info.get("otherYear")),
+        release_date=release_date,
         duration=duration,
         episodes_count=episodes_count,
         seasons_count=seasons_count,

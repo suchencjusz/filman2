@@ -4,7 +4,9 @@ from datetime import datetime
 import hikari
 import lightbulb
 
+from filman_discord.utils.filmweb_session import format_session_status
 from filman_discord.utils.tasks_summary import format_tasks_summary, tasks_summary_embed_state
+from filman_discord.utils.version import BOT_RELEASE_DATE, BOT_VERSION
 
 info_plugin = lightbulb.Plugin("Info")
 
@@ -24,7 +26,7 @@ async def info_basic_command(ctx: lightbulb.SlashContext) -> None:
 
     embed.add_field(
         name="Wersja i ostatnia aktualizacja",
-        value="`1.2.1` - `2026-12-17`",
+        value=f"`{BOT_VERSION}` - `{BOT_RELEASE_DATE}`",
     )
 
     embed.add_field(
@@ -44,11 +46,12 @@ async def info_basic_command(ctx: lightbulb.SlashContext) -> None:
     )
 
     embed.add_field(
-        name="🆕 Ostatnie zmiany (1.2.1)",
+        name=f"🆕 Ostatnie zmiany ({BOT_VERSION})",
         value=(
-            "• nowy układ raportu: historia „razem / osobno”, roczniki z różnicami gustów\n"
-            "• czytelniejsze wykresy i szybsze przewijanie „Warte nadrobienia”\n"
-            "• ulepszone kadrowanie plakatów w obrazku PNG"
+            "• pełna historia ocen z Filmwebu, także starsza niż 100 ostatnich\n"
+            "• `/filmweb seans` — wybór filmu z watchlist ekipy\n"
+            "• czytelniejszy raport: kalendarz, suwak niszy, nowości i starocie\n"
+            "• mniej zapytań do Filmwebu"
         ),
         inline=False,
     )
@@ -118,6 +121,36 @@ async def info_tasks_command(ctx: lightbulb.SlashContext) -> None:
     for name, value in format_tasks_summary(data):
         embed.add_field(name=name, value=value, inline=False)
 
+    embed.set_footer(
+        text=f"Requested by {ctx.author}",
+        icon=ctx.author.display_avatar_url,
+    )
+    await ctx.respond(embed)
+
+
+@info_group.child
+@lightbulb.command("filmweb", "ważność sesji (tokenu) Filmweb używanej do pełnej historii ocen")
+@lightbulb.implements(lightbulb.SlashSubCommand)
+async def info_filmweb_session_command(ctx: lightbulb.SlashContext) -> None:
+    # The live check talks to Filmweb (a few seconds) - defer past Discord's 3s limit.
+    await ctx.respond(hikari.ResponseType.DEFERRED_MESSAGE_CREATE)
+
+    try:
+        async with ctx.bot.d.client_session.get(
+            "http://filman_server:8000/filmweb/session/status"
+        ) as response:
+            if not response.ok:
+                raise RuntimeError(f"HTTP {response.status} {response.reason}")
+            data = await response.json()
+    except Exception as exc:
+        logging.exception(f"Error fetching Filmweb session status: {exc}")
+        await ctx.respond("Nie udało się sprawdzić sesji Filmweb.")
+        return
+
+    colour, title, fields = format_session_status(data)
+    embed = hikari.Embed(title=title, colour=colour, timestamp=datetime.now().astimezone())
+    for name, value in fields:
+        embed.add_field(name=name, value=value, inline=False)
     embed.set_footer(
         text=f"Requested by {ctx.author}",
         icon=ctx.author.display_avatar_url,

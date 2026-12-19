@@ -2,6 +2,7 @@ from datetime import datetime
 
 import sqlalchemy as sa
 from sqlalchemy import (
+    Date,
     BIGINT,
     JSON,
     Boolean,
@@ -95,6 +96,7 @@ class FilmWebMedia(Base):
     international_title = Column(String(255), nullable=True)
     year = Column(SmallInteger, nullable=True)
     end_year = Column(SmallInteger, nullable=True)
+    release_date = Column(Date, nullable=True)
     duration = Column(Integer, nullable=True)
     episodes_count = Column(Integer, nullable=True)
     seasons_count = Column(Integer, nullable=True)
@@ -191,3 +193,13 @@ class Task(Base):
     task_created = Column(DateTime)
     task_started = Column(DateTime)
     task_finished = Column(DateTime)
+
+
+class AppSetting(Base):
+    """Small key/value store for runtime configuration (e.g. the Filmweb session cookie)."""
+
+    __tablename__ = "app_settings"
+
+    key = Column(String(64), primary_key=True)
+    value = Column(Text, nullable=True)
+    updated_at = Column(DateTime, nullable=True, default=datetime.now, onupdate=datetime.now)

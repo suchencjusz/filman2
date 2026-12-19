@@ -10,11 +10,11 @@ from __future__ import annotations
 
 import random
 import re
-import unicodedata
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Sequence
 
-from filman_reports.summary_service import build_poster_url
+from filman_reports.summary_service import build_poster_url, filmweb_url, slugify
+from filman_server.database.release import is_unreleased
 
 MENTION_RE = re.compile(r"^<@!?(\d+)>$")
 AT_ID_RE = re.compile(r"^@(\d+)$")
@@ -72,6 +72,7 @@ class WatchlistEntry:
     community_rate: float | None = None
     synopsis: str | None = None
     priority: int | None = None
+    unreleased: bool = False
 
 
 @dataclass
@@ -216,6 +217,9 @@ def watchlist_from_export(
                 community_rate=_as_float(raw.get("community_rate")),
                 synopsis=str(raw.get("synopsis") or "").strip() or None,
                 priority=_as_priority(raw.get("priority")),
+                unreleased=is_unreleased(
+                    raw.get("release_date"), _as_int(raw.get("year")), _as_int(raw.get("community_votes"))
+                ),
             )
         )
 
@@ -266,6 +270,9 @@ def watchlist_from_watchlist_rows(
                 community_rate=_as_float(media.get("community_rate") or row.get("community_rate")),
                 synopsis=str(media.get("synopsis") or row.get("synopsis") or "").strip() or None,
                 priority=_as_priority(row.get("priority")),
+                unreleased=is_unreleased(
+                    media.get("release_date"), _as_int(media.get("year")), _as_int(media.get("community_votes"))
+                ),
             )
         )
     return participant
@@ -445,7 +452,7 @@ def pick_candidates(
 
     for participant in participants:
         for item in participant.items:
-            if item.id in excluded:
+            if item.id in excluded or item.unreleased:
                 continue
             key = (item.media_type, item.id)
             entry = merged.get(key)
@@ -505,18 +512,6 @@ def pick_candidates(
         )
     )
     return candidates[: max(1, limit)]
-
-
-def slugify(value: str) -> str:
-    text = unicodedata.normalize("NFKD", str(value or ""))
-    text = "".join(char for char in text if not unicodedata.combining(char))
-    text = re.sub(r"[^a-z0-9]+", "-", text.casefold()).strip("-")
-    return text or "x"
-
-
-def filmweb_url(media_type: str, title: str, year: int | None, media_id: int) -> str:
-    kind = "serial" if media_type == "series" else "film"
-    return f"https://www.filmweb.pl/{kind}/{slugify(title)}-{year or 2000}-{media_id}"
 
 
 __all__ = [

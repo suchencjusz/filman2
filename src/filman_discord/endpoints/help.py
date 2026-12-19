@@ -3,6 +3,8 @@ from datetime import datetime
 import hikari
 import lightbulb
 
+from filman_discord.utils.version import BOT_VERSION
+
 help_plugin = lightbulb.Plugin("Help")
 
 
@@ -22,7 +24,7 @@ async def configure_subcommand(ctx: lightbulb.SlashContext) -> None:
     embed.add_field(name="`/configure channel`", value="Ustawia kanał powiadomień")
 
     embed.set_footer(
-        text=f"Requested by {ctx.author}",
+        text=f"Filman {BOT_VERSION} · Requested by {ctx.author}",
         icon=ctx.author.display_avatar_url,
     )
 
@@ -45,7 +47,7 @@ async def tools_subcommand(ctx: lightbulb.SlashContext) -> None:
     )
 
     embed.set_footer(
-        text=f"Requested by {ctx.author}",
+        text=f"Filman {BOT_VERSION} · Requested by {ctx.author}",
         icon=ctx.author.display_avatar_url,
     )
 
@@ -58,7 +60,7 @@ async def filmweb_subcommand(ctx: lightbulb.SlashContext) -> None:
     embed = hikari.Embed(title="`/filmweb`", colour=0xFFC200, timestamp=datetime.now().astimezone())
 
     embed.add_field(
-        name="`/filmweb me`",
+        name="`/filmweb me filmweb_username`",
         value="Monitoruje konto filmweb",
     )
 
@@ -83,8 +85,13 @@ async def filmweb_subcommand(ctx: lightbulb.SlashContext) -> None:
     )
 
     embed.add_field(
-        name="`/filmweb w2s`",
-        value="Losuje film/serial z list/y użytkowników \n opcja common losuje film z wspólnych elementów wszystkich użytkowników",
+        name="`/filmweb last10 [user] [typ]`",
+        value="Ostatnio ocenione filmy/seriale",
+    )
+
+    embed.add_field(
+        name="`/filmweb w2s user_1 [user_2..user_5] [common] [typ]`",
+        value="Losuje tytuł z list „chcę zobaczyć” na żywo z Filmwebu; `common` losuje tylko z części wspólnej",
     )
 
     embed.add_field(
@@ -98,7 +105,15 @@ async def filmweb_subcommand(ctx: lightbulb.SlashContext) -> None:
     )
 
     embed.add_field(
-        name="`/filmweb summary user_1..user_4`",
+        name="`/filmweb seans [user_1..user_4]`",
+        value=(
+            "Wybór filmu lub serialu z watchlist ekipy: dostajesz plik HTML z filtrami (czas, gatunki ✅/⛔ "
+            "z kolejnością, ocena, rok, kraje) i losowaniem 🎲. Działa lokalnie, bez odpytywania Filmwebu."
+        ),
+    )
+
+    embed.add_field(
+        name="`/filmweb summary user_1 [user_2..user_4]`",
         value="Generuje interaktywny raport HTML/PNG wspólnych seansów (KPI, wykresy, macierz par)",
     )
 
@@ -108,7 +123,7 @@ async def filmweb_subcommand(ctx: lightbulb.SlashContext) -> None:
     )
 
     embed.set_footer(
-        text=f"Requested by {ctx.author}",
+        text=f"Filman {BOT_VERSION} · Requested by {ctx.author}",
         icon=ctx.author.display_avatar_url,
     )
 
@@ -124,9 +139,29 @@ async def info_subcommand(ctx: lightbulb.SlashContext) -> None:
     embed.add_field(name="`/info basic`", value="Podstawowe informacje o bocie")
     embed.add_field(name="`/info database`", value="Informacje o bazie danych")
     embed.add_field(name="`/info tasks`", value="Statystyki i aktualne zadania bota")
+    embed.add_field(name="`/info filmweb`", value="Ważność sesji (tokenu) Filmweb do pełnej historii ocen")
 
     embed.set_footer(
-        text=f"Requested by {ctx.author}",
+        text=f"Filman {BOT_VERSION} · Requested by {ctx.author}",
+        icon=ctx.author.display_avatar_url,
+    )
+
+    await ctx.respond(embed)
+
+
+@help_group.child
+@lightbulb.command("admin", "komendy administratora bota")
+@lightbulb.implements(lightbulb.SlashSubCommand)
+async def admin_subcommand(ctx: lightbulb.SlashContext) -> None:
+    embed = hikari.Embed(title="`/admin`", colour=0xFFC200, timestamp=datetime.now().astimezone())
+
+    embed.add_field(
+        name="`/admin filmweb_cookies ciastka`",
+        value="Ustawia sesję Filmweb potrzebną do pełnej historii ocen (tylko administrator bota)",
+    )
+
+    embed.set_footer(
+        text=f"Filman {BOT_VERSION} · Requested by {ctx.author}",
         icon=ctx.author.display_avatar_url,
     )
 

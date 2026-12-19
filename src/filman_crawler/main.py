@@ -1,4 +1,3 @@
-import datetime
 import logging
 import os
 import sys
@@ -17,15 +16,18 @@ from filman_crawler.tasks.scrap_series import Scraper as series_scrapper
 from filman_crawler.tasks.scrap_user_watchlist import Scraper as user_watchlist_scrapper
 from filman_crawler.tasks.scrap_user_watched_movies import Scraper as user_watched_movies_scrapper
 from filman_crawler.tasks.scrap_user_watched_series import Scraper as user_watched_series_scrapper
+from filman_crawler.tasks.sync_user_watched import Scraper as user_watched_sync_scrapper
 from filman_crawler.tasks.utils import DEFAULT_TIMEOUT, SERVER_HEADERS, Tasks
 from filman_server.database.schemas import Task, TaskStatus, TaskTypes
 
-LOG_LEVEL = os.environ.get("LOG_LEVEL", "DEBUG")
+LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO")
 logging.basicConfig(
     level=LOG_LEVEL,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     handlers=[logging.StreamHandler(sys.stdout)],
 )
+# urllib3 logs every request at DEBUG, which buries the crawler's own messages.
+logging.getLogger("urllib3").setLevel(logging.WARNING)
 
 CORE_ENDPOINT = os.environ.get("CORE_ENDPOINT", "http://localhost:8001").rstrip("/")
 FALLBACK_USER_AGENT = (
@@ -75,6 +77,8 @@ ALLOWED_TASKS = [
     TaskTypes.SCRAP_FILMWEB_USER_WATCHLIST_SERIES,
     TaskTypes.REFRESH_FILMWEB_USER_WATCHED_MOVIES,
     TaskTypes.REFRESH_FILMWEB_USER_WATCHED_SERIES,
+    TaskTypes.SYNC_FILMWEB_USER_WATCHED_MOVIES,
+    TaskTypes.SYNC_FILMWEB_USER_WATCHED_SERIES,
 ]
 
 TASK_TYPES = [task for task in ALLOWED_TASKS]
@@ -92,14 +96,10 @@ BASE_WAIT_SECONDS = 2
 MAX_BACKOFF_SECONDS = 30
 OUTAGE_ERROR_LOG_INTERVAL_SECONDS = 60
 TASK_POLL_INTERVAL_SECONDS = 5
-PERIODIC_SCHEDULER_INTERVAL_MINUTES = 10
-STUCK_TASK_RECOVERY_INTERVAL_SECONDS = 600
-STUCK_TASK_TIMEOUT_MINUTES = 15
 MAX_WORKERS = 3
-PERIODIC_TASK_PATHS = (
-    "/tasks/new/scrap/filmweb/users/movies",
-    "/tasks/new/scrap/filmweb/users/series",
-)
+# The crawler is a pure worker: all periodic queueing and stuck-task recovery
+# lives in the server cron (src/filman_server/cron.py). The only exception is
+# start-up, see recover_orphaned_tasks().
 
 _server_session = requests.Session()
 _worker_sessions = threading.local()
@@ -243,6 +243,20 @@ def do_task(task: Task) -> None:
             )
             success = scraper.scrap(task)
 
+        elif task.task_type in (
+            TaskTypes.SYNC_FILMWEB_USER_WATCHED_MOVIES,
+            TaskTypes.SYNC_FILMWEB_USER_WATCHED_SERIES,
+        ):
+            media_type = "film" if task.task_type == TaskTypes.SYNC_FILMWEB_USER_WATCHED_MOVIES else "serial"
+            scraper = user_watched_sync_scrapper(
+                headers=HEADERS,
+                endpoint_url=CORE_ENDPOINT,
+                session=filmweb_session,
+                server_session=server_session,
+                media_type=media_type,
+            )
+            success = scraper.scrap(task)
+
         else:
             logging.error(f"Unknown task type: {task.task_type}")
             tasks_client.update_task_status(task.task_id, TaskStatus.ERROR)
@@ -266,107 +280,29 @@ def check_connection() -> bool:
         return False
 
 
-def seconds_until_next_periodic_run(now: datetime.datetime | None = None) -> float:
-    """Return seconds left until the next full 5-minute clock boundary (00, 05, ... 55)."""
-    now = now or datetime.datetime.now()
-    minutes_to_next = PERIODIC_SCHEDULER_INTERVAL_MINUTES - (
-        now.minute % PERIODIC_SCHEDULER_INTERVAL_MINUTES
-    )
-    next_run = (now + datetime.timedelta(minutes=minutes_to_next)).replace(
-        second=0, microsecond=0
-    )
-    return max(1.0, (next_run - now).total_seconds())
+def recover_orphaned_tasks(session: requests.Session | None = None) -> bool:
+    """Requeue every RUNNING task once, right after the crawler starts.
 
-
-def recover_stuck_tasks(session: requests.Session | None = None) -> bool:
+    Only this (single) crawler process executes tasks, so anything still RUNNING
+    when it starts was left behind by a previous process that died or was
+    restarted mid-task. Without this they would wait for the server cron's
+    stuck-task timeout.
+    """
     http = session or _server_session
     try:
         response = http.get(
-            f"{CORE_ENDPOINT}/tasks/update/stuck/{STUCK_TASK_TIMEOUT_MINUTES}",
+            f"{CORE_ENDPOINT}/tasks/update/stuck/0",
             headers=SERVER_HEADERS,
             timeout=DEFAULT_TIMEOUT,
         )
     except requests.RequestException as exc:
-        _log_server_connection_error(f"Error recovering stuck tasks: {exc}")
+        _log_server_connection_error(f"Error recovering orphaned tasks: {exc}")
         return False
 
     if response.status_code != 200:
-        logging.warning(f"Unexpected status recovering stuck tasks: HTTP {response.status_code}")
+        logging.warning(f"Unexpected status recovering orphaned tasks: HTTP {response.status_code}")
         return False
     return True
-
-
-def stuck_task_recovery(stop_event: threading.Event | None = None) -> None:
-    session = requests.Session()
-    while stop_event is None or not stop_event.is_set():
-        if stop_event is not None:
-            if stop_event.wait(STUCK_TASK_RECOVERY_INTERVAL_SECONDS):
-                break
-        else:
-            time.sleep(STUCK_TASK_RECOVERY_INTERVAL_SECONDS)
-        recover_stuck_tasks(session)
-
-
-def start_stuck_task_recovery(stop_event: threading.Event | None = None) -> threading.Thread:
-    thread = threading.Thread(
-        target=stuck_task_recovery,
-        kwargs={"stop_event": stop_event},
-        name="filman-stuck-task-recovery",
-        daemon=True,
-    )
-    thread.start()
-    return thread
-
-
-def enqueue_periodic_tasks(session: requests.Session | None = None) -> None:
-    """Ask the server to bulk-create the periodic user watched movies/series tasks."""
-    http = session or _server_session
-    for path in PERIODIC_TASK_PATHS:
-        try:
-            r = http.get(
-                f"{CORE_ENDPOINT}{path}",
-                headers=SERVER_HEADERS,
-                timeout=DEFAULT_TIMEOUT,
-            )
-        except requests.RequestException as e:
-            _log_server_connection_error(f"Error enqueuing periodic tasks ({path}): {e}")
-            continue
-
-        if r.status_code != 200:
-            logging.warning(f"Unexpected status enqueuing periodic tasks ({path}): HTTP {r.status_code}")
-            continue
-
-        logging.info(f"Enqueued periodic tasks via {path}")
-
-
-def periodic_scheduler(stop_event: threading.Event | None = None) -> None:
-    """Background loop enqueuing periodic tasks on 5-minute clock boundaries."""
-    session = requests.Session()
-    logging.info("Periodic task scheduler started")
-    while stop_event is None or not stop_event.is_set():
-        sleep_seconds = seconds_until_next_periodic_run()
-        logging.debug(f"Next periodic tasks in {sleep_seconds:.0f}s")
-
-        if stop_event is not None:
-            if stop_event.wait(sleep_seconds):
-                break
-        else:
-            time.sleep(sleep_seconds)
-
-        enqueue_periodic_tasks(session)
-    logging.info("Periodic task scheduler stopped")
-
-
-def start_periodic_scheduler(stop_event: threading.Event | None = None) -> threading.Thread:
-    """Start the periodic scheduler in a daemon thread so it never blocks the task loop."""
-    thread = threading.Thread(
-        target=periodic_scheduler,
-        kwargs={"stop_event": stop_event},
-        name="filman-periodic-scheduler",
-        daemon=True,
-    )
-    thread.start()
-    return thread
 
 
 def _collect_finished_workers(workers: set[Future]) -> set[Future]:
@@ -431,12 +367,62 @@ def run_summary_cli(argv: list[str] | None = None) -> int:
     return 0
 
 
+def run_filmweb_auth_check(argv: list[str] | None = None) -> int:
+    """Verify the Filmweb session cookie and count a user's complete vote history."""
+    import argparse
+
+    from filman_crawler.tasks.filmweb_auth import FilmwebAuth, FilmwebAuthError, fetch_all_votes
+    from filman_crawler.tasks.utils import fetch_filmweb_user_id
+
+    parser = argparse.ArgumentParser(
+        prog="filman filmweb-auth-check",
+        description="Sprawdza sesję Filmwebu (FILMWEB_REMEMBER_ME_COOKIE) i pobiera pełną listę ocen",
+    )
+    parser.add_argument("filmweb_id", help="nick użytkownika Filmwebu")
+    parser.add_argument("--entity", choices=["film", "serial", "all"], default="all")
+    args = parser.parse_args(argv)
+
+    auth = FilmwebAuth.from_env(headers=HEADERS)
+    if auth is None:
+        print("Brak FILMWEB_REMEMBER_ME_COOKIE - nie ma czym się uwierzytelnić.")
+        return 2
+
+    try:
+        auth.ensure_authenticated()
+    except FilmwebAuthError as exc:
+        print(f"Zalogowano: nie ({exc.reason}): {exc}")
+        return 1
+    print(f"Zalogowano: tak (konto: {auth.user_name or '?'}, id {auth.user_id})")
+
+    user_id = fetch_filmweb_user_id(args.filmweb_id, HEADERS)
+    if user_id is None:
+        print(f"Nie znaleziono użytkownika Filmwebu: {args.filmweb_id}")
+        return 1
+
+    entities = ["film", "serial"] if args.entity == "all" else [args.entity]
+    exit_code = 0
+    for entity in entities:
+        try:
+            result = fetch_all_votes(auth, user_id, entity)
+        except FilmwebAuthError as exc:
+            print(f"{entity}: błąd sesji ({exc.reason}): {exc}")
+            return 1
+        if result is None:
+            print(f"{entity}: nie udało się pobrać ocen")
+            exit_code = 1
+            continue
+        votes, total = result
+        complete = total is None or len(votes) >= total
+        print(f"{entity}: pobrano {len(votes)} / totalCount {total} {'OK' if complete else 'NIEPEŁNE'}")
+        if not complete:
+            exit_code = 1
+    return exit_code
+
+
 def main():
     logging.info("Program started")
 
-    recover_stuck_tasks()
-    start_periodic_scheduler()
-    start_stuck_task_recovery()
+    recover_orphaned_tasks()
 
     wait_time = BASE_WAIT_SECONDS
     executor = ThreadPoolExecutor(max_workers=MAX_WORKERS, thread_name_prefix="filman-worker")
@@ -449,7 +435,6 @@ def main():
                 wait(workers, return_when=FIRST_COMPLETED)
                 continue
 
-            logging.debug("Fetching tasks from endpoint")
             task, server_reachable = get_task_to_do()
 
             if not server_reachable:
@@ -459,7 +444,6 @@ def main():
 
             wait_time = BASE_WAIT_SECONDS
             if task is None:
-                logging.debug("No tasks to do")
                 time.sleep(TASK_POLL_INTERVAL_SECONDS)
                 continue
 
@@ -471,6 +455,8 @@ def main():
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "summary":
         raise SystemExit(run_summary_cli(sys.argv[2:]))
+    if len(sys.argv) > 1 and sys.argv[1] == "filmweb-auth-check":
+        raise SystemExit(run_filmweb_auth_check(sys.argv[2:]))
 
     while not check_connection():
         logging.warning("Connection not established, retrying in 5 seconds")

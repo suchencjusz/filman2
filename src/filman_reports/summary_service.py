@@ -12,6 +12,7 @@ from __future__ import annotations
 import math
 import os
 import re
+import unicodedata
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -48,6 +49,20 @@ def build_poster_url(raw_url: str | None) -> str | None:
     if cleaned.startswith(("http://", "https://")):
         return cleaned
     return f"{FILMWEB_POSTER_BASE}{cleaned.lstrip('/')}"
+
+
+def slugify(value: str) -> str:
+    """ASCII slug as used in Filmweb page URLs (``Dziady`` -> ``dziady``)."""
+    text = unicodedata.normalize("NFKD", str(value or ""))
+    text = "".join(char for char in text if not unicodedata.combining(char))
+    text = re.sub(r"[^a-z0-9]+", "-", text.casefold()).strip("-")
+    return text or "x"
+
+
+def filmweb_url(media_type: str, title: str, year: int | None, media_id: int) -> str:
+    """Public Filmweb page for a title; the id is what Filmweb actually routes on."""
+    kind = "serial" if media_type == "series" else "film"
+    return f"https://www.filmweb.pl/{kind}/{slugify(title)}-{year or 2000}-{media_id}"
 
 
 def _normalize_rate(value: Any) -> int | None:
@@ -624,6 +639,7 @@ def _export_watchlist_to_normalized(export_payload: dict[str, Any]) -> list[dict
                 "community_rate": _normalize_float_rate(item.get("community_rate")),
                 "community_votes": _as_int(item.get("community_votes")),
                 "critics_rate": _normalize_float_rate(item.get("critics_rate")),
+                "release_date": item.get("release_date"),
                 "duration_minutes": _as_int(item.get("duration")),
                 "tags": _default_tags(item.get("tags") or []),
                 "priority": _as_int(item.get("priority")),
@@ -920,19 +936,6 @@ def _std(values: list[float]) -> float:
     m = _mean(values)
     variance = sum((v - m) ** 2 for v in values) / len(values)
     return math.sqrt(variance)
-
-
-def _pearson(xs: list[float], ys: list[float]) -> float | None:
-    if len(xs) < 2 or len(xs) != len(ys):
-        return None
-    mx = _mean(xs)
-    my = _mean(ys)
-    num = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
-    den_x = math.sqrt(sum((x - mx) ** 2 for x in xs))
-    den_y = math.sqrt(sum((y - my) ** 2 for y in ys))
-    if den_x == 0.0 or den_y == 0.0:
-        return None
-    return round(num / (den_x * den_y), 4)
 
 
 def _agreement_pct_from_spreads(spreads: list[int | float]) -> float:
@@ -1271,6 +1274,8 @@ def _compute_watchlist(users: list[str], watchlist_by_user: dict[str, list[dict[
                     "poster_url": item.get("poster_url"),
                     "community_rate": item.get("community_rate"),
                     "critics_rate": item.get("critics_rate"),
+                    "community_votes": item.get("community_votes"),
+                    "release_date": item.get("release_date"),
                     "tags": _default_tags(item.get("tags")),
                     "users": [],
                     "by_user": {},
@@ -1475,7 +1480,7 @@ def compute_summary(
             "distribution": dist,
         }
 
-    # Pairwise matrix & Pearson correlation
+    # Pairwise agreement matrix
     pairwise: list[dict[str, Any]] = []
     for u1, u2 in combinations(users, 2):
         r1 = rates_by_user[u1]
@@ -1487,17 +1492,10 @@ def compute_summary(
                 "user_b": u2,
                 "rated_count": len(r1),
                 "agreement_pct": _agreement_pct_from_spreads(pair_spreads),
-                "pearson_r": _pearson(r1, r2),
                 "mean_diff": round(_mean(r1) - _mean(r2), 2) if r1 else 0.0,
             }
         )
     pairwise.sort(key=lambda p: (-p["agreement_pct"], p["user_a"], p["user_b"]))
-
-    if len(users) == 2:
-        pearson_r = pairwise[0]["pearson_r"] if pairwise else None
-    else:
-        valid_pearsons = [p["pearson_r"] for p in pairwise if p["pearson_r"] is not None]
-        pearson_r = round(_mean(valid_pearsons), 4) if valid_pearsons else None
 
     if rated_items:
         means_list = [(u, by_user_ratings[u]["mean"]) for u in users]
@@ -1686,7 +1684,7 @@ def compute_summary(
             "date_from": start_dt.isoformat() if start_dt else None,
             "date_to": end_dt.isoformat() if end_dt else None,
             "generated_at": datetime.now().isoformat(timespec="seconds"),
-            "report_version": "1.2.1",
+            "report_version": "1.2.2",
         },
         "basics": {
             "total_count": len(filtered),
@@ -1701,7 +1699,6 @@ def compute_summary(
         "ratings": {
             "rated_count": len(rated_items),
             "agreement_pct": _agreement_pct_from_spreads(spreads),
-            "pearson_r": pearson_r,
             "by_user": by_user_ratings,
             "pairwise": pairwise,
             "bias": {

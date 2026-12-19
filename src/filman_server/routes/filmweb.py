@@ -1,3 +1,4 @@
+import hmac
 import logging
 import os
 from typing import List
@@ -5,11 +6,12 @@ from urllib.parse import quote
 
 from fastapi.responses import JSONResponse
 import requests
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from fake_useragent import UserAgent
 
+from filman_crawler.tasks.filmweb_auth import INTERNAL_TOKEN_ENV, check_session, parse_remember_me
 from filman_server.database import crud, schemas
 from filman_server.database.db import get_db
 
@@ -41,6 +43,79 @@ def _fetch_filmweb_user_id(filmweb_id: str) -> int | None:
     except Exception as exc:
         logging.error(f"Error parsing Filmweb user id response for {filmweb_id}: {exc}")
         return None
+
+
+#
+# FILMWEB SESSION (authenticated access for the full history sync)
+#
+
+
+def require_internal_token(x_filman_internal_token: str | None = Header(default=None)) -> None:
+    """Guard endpoints that read or replace the Filmweb session cookie."""
+    expected = (os.environ.get(INTERNAL_TOKEN_ENV) or "").strip()
+    if not expected:
+        raise HTTPException(status_code=503, detail=f"{INTERNAL_TOKEN_ENV} is not configured on the server")
+    if not x_filman_internal_token or not hmac.compare_digest(x_filman_internal_token.strip(), expected):
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+
+def _filmweb_session_headers() -> dict:
+    try:
+        user_agent = UserAgent().random
+    except Exception:
+        user_agent = "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0"
+    return {"User-Agent": user_agent, "x-locale": "pl_PL", "Accept": "application/json"}
+
+
+def _filmweb_session_status(db: Session) -> schemas.FilmwebSessionStatus:
+    setting = crud.get_setting(db, crud.FILMWEB_REMEMBER_ME_SETTING)
+    remember_me = setting.value if setting is not None else None
+    status = check_session(remember_me, headers=_filmweb_session_headers())
+    return schemas.FilmwebSessionStatus(
+        **status,
+        cookie_updated_at=setting.updated_at if setting is not None and remember_me else None,
+    )
+
+
+@filmweb_router.get(
+    "/session/status",
+    response_model=schemas.FilmwebSessionStatus,
+    summary="Check the Filmweb session",
+    description="Live check whether the stored Filmweb cookie still yields a logged-in session (no secrets returned)",
+)
+def get_filmweb_session_status(db: Session = Depends(get_db)):
+    return _filmweb_session_status(db)
+
+
+@filmweb_router.post(
+    "/session/cookie",
+    response_model=schemas.FilmwebSessionStatus,
+    summary="Store the Filmweb session cookie",
+    description="Extract _artuser_prm from pasted cookies, store it and check it (requires the internal token)",
+    dependencies=[Depends(require_internal_token)],
+)
+def set_filmweb_session_cookie(payload: schemas.FilmwebSessionCookieSet, db: Session = Depends(get_db)):
+    remember_me = parse_remember_me(payload.cookies)
+    if not remember_me:
+        raise HTTPException(status_code=422, detail="No _artuser_prm cookie found in the pasted text")
+
+    crud.set_setting(db, crud.FILMWEB_REMEMBER_ME_SETTING, remember_me)
+    logging.info("Filmweb session cookie replaced")
+    return _filmweb_session_status(db)
+
+
+@filmweb_router.get(
+    "/session/cookie",
+    response_model=schemas.FilmwebSessionCookie,
+    summary="Read the Filmweb session cookie (crawler only)",
+    description="Return the stored _artuser_prm value for the crawler (requires the internal token)",
+    dependencies=[Depends(require_internal_token)],
+)
+def get_filmweb_session_cookie(db: Session = Depends(get_db)):
+    setting = crud.get_setting(db, crud.FILMWEB_REMEMBER_ME_SETTING)
+    if setting is None or not setting.value:
+        raise HTTPException(status_code=404, detail="Filmweb session cookie not set")
+    return schemas.FilmwebSessionCookie(remember_me=setting.value)
 
 
 #
@@ -113,9 +188,13 @@ def set_user_mapping(
 
     try:
         db_user_mapping = crud.set_filmweb_user_mapping(db, user_mapping)
-        return db_user_mapping
     except IntegrityError:
         raise HTTPException(status_code=409, detail="User mapping already exists")
+
+    if db_user_mapping is not None:
+        # New or changed Filmweb account: pull its complete history once.
+        crud.queue_full_sync_for_user(db, db_user_mapping.filmweb_id)
+    return db_user_mapping
 
 
 @filmweb_router.get(
@@ -221,6 +300,36 @@ def upsert_watched(
         raise HTTPException(status_code=400, detail="Integrity error")
 
 
+@filmweb_router.post(
+    "/watched/sync",
+    response_model=schemas.FilmWebUserWatchedSyncResult,
+    summary="Synchronize a user's complete watched history",
+    description=(
+        "Silently insert titles missing from the user's watched history (no Discord notifications), "
+        "update changed rates and optionally remove titles deleted on Filmweb"
+    ),
+)
+def sync_watched(
+    payload: schemas.FilmWebUserWatchedSync,
+    db: Session = Depends(get_db),
+):
+    try:
+        synced = crud.sync_user_watched(db, payload)
+    except IntegrityError:
+        raise HTTPException(status_code=400, detail="Integrity error")
+
+    if synced is None:
+        raise HTTPException(status_code=404, detail="User mapping not found")
+
+    result, created_ids = synced
+    if created_ids:
+        # Fetch comments/favorites/cinema flags of the new titles right away
+        # instead of waiting for the 6-hourly refresh rotation.
+        crud.queue_watched_refresh_for_user(db, payload.filmweb_id, payload.media_type)
+        crud.queue_metadata_for_media_ids(db, created_ids, media_type=payload.media_type)
+    return result
+
+
 @filmweb_router.get(
     "/watched",
     response_model=List[schemas.FilmWebUserWatched],
@@ -244,6 +353,23 @@ def get_watched(
     if watched is None:
         raise HTTPException(status_code=404, detail="User has no watched media")
     return watched
+
+
+@filmweb_router.get(
+    "/watched_ids",
+    response_model=List[int],
+    summary="Get ids of watched media",
+    description="Media ids only - used by the crawler to detect new votes without loading the history",
+)
+def get_watched_ids(
+    filmweb_id: str,
+    media_type: str | None = None,
+    db: Session = Depends(get_db),
+):
+    media_ids = crud.get_user_watched_ids(db, filmweb_id, media_type=media_type)
+    if media_ids is None:
+        raise HTTPException(status_code=404, detail="User has no watched media")
+    return media_ids
 
 
 @filmweb_router.get(
@@ -448,6 +574,7 @@ def get_stale_watched_media_ids(
     filmweb_id: str,
     media_type: str = "film",
     limit: int = Query(20, ge=1, le=200),
+    never_refreshed: bool = False,
     db: Session = Depends(get_db),
 ):
     return crud.get_stale_user_watched_media_ids(
@@ -455,6 +582,7 @@ def get_stale_watched_media_ids(
         filmweb_id=filmweb_id,
         media_type=media_type,
         limit=limit,
+        never_refreshed_only=never_refreshed,
     )
 
 
@@ -524,6 +652,7 @@ def _base_media_export(media) -> dict:
         "year": media.year,
         "end_year": media.end_year,
         "other_year": media.end_year,
+        "release_date": media.release_date.isoformat() if media.release_date else None,
         "duration": media.duration,
         "episodes_count": media.episodes_count,
         "seasons_count": media.seasons_count,

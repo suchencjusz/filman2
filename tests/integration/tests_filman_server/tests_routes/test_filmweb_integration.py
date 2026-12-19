@@ -1,3 +1,4 @@
+import json
 from unittest.mock import patch
 
 import pytest
@@ -152,6 +153,12 @@ def test_watched_endpoints(test_client: TestClient):
     assert films.status_code == 200
     assert len(films.json()) == 1
     assert films.json()[0]["id_media"] == 628
+
+    # Ids only, as used by the crawler to detect new votes
+    ids = test_client.get("/filmweb/watched_ids", params={"filmweb_id": "user_fw_1", "media_type": "film"})
+    assert ids.status_code == 200
+    assert ids.json() == [628]
+    assert test_client.get("/filmweb/watched_ids", params={"filmweb_id": "nobody"}).status_code == 404
 
     # Get single item
     single = test_client.get("/filmweb/watched/user_fw_1/628")
@@ -439,11 +446,11 @@ def test_watchlist_sync_removes_titles_deleted_on_filmweb(test_client: TestClien
 @pytest.mark.parametrize(
     "filmweb_id,discord_id,entity",
     [
-        ("sucheta348", 771122334, 10099866),
-        ("tirstus", 771122335, 10099867),
+        ("fw_user_alpha", 771122334, 10099866),
+        ("fw_user_beta", 771122335, 10099867),
     ],
 )
-def test_watchlist_sync_for_real_usernames_persists_entries_and_tasks(
+def test_watchlist_sync_for_usernames_persists_entries_and_tasks(
     test_client: TestClient,
     filmweb_id: str,
     discord_id: int,
@@ -568,12 +575,12 @@ def test_reset_metadata_ttl_queues_tracked_titles(test_client: TestClient):
 
 
 
-def test_full_watchlist_cycle_for_sucheta348_and_tirstus(test_client: TestClient):
+def test_full_watchlist_cycle_for_two_users(test_client: TestClient):
     from filman_reports.summary_service import compute_summary, group_from_exports
 
     users = {
-        "sucheta348": 881122001,
-        "tirstus": 881122002,
+        "fw_user_alpha": 881122001,
+        "fw_user_beta": 881122002,
     }
     for filmweb_id, discord_id in users.items():
         _create_user_with_mapping(test_client, discord_id, filmweb_id)
@@ -643,3 +650,150 @@ def test_local_mapping_list_and_genre_autocomplete_endpoints(test_client: TestCl
     genres = test_client.get("/filmweb/genres")
     assert genres.status_code == 200
     assert genres.json() == ["Komedia", "Sci-Fi"]
+
+def test_mapping_set_queues_full_history_sync(test_client: TestClient):
+    _create_user_with_mapping(test_client, 991100001, "sync_user_a")
+
+    for task_type in ("sync_filmweb_user_watched_movies", "sync_filmweb_user_watched_series"):
+        response = test_client.get("/tasks/get/to_do", params={"task_types": [task_type]})
+        assert response.status_code == 200
+        assert response.json()["task_job"] == "sync_user_a"
+
+    # Daily bulk queueing skips users that already have an active sync task.
+    assert test_client.get("/tasks/new/sync/filmweb/users/movies").json() is True
+    assert test_client.get("/tasks/new/sync/filmweb/users/series").json() is True
+    response = test_client.head(
+        "/tasks/get/to_do", params={"task_types": ["sync_filmweb_user_watched_movies"]}
+    )
+    assert response.status_code == 404
+
+
+def test_watched_sync_inserts_silently_and_mirrors_deletions(test_client: TestClient):
+    _create_user_with_mapping(test_client, 991100002, "sync_user_b")
+    existing = test_client.post(
+        "/filmweb/watched",
+        json={"id_media": 5001, "filmweb_id": "sync_user_b", "media_type": "film", "rate": 4},
+    )
+    assert existing.status_code == 200
+    test_client.post(
+        "/filmweb/watched",
+        json={"id_media": 5002, "filmweb_id": "sync_user_b", "media_type": "film", "rate": 5},
+    )
+
+    response = test_client.post(
+        "/filmweb/watched/sync",
+        json={
+            "filmweb_id": "sync_user_b",
+            "media_type": "film",
+            "items": [
+                {"id_media": 5001, "rate": 9, "date": "2021-04-01T20:00:00"},
+                {"id_media": 5003, "rate": 7, "date": "2019-01-01T10:00:00"},
+            ],
+            "remove_missing": True,
+        },
+    )
+    assert response.status_code == 200
+    assert response.json() == {"created": 1, "updated": 1, "removed": 1, "total": 2}
+
+    watched = test_client.get("/filmweb/watched", params={"filmweb_id": "sync_user_b", "media_type": "film"})
+    by_id = {item["media"]["id"]: item for item in watched.json()}
+    assert set(by_id) == {5001, 5003}
+    assert by_id[5001]["rate"] == 9
+    assert by_id[5003]["rate"] == 7
+    assert by_id[5003]["updated_at"] is None
+
+    # Details of the new titles are refreshed right away (not on the 2-hourly rotation).
+    refresh = test_client.get(
+        "/tasks/get/to_do", params={"task_types": ["refresh_filmweb_user_watched_movies"]}
+    )
+    assert refresh.status_code == 200
+    assert refresh.json()["task_job"] == "sync_user_b"
+    backlog = test_client.get(
+        "/filmweb/user/watched/stale",
+        params={"filmweb_id": "sync_user_b", "media_type": "film", "never_refreshed": True, "limit": 50},
+    )
+    assert backlog.json() == [5003]
+
+    # No Discord notification is queued, but metadata scraping is.
+    notifications = test_client.head(
+        "/tasks/get/to_do", params={"task_types": ["send_discord_notification"]}
+    )
+    assert notifications.status_code == 404
+    metadata_jobs = set()
+    while True:
+        task = test_client.get("/tasks/get/to_do", params={"task_types": ["scrap_filmweb_movie"]})
+        if task.status_code != 200:
+            break
+        metadata_jobs.add(task.json()["task_job"])
+    assert "5003" in metadata_jobs
+
+
+def test_watched_sync_unknown_user_returns_404(test_client: TestClient):
+    response = test_client.post(
+        "/filmweb/watched/sync",
+        json={"filmweb_id": "nobody_here", "media_type": "film", "items": [{"id_media": 1}]},
+    )
+    assert response.status_code == 404
+
+
+FAKE_PRM = "ZmFrZVNlcmllczpmYWtlVG9rZW4="
+VALID_SESSION = {
+    "configured": True,
+    "valid": True,
+    "reason": None,
+    "account_name": "test_account",
+    "account_id": 1234,
+    "jwt_expires_at": "2027-01-01T00:15:00+00:00",
+}
+
+
+def _fake_check_session(remember_me, headers=None, session=None):
+    if not remember_me:
+        return {**VALID_SESSION, "configured": False, "valid": False, "reason": "not_configured",
+                "account_name": None, "account_id": None, "jwt_expires_at": None}
+    assert remember_me == FAKE_PRM
+    return dict(VALID_SESSION)
+
+
+def test_session_cookie_endpoints_require_internal_token(test_client: TestClient, monkeypatch):
+    body = {"cookies": f"_artuser_prm={FAKE_PRM}"}
+
+    monkeypatch.delenv("FILMAN_INTERNAL_TOKEN", raising=False)
+    assert test_client.post("/filmweb/session/cookie", json=body).status_code == 503
+    assert test_client.get("/filmweb/session/cookie").status_code == 503
+
+    monkeypatch.setenv("FILMAN_INTERNAL_TOKEN", "s3cret")
+    assert test_client.post("/filmweb/session/cookie", json=body).status_code == 403
+    assert test_client.get(
+        "/filmweb/session/cookie", headers={"X-Filman-Internal-Token": "wrong"}
+    ).status_code == 403
+
+
+def test_session_cookie_paste_stores_only_remember_me(test_client: TestClient, monkeypatch):
+    monkeypatch.setenv("FILMAN_INTERNAL_TOKEN", "s3cret")
+    auth = {"X-Filman-Internal-Token": "s3cret"}
+
+    with patch("filman_server.routes.filmweb.check_session", side_effect=_fake_check_session):
+        assert test_client.get("/filmweb/session/cookie", headers=auth).status_code == 404
+        status = test_client.get("/filmweb/session/status").json()
+        assert status["configured"] is False
+        assert status["reason"] == "not_configured"
+
+        missing = test_client.post(
+            "/filmweb/session/cookie", json={"cookies": "fuid=1; letc=true"}, headers=auth
+        )
+        assert missing.status_code == 422
+
+        pasted = json.dumps({"Request Cookies": {"JWT": "a.b.c", "_artuser_prm": FAKE_PRM, "fuid": "1"}})
+        response = test_client.post("/filmweb/session/cookie", json={"cookies": pasted}, headers=auth)
+        assert response.status_code == 200
+        assert response.json()["valid"] is True
+        assert response.json()["cookie_updated_at"] is not None
+        assert FAKE_PRM not in response.text
+
+        stored = test_client.get("/filmweb/session/cookie", headers=auth)
+        assert stored.json() == {"remember_me": FAKE_PRM}
+
+        status = test_client.get("/filmweb/session/status")
+        assert status.json()["account_name"] == "test_account"
+        assert FAKE_PRM not in status.text

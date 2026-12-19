@@ -130,11 +130,11 @@ class TestSummaryService(unittest.TestCase):
         self.assertEqual(summary["basics"]["total_count"], 0)
         self.assertIsNone(summary["basics"]["total_duration_minutes"])
         self.assertEqual(summary["ratings"]["agreement_pct"], 0.0)
-        self.assertIsNone(summary["ratings"]["pearson_r"])
+        self.assertNotIn("pearson_r", summary["ratings"])
         self.assertEqual(summary["ratings"]["bias"]["harsher_by"], 0.0)
         self.assertEqual(summary["titles"], [])
 
-    def test_pearson_bias_quadrants_and_dynamics(self):
+    def test_bias_quadrants_and_dynamics(self):
         pairs = _make_sample_pairs()
         summary = compute_summary(
             pairs,
@@ -160,8 +160,6 @@ class TestSummaryService(unittest.TestCase):
         self.assertEqual(ratings["bias"]["harsher_person"], "ania")
         self.assertAlmostEqual(ratings["bias"]["harsher_by"], 1.75)
         self.assertEqual(ratings["bias"]["wider_spread_person"], "ania")
-        self.assertIsNotNone(ratings["pearson_r"])
-        self.assertGreater(ratings["pearson_r"], 0.5)
 
         self.assertEqual(
             ratings["quadrants"],
@@ -173,14 +171,6 @@ class TestSummaryService(unittest.TestCase):
             summary["extremes"]["biggest_disagreements_3"][0]["title"], "Kontrowersyjny Serial"
         )
 
-
-    def test_pearson_zero_variance_returns_none(self):
-        pairs = [
-            WatchedPair(1, "A", "movie", 2020, date(2026, 1, 1), 7, 8),
-            WatchedPair(2, "B", "movie", 2021, date(2026, 1, 2), 7, 9),
-        ]
-        summary = compute_summary(pairs, period="all")
-        self.assertIsNone(summary["ratings"]["pearson_r"])
 
     def test_sqlite_loader_without_optional_columns(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -383,7 +373,6 @@ class TestSummaryService(unittest.TestCase):
             self.assertEqual(summary["meta"]["participants"], ["ania", "janek", "piotr"])
             self.assertEqual(summary["basics"]["total_count"], 2)
             self.assertEqual(len(summary["ratings"]["pairwise"]), 3)
-            self.assertIsNotNone(summary["ratings"]["pearson_r"])
 
             by_id = {t["id"]: t for t in summary["titles"]}
             self.assertEqual(by_id[1]["max_days_diff"], 0)
@@ -755,7 +744,7 @@ class TestSummaryExport(unittest.TestCase):
             html_content = html_path.read_text(encoding="utf-8")
             self.assertIn("https://cdn.jsdelivr.net/npm/chart.js", html_content)
             self.assertIn("date-diff-group", html_content)
-            self.assertIn("grouped: false", html_content)
+            self.assertIn("data-crowd-key", html_content)
             self.assertIn("crowdRowBars", html_content)
             self.assertIn("crowdRight", html_content)
             self.assertIn("flex-wrap: nowrap", html_content)
@@ -784,12 +773,13 @@ class TestSummaryExport(unittest.TestCase):
             self.assertNotIn("roster-card", html_content)
             self.assertNotIn("people-grid", html_content)
             self.assertIn("novelty-card", html_content)
-            self.assertIn("Jak szybko łapiecie nowości", html_content)
+            self.assertIn("Oglądacie nowości czy starocie?", html_content)
             self.assertIn("niche-card", html_content)
             self.assertIn("Mainstream czy nisza", html_content)
             self.assertNotIn("freshness", html_content)
             self.assertIn("Wasza historia", html_content)
-            self.assertIn("history-heatmap", html_content)
+            self.assertIn("history-calendar", html_content)
+            self.assertIn("data-history-sort", html_content)
             self.assertIn("history-highlights", html_content)
             self.assertIn("data-history-mode", html_content)
             self.assertIn("data-history-period=\"month\"", html_content)
@@ -815,13 +805,15 @@ class TestSummaryExport(unittest.TestCase):
             self.assertIn("data-collapse=\"titles\"", html_content)
             self.assertIn("pair-matrix", html_content)
             self.assertIn("novelty-grid", html_content)
-            self.assertIn("data-niche-threshold", html_content)
+            self.assertIn('id="niche-threshold"', html_content)
+            self.assertIn('id="niche-natural"', html_content)
             self.assertNotIn("Nowości vs Klasyka", html_content)
             self.assertIn("crowd-distance-pills", html_content)
             self.assertIn("crowd-mode-group", html_content)
             self.assertIn("data-crowd-mode", html_content)
             self.assertNotIn("crowd-underrated-list", html_content)
-            self.assertIn("data-release-view", html_content)
+            self.assertIn("release-table", html_content)
+            self.assertIn("release-best", html_content)
             self.assertNotIn("release-users-toggle", html_content)
             self.assertIn("rec-counter", html_content)
             self.assertIn("floating-team-avatars", html_content)
@@ -840,9 +832,9 @@ class TestSummaryExport(unittest.TestCase):
             self.assertIn("indexAxis: \"y\"", html_content)
             self.assertIn("pointHitRadius: 16", html_content)
             self.assertIn('interaction: { mode: "index", intersect: false }', html_content)
-            self.assertIn("countryLabel", html_content)
+            self.assertIn("countryWithFlag", html_content)
             self.assertNotIn("kpi-grid", html_content)
-            self.assertIn("Średnia ocena", html_content)
+            self.assertIn("tabela: średnia ocena", html_content)
             self.assertIn("titles-table", html_content)
             self.assertIn("summaryWatchlistShared", html_content)
             self.assertIn("Funkcja tymczasowo niedostępna", html_content)
@@ -862,7 +854,7 @@ class TestSummaryExport(unittest.TestCase):
 
             self.assertTrue(png_path.exists())
             with Image.open(png_path) as im:
-                self.assertEqual(im.size, (900, 1200))
+                self.assertEqual(im.size, (1000, 744))
                 self.assertEqual(im.format, "PNG")
 
     def test_export_png_tolerates_missing_and_null_data(self):
@@ -879,7 +871,7 @@ class TestSummaryExport(unittest.TestCase):
             for index, payload in enumerate(({}, broken)):
                 path = export_png(payload, Path(tmp) / f"card{index}.png")
                 with Image.open(path) as im:
-                    self.assertEqual(im.size, (900, 1200))
+                    self.assertEqual(im.size, (1000, 744))
 
     def test_export_png_crops_posters_instead_of_stretching(self):
         buf = io.BytesIO()
@@ -894,7 +886,7 @@ class TestSummaryExport(unittest.TestCase):
             path = export_png(summary, Path(tmp) / "card.png", poster_fetcher=lambda url: buf.getvalue())
             with Image.open(path) as im:
                 # A centre crop of a 2:1 image into a portrait slot drops the red edge entirely.
-                self.assertEqual(im.getpixel((100, 700))[:3], (255, 255, 255))
+                self.assertEqual(im.getpixel((400, 300))[:3], (255, 255, 255))
 
     def test_plural_pl_forms(self):
         forms = ("film", "filmy", "filmów")
