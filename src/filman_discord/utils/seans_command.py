@@ -17,7 +17,7 @@ import lightbulb
 from filman_discord.utils import watchlist_pick_logic
 from filman_discord.utils.local_api import fetch_local_mappings, fetch_user_export
 
-EMBED_COLOUR = 0xF59E0B
+EMBED_COLOUR = 0xFFC200
 
 
 def _build_embed(data: dict, stats: dict, author) -> hikari.Embed:

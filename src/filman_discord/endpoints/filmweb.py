@@ -771,6 +771,7 @@ async def summary_subcommand(
     from pathlib import Path
     import tempfile
     from filman_reports.summary_export import export_summary
+    from filman_reports.summary_highlights import message_parts
     from filman_reports.summary_service import compute_summary, group_from_exports
 
     async def _fetch_mapping(discord_id: int) -> str | None:
@@ -865,86 +866,37 @@ async def summary_subcommand(
         date_to=date_to,
     )
 
+    avatar_urls = {
+        label: str(participant["user"].display_avatar_url)
+        for participant in participants
+        for label in (participant["user"].username, f"{participant['user'].username} ({participant['user'].id})")
+        if label in exports
+    }
     with tempfile.TemporaryDirectory() as tmp:
         # Poster downloads from fwcdn.pl and Pillow rendering are blocking, so keep
         # them off the Discord event loop.
-        html_path, png_path = await asyncio.to_thread(export_summary, summary, out_dir=Path(tmp))
-        png_bytes = io.BytesIO(png_path.read_bytes())
-        html_bytes = io.BytesIO(html_path.read_bytes())
-        png_name = png_path.name
-        html_name = html_path.name
+        html_path, png_path = await asyncio.to_thread(
+            export_summary, summary, out_dir=Path(tmp), avatar_urls=avatar_urls
+        )
+        png = hikari.Bytes(png_path.read_bytes(), png_path.name)
+        html = hikari.Bytes(html_path.read_bytes(), html_path.name)
 
-    basics = summary["basics"]
-    ratings = summary["ratings"]
-    cinema = summary.get("cinema", {})
-    people = summary.get("people", {}).get("group", {})
-    genres = summary.get("genres", {}).get("most_watched", [])
-    watchlist = summary.get("watchlist", {})
-    range_txt = f"{date_from or 'początek'} → {date_to or 'dziś'}" if (date_from or date_to) else period
-    minutes = basics.get("total_duration_minutes")
-    screen_time = (
-        f"{minutes / 60:.1f} h ({minutes / 1440:.1f} dni)" if minutes else "brak danych o czasie"
-    )
-    top_genre = genres[0]["name"] if genres else "—"
-    top_actors = people.get("actors", {}).get("most_watched", [])
-    top_actor = top_actors[0]["name"] if top_actors else "—"
-
-    participant_names = list(exports.keys())
-    title_names = " × ".join(participant_names)
-    if len(title_names) > 220:
-        title_names = title_names[:217] + "..."
-    failure_note = f"\nPominięci: {', '.join(failures)}" if failures else ""
+    parts = message_parts(summary)
+    description = parts["description"]
+    if failures:
+        description += f"\nPominięci: {', '.join(failures)}"
     embed = hikari.Embed(
-        title=f"Podsumowanie: {title_names}",
-        description=(
-            f"Zakres: **{range_txt}**\n"
-            f"Uczestnicy: **{len(participant_names)}**\n"
-            f"Wspólne tytuły: **{basics['total_count']}** ({basics['movies_count']} filmów, {basics['series_count']} seriali)\n"
-            f"Zgodność gustu: **{ratings['agreement_pct']:.1f}%**\n"
-            f"Czas filmów: **{screen_time}** · Wspólne wyjścia do kina: **{cinema.get('shared_outing_count', 0)}**\n"
-            f"Top gatunek: **{top_genre}** · Top aktor: **{top_actor}**\n"
-            f"Wspólna watchlista: **{watchlist.get('shared_count', 0)}** tytułów"
-            f"{failure_note}"
-        ),
-        colour=0x38BDF8,
+        title=parts["title"],
+        description=description,
+        colour=0xFFC200,
         timestamp=datetime.now().astimezone(),
     )
-    profiles = summary.get("profiles") or {}
-    solo_lines = []
-    for name in participant_names:
-        profile = profiles.get(name)
-        if not profile:
-            continue
-        mean_all = profile.get("mean_all")
-        mean_txt = f" · śr. {mean_all:.2f}" if mean_all is not None else ""
-        solo_lines.append(
-            f"**{name}**: {profile.get('total_count', 0)} tytułów "
-            f"({profile.get('movies_count', 0)} filmów, {profile.get('series_count', 0)} seriali){mean_txt}"
-        )
-    if solo_lines:
-        embed.add_field(
-            name="Seanse ogółem (nie tylko wspólne)",
-            value="\n".join(solo_lines)[:1024],
-            inline=False,
-        )
-    embed.add_field(
-        name="Interaktywny raport HTML",
-        value=(
-            "W pobranym pliku HTML klikaj pigułki uczestników u góry, aby porównywać "
-            "dowolne pary lub całą ekipę — wszystkie KPI i wykresy przeliczą się na żywo."
-        ),
-        inline=False,
-    )
+    for name, value in parts["fields"]:
+        embed.add_field(name=name, value=value, inline=False)
+    embed.set_image(png)
     embed.set_footer(text=f"Requested by {ctx.author}", icon=ctx.author.display_avatar_url)
 
-    await ctx.edit_last_response(
-        content=None,
-        embed=embed,
-        attachments=[
-            hikari.Bytes(png_bytes, png_name),
-            hikari.Bytes(html_bytes, html_name),
-        ],
-    )
+    await ctx.edit_last_response(content=None, embed=embed, attachments=[html])
 
 
 # Local ``/filmweb pick`` sessions.  Everything is resolved against the local

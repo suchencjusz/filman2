@@ -646,7 +646,7 @@
     }
     .stat-pill strong { display: block; font-size: 13px; margin-bottom: 2px; }
     .stat-pill .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
-    .poster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 12px; }
+    .poster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
     .poster-card {
       background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
       overflow: hidden; display: flex; flex-direction: column;
@@ -667,6 +667,16 @@
       scrollbar-width: none; margin-top: auto; padding-top: 4px;
     }
     .metrics-line::-webkit-scrollbar { display: none; }
+    .poster-rates {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+      margin-top: auto; padding-top: 6px; font-size: 0.88rem; font-weight: 600;
+      line-height: 1.45; font-variant-numeric: tabular-nums; white-space: nowrap;
+    }
+    .user-rates, .crowd-rates { display: flex; flex-direction: column; }
+    .user-rates { min-width: 0; }
+    .crowd-rates { flex: 0 0 auto; align-items: flex-end; }
+    .user-rate { display: flex; gap: 4px; }
+    .user-rate .name { overflow: hidden; text-overflow: ellipsis; }
     .metric-sep { color: var(--dim); }
     .pill-comm { color: var(--color-comm); }
     .pill-crit { color: var(--color-crit); }
@@ -2629,17 +2639,18 @@
         renderHistoryList(history, users);
       }
 
-      function renderInlineUserMetrics(item, users, includeCrowd = false) {
-        const parts = users.map((user) => {
+      function renderPosterRates(item, users, includeCrowd = false) {
+        const rows = users.map((user) => {
           const record = (item.by_user && item.by_user[user]) || {};
-          const heart = record.favorite ? ` <span class="pill-heart">♥</span>` : "";
-          return `<span style="color:${userColor(user)};font-weight:600">${esc(user)}: ${record.rate ?? "—"}${heart}</span>`;
+          const heart = record.favorite ? `<span class="pill-heart">♥</span>` : "";
+          return `<span class="user-rate" style="color:${userColor(user)}"><span class="name" title="${esc(user)}">${esc(user)}:</span><span>${record.rate ?? "—"}</span>${heart}</span>`;
         });
-        if (includeCrowd) {
-          parts.push(`<span class="pill-comm">Społ: ${fmtRate(item.community_rate, 1)}</span>`);
-          parts.push(`<span class="pill-crit">Kryt: ${fmtRate(item.critics_rate, 1)}</span>`);
-        }
-        return parts.join(`<span class="metric-sep">·</span>`);
+        const crowd = includeCrowd ? `
+          <div class="crowd-rates">
+            <span class="pill-comm">Społ: ${fmtRate(item.community_rate, 1)}</span>
+            <span class="pill-crit">Kryt: ${fmtRate(item.critics_rate, 1)}</span>
+          </div>` : "";
+        return `<div class="poster-rates"><div class="user-rates">${rows.join("")}</div>${crowd}</div>`;
       }
 
       function renderPosterCards(containerId, items, mode, users) {
@@ -2659,15 +2670,15 @@
                   .map((user) => `${esc(user)}: ${item.ratings?.[user] ?? "—"}${item.favorite ? " ♥" : ""}`)
                   .join(" · ")
               : "Polecane";
-            ratesHtml = `
+            ratesHtml = `<div class="metrics-line">
               <span style="color:var(--accent);font-weight:600">śr. ${fmtRate(item.group_avg, 2)} (${item.recommend_count ?? item.recommended_by?.length ?? 0} os.)</span>
               <span class="metric-sep">·</span>
               <span class="pill-comm">${recommendedBy}</span>
               <span class="metric-sep">·</span>
               <span class="pill-crit">Społ: ${fmtRate(item.community_rate, 1)}</span>
-            `;
+            </div>`;
           } else {
-            ratesHtml = renderInlineUserMetrics(item, users, mode === "disagreement");
+            ratesHtml = renderPosterRates(item, users, mode === "disagreement");
           }
           return `
             <div class="poster-card">
@@ -2675,7 +2686,7 @@
               <div class="poster-body">
                 <div class="poster-title" title="${esc(item.title)}">${titleAnchor(item)}</div>
                 <div class="poster-meta">${typeLabel}${item.year ? ` · ${item.year}` : ""}</div>
-                <div class="metrics-line">${ratesHtml}</div>
+                ${ratesHtml}
               </div>
             </div>
           `;

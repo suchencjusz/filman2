@@ -854,7 +854,7 @@ class TestSummaryExport(unittest.TestCase):
 
             self.assertTrue(png_path.exists())
             with Image.open(png_path) as im:
-                self.assertEqual(im.size, (900, 1200))
+                self.assertEqual(im.size, (1000, 744))
                 self.assertEqual(im.format, "PNG")
 
     def test_export_png_tolerates_missing_and_null_data(self):
@@ -871,7 +871,7 @@ class TestSummaryExport(unittest.TestCase):
             for index, payload in enumerate(({}, broken)):
                 path = export_png(payload, Path(tmp) / f"card{index}.png")
                 with Image.open(path) as im:
-                    self.assertEqual(im.size, (900, 1200))
+                    self.assertEqual(im.size, (1000, 744))
 
     def test_export_png_crops_posters_instead_of_stretching(self):
         buf = io.BytesIO()
@@ -886,7 +886,7 @@ class TestSummaryExport(unittest.TestCase):
             path = export_png(summary, Path(tmp) / "card.png", poster_fetcher=lambda url: buf.getvalue())
             with Image.open(path) as im:
                 # A centre crop of a 2:1 image into a portrait slot drops the red edge entirely.
-                self.assertEqual(im.getpixel((100, 700))[:3], (255, 255, 255))
+                self.assertEqual(im.getpixel((400, 300))[:3], (255, 255, 255))
 
     def test_plural_pl_forms(self):
         forms = ("film", "filmy", "filmów")
