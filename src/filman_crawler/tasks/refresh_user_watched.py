@@ -12,7 +12,7 @@ Titles inserted by the full history sync have never been refreshed
 (``updated_at`` is NULL). While such a backlog exists, a task processes up to
 ``BACKLOG_BATCH_SIZE`` of them and queues its own continuation, so a fresh
 history of hundreds of titles is completed within minutes instead of waiting
-for the 2-hourly rotation. A batch stays small enough to finish well before the
+for the 6-hourly rotation. A batch stays small enough to finish well before the
 server's 5-minute stuck-task recovery.
 """
 

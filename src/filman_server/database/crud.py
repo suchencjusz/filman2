@@ -3,11 +3,11 @@ import os
 from datetime import datetime, timedelta
 from typing import Any, Iterable
 
-from sqlalchemy import case, func, or_
+from sqlalchemy import and_, case, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from . import models, schemas
+from . import metadata_ttl, models, schemas
 
 #
 # USERS
@@ -322,9 +322,16 @@ def queue_metadata_for_media_ids(
         if media_type == "serial"
         else schemas.TaskTypes.SCRAP_FILMWEB_MOVIE
     )
+    wanted = {int(media_id) for media_id in media_ids}
+    known = {}
+    if wanted:
+        known = {
+            row.id: row
+            for row in db.query(models.FilmWebMedia).filter(models.FilmWebMedia.id.in_(wanted)).all()
+        }
     missing_jobs: list[str] = []
-    for media_id in {int(media_id) for media_id in media_ids}:
-        media = get_media_by_id(db, media_id)
+    for media_id in wanted:
+        media = known.get(media_id)
         needs_metadata = (
             media is None
             or media.metadata_updated_at is None
@@ -740,13 +747,33 @@ def get_user_watched(
     if user_mapping is None:
         return None
 
-    query = db.query(models.FilmWebUserWatched).filter(
-        models.FilmWebUserWatched.filmweb_id == user_mapping.filmweb_id
+    # The response nests media and tags, so load them up front instead of per row.
+    query = (
+        db.query(models.FilmWebUserWatched)
+        .options(joinedload(models.FilmWebUserWatched.media).selectinload(models.FilmWebMedia.tags))
+        .filter(models.FilmWebUserWatched.filmweb_id == user_mapping.filmweb_id)
     )
     if media_type is not None:
         query = query.join(models.FilmWebMedia).filter(models.FilmWebMedia.media_type == media_type)
 
     return query.all()
+
+
+def get_user_watched_ids(db: Session, filmweb_id: str, media_type: str | None = None) -> list[int] | None:
+    """Media ids of a user's watched titles; None when the user is not mapped."""
+    user_mapping = get_filmweb_user_mapping(db, None, filmweb_id, None)
+    if user_mapping is None:
+        return None
+
+    query = db.query(models.FilmWebUserWatched.id_media).filter(
+        models.FilmWebUserWatched.filmweb_id == user_mapping.filmweb_id
+    )
+    if media_type is not None:
+        query = query.join(
+            models.FilmWebMedia, models.FilmWebMedia.id == models.FilmWebUserWatched.id_media
+        ).filter(models.FilmWebMedia.media_type == media_type)
+
+    return [row.id_media for row in query.all()]
 
 
 def get_user_watched_with_media(
@@ -1200,14 +1227,23 @@ def reset_tracked_media_metadata(db: Session) -> int:
 
 
 def _get_media_requiring_metadata_refresh(db: Session, media_type: str):
-    metadata_cutoff = datetime.now() - timedelta(days=7)
+    """Titles without metadata or past their TTL (see ``metadata_ttl``)."""
+    now = datetime.now()
+    media = models.FilmWebMedia
+    first_new_year = metadata_ttl.first_new_release_year(now)
+    new_release = or_(
+        and_(media.year.is_(None), media.end_year.is_(None)),
+        media.year >= first_new_year,
+        media.end_year >= first_new_year,
+    )
     return (
-        db.query(models.FilmWebMedia)
+        db.query(media)
         .filter(
-            models.FilmWebMedia.media_type == media_type,
+            media.media_type == media_type,
             or_(
-                models.FilmWebMedia.metadata_updated_at.is_(None),
-                models.FilmWebMedia.metadata_updated_at < metadata_cutoff,
+                media.metadata_updated_at.is_(None),
+                media.metadata_updated_at < now - metadata_ttl.OLDER_TITLE_TTL,
+                and_(new_release, media.metadata_updated_at < now - metadata_ttl.NEW_RELEASE_TTL),
             ),
         )
         .all()

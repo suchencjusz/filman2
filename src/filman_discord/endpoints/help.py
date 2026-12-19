@@ -3,6 +3,8 @@ from datetime import datetime
 import hikari
 import lightbulb
 
+from filman_discord.utils.version import BOT_VERSION
+
 help_plugin = lightbulb.Plugin("Help")
 
 
@@ -22,7 +24,7 @@ async def configure_subcommand(ctx: lightbulb.SlashContext) -> None:
     embed.add_field(name="`/configure channel`", value="Ustawia kanał powiadomień")
 
     embed.set_footer(
-        text=f"Requested by {ctx.author}",
+        text=f"Filman {BOT_VERSION} · Requested by {ctx.author}",
         icon=ctx.author.display_avatar_url,
     )
 
@@ -45,7 +47,7 @@ async def tools_subcommand(ctx: lightbulb.SlashContext) -> None:
     )
 
     embed.set_footer(
-        text=f"Requested by {ctx.author}",
+        text=f"Filman {BOT_VERSION} · Requested by {ctx.author}",
         icon=ctx.author.display_avatar_url,
     )
 
@@ -58,7 +60,7 @@ async def filmweb_subcommand(ctx: lightbulb.SlashContext) -> None:
     embed = hikari.Embed(title="`/filmweb`", colour=0xFFC200, timestamp=datetime.now().astimezone())
 
     embed.add_field(
-        name="`/filmweb me`",
+        name="`/filmweb me filmweb_username`",
         value="Monitoruje konto filmweb",
     )
 
@@ -80,6 +82,11 @@ async def filmweb_subcommand(ctx: lightbulb.SlashContext) -> None:
     embed.add_field(
         name="`/filmweb here`",
         value="Dopisuje użytkownika do listy powiadomień na danym serwerze",
+    )
+
+    embed.add_field(
+        name="`/filmweb last10 [user] [typ]`",
+        value="Ostatnio ocenione filmy/seriale",
     )
 
     embed.add_field(
@@ -116,7 +123,7 @@ async def filmweb_subcommand(ctx: lightbulb.SlashContext) -> None:
     )
 
     embed.set_footer(
-        text=f"Requested by {ctx.author}",
+        text=f"Filman {BOT_VERSION} · Requested by {ctx.author}",
         icon=ctx.author.display_avatar_url,
     )
 
@@ -135,7 +142,26 @@ async def info_subcommand(ctx: lightbulb.SlashContext) -> None:
     embed.add_field(name="`/info filmweb`", value="Ważność sesji (tokenu) Filmweb do pełnej historii ocen")
 
     embed.set_footer(
-        text=f"Requested by {ctx.author}",
+        text=f"Filman {BOT_VERSION} · Requested by {ctx.author}",
+        icon=ctx.author.display_avatar_url,
+    )
+
+    await ctx.respond(embed)
+
+
+@help_group.child
+@lightbulb.command("admin", "komendy administratora bota")
+@lightbulb.implements(lightbulb.SlashSubCommand)
+async def admin_subcommand(ctx: lightbulb.SlashContext) -> None:
+    embed = hikari.Embed(title="`/admin`", colour=0xFFC200, timestamp=datetime.now().astimezone())
+
+    embed.add_field(
+        name="`/admin filmweb_cookies ciastka`",
+        value="Ustawia sesję Filmweb potrzebną do pełnej historii ocen (tylko administrator bota)",
+    )
+
+    embed.set_footer(
+        text=f"Filman {BOT_VERSION} · Requested by {ctx.author}",
         icon=ctx.author.display_avatar_url,
     )
 

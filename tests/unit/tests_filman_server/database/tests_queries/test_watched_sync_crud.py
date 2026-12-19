@@ -1,12 +1,13 @@
 import datetime
 
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
 import filman_server.database.crud as crud
 import filman_server.database.models as models
 import filman_server.database.schemas as schemas
+from filman_crawler.tasks import utils
 
 OLD_REFRESH = datetime.datetime(2025, 1, 1, 12, 0, 0)
 
@@ -186,3 +187,53 @@ def test_refresh_tasks_run_after_new_votes_but_before_metadata(db_session):
         schemas.TaskTypes.REFRESH_FILMWEB_USER_WATCHED_MOVIES.value,
         schemas.TaskTypes.SCRAP_FILMWEB_MOVIE.value,
     ]
+
+
+def test_watched_ids_are_filtered_by_type_and_need_a_mapping(db_session):
+    assert sorted(crud.get_user_watched_ids(db_session, "fw_user", media_type="film")) == [101, 102, 103]
+    assert crud.get_user_watched_ids(db_session, "fw_user", media_type="serial") == [201]
+    assert sorted(crud.get_user_watched_ids(db_session, "fw_user")) == [101, 102, 103, 201]
+    assert crud.get_user_watched_ids(db_session, "nobody") is None
+
+
+def test_watched_history_loads_with_a_constant_number_of_queries(db_session):
+    statements = []
+    engine = db_session.get_bind()
+
+    def count(*args):
+        statements.append(args[2])
+
+    db_session.expire_all()
+    event.listen(engine, "before_cursor_execute", count)
+    try:
+        rows = crud.get_user_watched(db_session, filmweb_id="fw_user")
+        assert [schemas.FilmWebUserWatched.model_validate(row).media.tags for row in rows] == [[]] * 4
+    finally:
+        event.remove(engine, "before_cursor_execute", count)
+
+    # user and mapping lookup + watched rows joined with media + one query for all tags
+    assert len(statements) <= 4, statements
+
+
+@pytest.mark.parametrize(
+    ("year", "end_year", "age_days", "stale"),
+    [
+        (datetime.date.today().year, None, 8, True),  # new release, past 7 days
+        (datetime.date.today().year - 1, None, 6, False),
+        (1999, None, 8, False),  # old film waits for 30 days
+        (1999, None, 31, True),
+        (2010, datetime.date.today().year, 8, True),  # series still airing
+        (None, None, 8, True),  # unknown year counts as new
+    ],
+)
+def test_metadata_ttl_depends_on_release_year(db_session, year, end_year, age_days, stale):
+    updated = datetime.datetime.now() - datetime.timedelta(days=age_days)
+    db_session.add(
+        models.FilmWebMedia(id=900, media_type="film", year=year, end_year=end_year, metadata_updated_at=updated)
+    )
+    db_session.commit()
+
+    queued = [media.id for media in crud._get_media_requiring_metadata_refresh(db_session, "film")]
+    assert (900 in queued) is stale
+    # the crawler applies the same rule before asking Filmweb
+    assert utils.is_metadata_fresh(updated, year=year, end_year=end_year) is (not stale)

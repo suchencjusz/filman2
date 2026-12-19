@@ -6,6 +6,7 @@ import lightbulb
 
 from filman_discord.utils.filmweb_session import format_session_status
 from filman_discord.utils.tasks_summary import format_tasks_summary, tasks_summary_embed_state
+from filman_discord.utils.version import BOT_RELEASE_DATE, BOT_VERSION
 
 info_plugin = lightbulb.Plugin("Info")
 
@@ -25,7 +26,7 @@ async def info_basic_command(ctx: lightbulb.SlashContext) -> None:
 
     embed.add_field(
         name="Wersja i ostatnia aktualizacja",
-        value="`1.2.1` - `2026-12-17`",
+        value=f"`{BOT_VERSION}` - `{BOT_RELEASE_DATE}`",
     )
 
     embed.add_field(
@@ -45,11 +46,12 @@ async def info_basic_command(ctx: lightbulb.SlashContext) -> None:
     )
 
     embed.add_field(
-        name="🆕 Ostatnie zmiany (1.2.1)",
+        name=f"🆕 Ostatnie zmiany ({BOT_VERSION})",
         value=(
-            "• nowy układ raportu: historia „razem / osobno”, roczniki z różnicami gustów\n"
-            "• czytelniejsze wykresy i szybsze przewijanie „Warte nadrobienia”\n"
-            "• ulepszone kadrowanie plakatów w obrazku PNG"
+            "• pełna historia ocen z Filmwebu, także starsza niż 100 ostatnich\n"
+            "• `/seans` — wybór filmu z watchlist ekipy\n"
+            "• czytelniejszy raport: kalendarz, suwak niszy, nowości i starocie\n"
+            "• mniej zapytań do Filmwebu"
         ),
         inline=False,
     )

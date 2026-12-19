@@ -7,7 +7,6 @@ fetched anonymously in one request (``/user/{nickname}/want2see/{film|serial}``
 with it, so titles removed on Filmweb disappear locally too.
 """
 
-import datetime
 import logging
 
 import ujson
@@ -19,14 +18,13 @@ from .utils import (
     Task,
     Tasks,
     TaskStatus,
-    TaskTypes,
     Updaters,
     extract_watchlist_entries,
 )
 
 
 class Scraper:
-    """Mirror one user's watchlist (movies or series) and queue missing metadata."""
+    """Mirror one user's watchlist (movies or series)."""
 
     def __init__(
         self,
@@ -82,25 +80,7 @@ class Scraper:
             logging.error(f"Error syncing watchlist for {task.task_job}")
             return False
 
+        # Missing metadata is queued by the server's sync endpoint, stale metadata by
+        # the cron - checking every title from here would cost one request per entry.
         tasks = Tasks(self.headers, self.endpoint_url, session=self.server_session)
-        metadata_task_type = (
-            TaskTypes.SCRAP_FILMWEB_SERIES
-            if self.media_type == "serial"
-            else TaskTypes.SCRAP_FILMWEB_MOVIE
-        )
-        # Queue metadata (title, poster, ...) for titles not known yet or stale;
-        # duplicates of already queued tasks are skipped by the server.
-        for media_id in media_ids:
-            if filmweb.has_fresh_metadata(media_id):
-                continue
-            tasks.create_task(
-                Task(
-                    task_id=0,
-                    task_status=TaskStatus.QUEUED,
-                    task_type=metadata_task_type,
-                    task_job=str(media_id),
-                    task_created=datetime.datetime.now(),
-                )
-            )
-
         return tasks.update_task_status(task.task_id, TaskStatus.COMPLETED)

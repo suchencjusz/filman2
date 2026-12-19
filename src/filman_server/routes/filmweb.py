@@ -324,7 +324,7 @@ def sync_watched(
     result, created_ids = synced
     if created_ids:
         # Fetch comments/favorites/cinema flags of the new titles right away
-        # instead of waiting for the 2-hourly refresh rotation.
+        # instead of waiting for the 6-hourly refresh rotation.
         crud.queue_watched_refresh_for_user(db, payload.filmweb_id, payload.media_type)
         crud.queue_metadata_for_media_ids(db, created_ids, media_type=payload.media_type)
     return result
@@ -353,6 +353,23 @@ def get_watched(
     if watched is None:
         raise HTTPException(status_code=404, detail="User has no watched media")
     return watched
+
+
+@filmweb_router.get(
+    "/watched_ids",
+    response_model=List[int],
+    summary="Get ids of watched media",
+    description="Media ids only - used by the crawler to detect new votes without loading the history",
+)
+def get_watched_ids(
+    filmweb_id: str,
+    media_type: str | None = None,
+    db: Session = Depends(get_db),
+):
+    media_ids = crud.get_user_watched_ids(db, filmweb_id, media_type=media_type)
+    if media_ids is None:
+        raise HTTPException(status_code=404, detail="User has no watched media")
+    return media_ids
 
 
 @filmweb_router.get(

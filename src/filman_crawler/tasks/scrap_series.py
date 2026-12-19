@@ -5,7 +5,7 @@ synopsis, community/critics ratings, vote distribution and tags (directors,
 cast, genres, countries) via ``utils.fetch_media_details`` and stores them with
 ``POST /filmweb/media``.
 
-Metadata older than ``utils.METADATA_TTL`` (7 days) is refreshed; fresher
+Metadata past its TTL (``filman_server.database.metadata_ttl``) is refreshed; fresher
 metadata is skipped without any Filmweb request. Tasks are queued by the
 watched/watchlist scrapers, the full history sync and the 6-hourly server job.
 """

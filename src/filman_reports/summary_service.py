@@ -1681,7 +1681,7 @@ def compute_summary(
             "date_from": start_dt.isoformat() if start_dt else None,
             "date_to": end_dt.isoformat() if end_dt else None,
             "generated_at": datetime.now().isoformat(timespec="seconds"),
-            "report_version": "1.2.1",
+            "report_version": "1.2.2",
         },
         "basics": {
             "total_count": len(filtered),

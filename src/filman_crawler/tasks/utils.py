@@ -11,6 +11,7 @@ from urllib.parse import quote
 import requests
 import ujson
 
+from filman_server.database.metadata_ttl import metadata_ttl
 from filman_server.database.schemas import (
     FilmWebMediaCreate,
     FilmWebTagBase,
@@ -27,7 +28,6 @@ FILMWEB_REQUEST_MIN_INTERVAL_SECONDS = 0.5
 FILMWEB_REQUEST_MAX_INTERVAL_SECONDS = 1.5
 FILMWEB_429_MIN_COOLDOWN_SECONDS = 10.0
 FILMWEB_USER_ID_CACHE_TTL_SECONDS = 3600.0
-METADATA_TTL = datetime.timedelta(days=7)
 
 
 class FilmWebRateLimiter:
@@ -99,7 +99,12 @@ def _retry_after_seconds(response: requests.Response) -> float:
     return max(FILMWEB_429_MIN_COOLDOWN_SECONDS, seconds)
 
 
-def is_metadata_fresh(metadata_updated_at, now: datetime.datetime | None = None) -> bool:
+def is_metadata_fresh(
+    metadata_updated_at,
+    now: datetime.datetime | None = None,
+    year: int | None = None,
+    end_year: int | None = None,
+) -> bool:
     if not metadata_updated_at:
         return False
     if isinstance(metadata_updated_at, str):
@@ -115,7 +120,7 @@ def is_metadata_fresh(metadata_updated_at, now: datetime.datetime | None = None)
         metadata_updated_at = metadata_updated_at.astimezone(datetime.timezone.utc).replace(tzinfo=None)
     if now.tzinfo is not None:
         now = now.astimezone(datetime.timezone.utc).replace(tzinfo=None)
-    return metadata_updated_at >= now - METADATA_TTL
+    return metadata_updated_at >= now - metadata_ttl(year, end_year, now)
 
 
 class Updaters:
@@ -243,7 +248,10 @@ class FilmWeb(Updaters):
             logging.warning(f"Error checking metadata freshness for {media_id}: HTTP {response.status_code}")
             return False
         try:
-            return is_metadata_fresh(response.json().get("metadata_updated_at"))
+            media = response.json()
+            return is_metadata_fresh(
+                media.get("metadata_updated_at"), year=media.get("year"), end_year=media.get("end_year")
+            )
         except (AttributeError, ValueError, TypeError) as exc:
             logging.warning(f"Invalid metadata response for {media_id}: {exc}")
             return False

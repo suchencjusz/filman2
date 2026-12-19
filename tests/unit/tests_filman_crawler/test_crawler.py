@@ -305,3 +305,6 @@ def test_watchlist_scraper_uses_username_and_syncs_entries(monkeypatch):
         [10099866],
     )
     assert filmweb.sync_watchlist.call_args.args[3][0]["priority"] == 2
+    # One request to Filmweb and one sync: no per-title metadata checks from the crawler.
+    filmweb.has_fresh_metadata.assert_not_called()
+    tasks.create_task.assert_not_called()

@@ -65,7 +65,7 @@ class Scraper:
 
         # Anonymous vote list: only the 100 newest votes, newest first.
         last_100_watched = f"https://www.filmweb.pl/api/v1/users/{filmweb_user_id}/votes/film"
-        user_already_watched = f"{self.endpoint_url}/filmweb/watched"
+        user_already_watched = f"{self.endpoint_url}/filmweb/watched_ids"
 
         try:
             logging.debug(f"Fetching user already watched movies from: {user_already_watched}")
@@ -78,10 +78,7 @@ class Scraper:
                 return False
 
             user_already_watched_data = ujson.loads(user_already_watched_raw)
-            if user_already_watched_data:
-                user_already_watched_ids = [item["media"]["id"] for item in user_already_watched_data]
-            else:
-                user_already_watched_ids = []
+            user_already_watched_ids = user_already_watched_data or []
 
         except Exception as e:
             logging.error(f"Error fetching user already watched movies: {e}")

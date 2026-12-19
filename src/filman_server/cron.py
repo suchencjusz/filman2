@@ -13,8 +13,9 @@ LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO")
 # they pick stale rows and skip tasks that are already QUEUED/RUNNING.
 FULL_SYNC_AT = "04:30"
 FULL_SYNC_EVERY_DAYS = 2
-# Silent refresh of watched items: at :15 of every even hour.
-REFRESH_WATCHED_TIMES = tuple(f"{hour:02d}:15" for hour in range(0, 24, 2))
+# Silent refresh of watched items (comments, favorites, cinema flag): every 6 hours.
+# Rates and deletions are also covered by the full sync.
+REFRESH_WATCHED_TIMES = tuple(f"{hour:02d}:15" for hour in range(0, 24, 6))
 # Metadata TTL refresh of movies/series: four times a day.
 METADATA_REFRESH_TIMES = ("00:45", "06:45", "12:45", "18:45")
 # A RUNNING task older than this is considered dead and requeued. It must be

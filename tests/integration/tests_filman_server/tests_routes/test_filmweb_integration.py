@@ -154,6 +154,12 @@ def test_watched_endpoints(test_client: TestClient):
     assert len(films.json()) == 1
     assert films.json()[0]["id_media"] == 628
 
+    # Ids only, as used by the crawler to detect new votes
+    ids = test_client.get("/filmweb/watched_ids", params={"filmweb_id": "user_fw_1", "media_type": "film"})
+    assert ids.status_code == 200
+    assert ids.json() == [628]
+    assert test_client.get("/filmweb/watched_ids", params={"filmweb_id": "nobody"}).status_code == 404
+
     # Get single item
     single = test_client.get("/filmweb/watched/user_fw_1/628")
     assert single.status_code == 200

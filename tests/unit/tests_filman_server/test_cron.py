@@ -277,9 +277,9 @@ def test_refresh_and_metadata_are_pinned_to_the_clock_not_the_start_time(start):
 
     for name in ("tasks_refresh_filmweb_users_movies", "tasks_refresh_filmweb_users_series"):
         runs = _next_runs(jobs, name)
-        assert len(runs) == 12  # every even hour
-        assert runs[0] == (day.replace(hour=10, minute=15) if start.endswith("10:07:00") else day.replace(hour=12, minute=15))
-        assert all(run.minute == 15 and run.hour % 2 == 0 for run in runs)
+        assert len(runs) == 4  # every 6 hours
+        assert runs[0] == day.replace(hour=12, minute=15)
+        assert {(run.hour, run.minute) for run in runs} == {(0, 15), (6, 15), (12, 15), (18, 15)}
 
     for name in ("tasks_new_scrap_filmweb_movies", "tasks_new_scrap_filmweb_series"):
         runs = _next_runs(jobs, name)
