@@ -409,10 +409,11 @@
             </div>
 
             <div class="panel">
-              <h2>Obejrzane przez oglądających</h2>
+              <h2>Obejrzane i niewydane</h2>
               <label class="check"><input type="checkbox" id="show-rec" /> pokaż jako polecane, jeśli ktoś dał ≥</label>
               <div class="row"><label class="field"><input type="number" id="rec-rate" min="1" max="10" value="8" /></label></div>
-              <div class="note">Domyślnie ukrywamy wszystko, co ktoś z oglądających już widział.</div>
+              <label class="check"><input type="checkbox" id="show-unreleased" /> pokaż też przed premierą <span id="unreleased-count"></span></label>
+              <div class="note">Domyślnie ukrywamy to, co ktoś z oglądających widział, i to, co nie miało premiery.</div>
             </div>
 
             <div class="panel" id="risk-panel" hidden>
@@ -492,7 +493,7 @@
         </article>
         <article>
           <h3>Filtry i dane</h3>
-          Gdy filtr jest włączony, a tytuł nie ma potrzebnej informacji (czasu, oceny, kraju), zostaje ukryty. Tytuły widziane przez kogoś z oglądających też są ukryte, chyba że włączycie polecane. Dane pochodzą z chwili wygenerowania pliku.
+          Gdy filtr jest włączony, a tytuł nie ma potrzebnej informacji (czasu, oceny, kraju), zostaje ukryty. Tytuły widziane przez kogoś z oglądających też są ukryte, chyba że włączycie polecane. Tytuły przed premierą (według daty z Filmwebu, a bez niej według roku i braku ocen) pokazują się dopiero po włączeniu. Dane pochodzą z chwili wygenerowania pliku.
         </article>
       </div>
     </section>
@@ -672,6 +673,7 @@
         countries: {},         // name -> "want" | "ban"
         showRecommended: false, recommendRate: 8,
         hideRisky: false,
+        showUnreleased: false,
         blind: false,
         sort: "match",
         dismissed: [],
@@ -697,6 +699,7 @@
           if (!c.seen_by.some((v) => v.rate != null && v.rate >= s.recommendRate)) return false;
         }
         if (s.hideRisky && c.risk.length) return false;
+        if (c.unreleased && !s.showUnreleased) return false;
         if (!inRange(c.duration, s.durMin, s.durMax)) return false;
         if (!inRange(c.year, s.yearMin, s.yearMax)) return false;
         if (s.rateMin != null && !(c.community_rate != null && c.community_rate >= s.rateMin)) return false;
@@ -815,6 +818,12 @@
         return `<span class="badge old" title="Na watchlistach ekipy od ${esc(c.since)}">🕰️ czeka od ${year}</span>`;
       }
 
+      function premiereBadge(c) {
+        if (!c.unreleased) return "";
+        const [y, m, d] = String(c.release_date || "").split("-");
+        return `<span class="badge">📅 ${d ? `premiera ${d}.${m}.${y}` : "jeszcze przed premierą"}</span>`;
+      }
+
       function warnHtml(c, max) {
         if (!c.risk.length) return "";
         const sorted = c.risk.slice().sort((a, b) => a.mean - b.mean);
@@ -857,7 +866,7 @@
       function movieCard(c) {
         const recommended = c.seen_by.length > 0;
         const blind = state.blind;
-        const badges = [recommended ? seenBadge(c) : "", sinceBadge(c)].join("");
+        const badges = [premiereBadge(c), recommended ? seenBadge(c) : "", sinceBadge(c)].join("");
         const dismiss = `<button type="button" class="dismiss" data-dismiss="${esc(c.key)}" title="Odpada na dziś" aria-label="Odrzuć">✕</button>`;
         const head = blind
           ? `<span class="title hidden-title">??? Tajemniczy ${kindLabel(c)}</span>`
@@ -963,7 +972,7 @@
         return [
           Object.keys(state.genres).length, Object.keys(state.countries).length, state.who, state.coverageMin > 1,
           state.rateMin != null, state.votesMin != null || state.votesMax != null,
-          state.yearMin != null || state.yearMax != null, state.showRecommended, state.hideRisky,
+          state.yearMin != null || state.yearMax != null, state.showRecommended, state.hideRisky, state.showUnreleased,
         ].filter(Boolean).length;
       }
 
@@ -1002,6 +1011,9 @@
         $("show-rec").checked = state.showRecommended;
         $("require-want").checked = state.requireWant;
         $("hide-risky").checked = state.hideRisky;
+        $("show-unreleased").checked = state.showUnreleased;
+        const upcoming = candidates.filter((c) => c.unreleased).length;
+        $("unreleased-count").textContent = upcoming ? `(${upcoming})` : "";
         $("blind").checked = state.blind;
         document.querySelectorAll("#dur-quick .btn").forEach((b) => {
           const max = b.dataset.max === "" ? null : Number(b.dataset.max);
@@ -1082,7 +1094,7 @@
             <div class="sub">${esc([kindLabel(c), subLine(c)].filter(Boolean).join(" · "))}</div>
             <div class="tags">${genreTags(c, 6)}</div>
             ${ratingLine(c)}
-            ${[c.seen_by.length ? seenBadge(c) : "", sinceBadge(c)].join("")}
+            ${[premiereBadge(c), c.seen_by.length ? seenBadge(c) : "", sinceBadge(c)].join("")}
             ${warnHtml(c, 4)}
             ${c.synopsis ? `<div class="synopsis">${esc(c.synopsis)}</div>` : ""}
             ${credits ? `<div class="sub">${esc(credits)}</div>` : ""}
@@ -1439,6 +1451,7 @@
       $("show-rec").addEventListener("change", (e) => update({ showRecommended: e.target.checked }));
       $("require-want").addEventListener("change", (e) => update({ requireWant: e.target.checked }));
       $("hide-risky").addEventListener("change", (e) => update({ hideRisky: e.target.checked }));
+      $("show-unreleased").addEventListener("change", (e) => update({ showUnreleased: e.target.checked }));
       $("blind").addEventListener("change", (e) => update({ blind: e.target.checked }));
       $("sort").addEventListener("change", (e) => {
         if (e.target.value === "random") candidates.forEach((c) => { c.rnd = Math.random(); randomKeys.set(c.key, c.rnd); });

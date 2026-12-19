@@ -5,6 +5,8 @@ from enum import Enum
 
 import requests
 
+from filman_server.database.release import is_unreleased
+
 logger = logging.getLogger(__name__)
 
 
@@ -55,6 +57,21 @@ async def fetch_media_to_watch(filmweb_id: str, media_type: MediaType) -> dict[s
     return None
 
 
+async def fetch_unreleased(media_id: int) -> bool:
+    """True when our database knows the title has not premiered; unknown titles pass."""
+    try:
+        response = await asyncio.to_thread(
+            requests.get, f"http://filman_server:8000/filmweb/media/{media_id}", timeout=5
+        )
+        if response.status_code != 200:
+            return False
+        media = response.json()
+    except (requests.RequestException, ValueError) as exc:
+        logger.warning(f"Could not check the premiere of {media_id}: {exc}")
+        return False
+    return is_unreleased(media.get("release_date"), media.get("year"), media.get("community_votes"))
+
+
 async def process_media(users: any, draw_common_media: bool = False, media_types: list[MediaType] | None = None) -> str:
     """Draw one title from the users' Filmweb watchlists (films, series or both)."""
     media_types = list(media_types or MediaType)
@@ -73,18 +90,25 @@ async def process_media(users: any, draw_common_media: bool = False, media_types
                 key = (media_type.value, media_id)
                 if key not in media_to_watch:
                     url = f"https://www.filmweb.pl/{media_type.value}/x-1-{media_id}"
-                    media_to_watch[key] = {"url": url, "users": set()}
+                    media_to_watch[key] = {"id": media_id, "url": url, "users": set()}
                 media_to_watch[key]["users"].add(user.id)
 
     wanted_shared = bool(draw_common_media)
     pool = [media for media in media_to_watch.values() if (len(media["users"]) > 1) == wanted_shared]
-    if not pool:
+    # draw in random order and take the first title that is already out
+    random.shuffle(pool)
+    item = None
+    for candidate in pool:
+        if not await fetch_unreleased(candidate["id"]):
+            item = candidate
+            break
+
+    if item is None:
         label = {
             (MediaType.FILM,): "filmów",
             (MediaType.SERIAL,): "seriali",
         }.get(tuple(media_types), "filmów ani seriali")
         return f"Brak wspólnych {label}." if wanted_shared else f"Brak {label} do obejrzenia."
 
-    item = random.choice(pool)
     user_mentions = ", ".join(f"<@{user_id}>" for user_id in item["users"])
     return f"{item['url']} z listy {user_mentions}"

@@ -299,7 +299,8 @@ def create_or_update_media(
         db.flush()
     else:
         for key, value in media_fields.items():
-            if key != "id":
+            # the premiere date needs an extra request, so a payload without it keeps the stored one
+            if key != "id" and not (key == "release_date" and value is None):
                 setattr(db_media, key, value)
 
     tags = getattr(media, "tags", None)

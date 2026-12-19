@@ -47,7 +47,9 @@ class Scraper:
 
         # 4+ Filmweb requests: info, rating, preview, critics rating (+ description fallback,
         # counters and, if needed, seasons/episodes to compute the total duration)
-        media = fetch_media_details(self, series_id, "serial")
+        media = fetch_media_details(
+            self, series_id, "serial", known_release_date=filmweb.stored_release_date(series_id)
+        )
         if media is None:
             logging.error(f"Error fetching series data for series: {task.task_job}")
             return False

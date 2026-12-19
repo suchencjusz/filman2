@@ -46,7 +46,9 @@ class Scraper:
             return tasks.update_task_status(task.task_id, TaskStatus.COMPLETED)
 
         # 4+ Filmweb requests: info, rating, preview, critics rating (+ description fallback)
-        media = fetch_media_details(self, movie_id, "film")
+        media = fetch_media_details(
+            self, movie_id, "film", known_release_date=filmweb.stored_release_date(movie_id)
+        )
         if media is None:
             logging.error(f"Error fetching movie data for movie: {task.task_job}")
             return False

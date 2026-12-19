@@ -652,6 +652,7 @@ def _base_media_export(media) -> dict:
         "year": media.year,
         "end_year": media.end_year,
         "other_year": media.end_year,
+        "release_date": media.release_date.isoformat() if media.release_date else None,
         "duration": media.duration,
         "episodes_count": media.episodes_count,
         "seasons_count": media.seasons_count,

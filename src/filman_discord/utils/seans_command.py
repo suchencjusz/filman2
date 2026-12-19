@@ -30,6 +30,8 @@ def _build_embed(data: dict, stats: dict, author) -> hikari.Embed:
         lines.append(f"**Na liście u wszystkich:** {stats['shared_by_all']}")
     if stats["already_seen"]:
         lines.append(f"**Ktoś już widział:** {stats['already_seen']} (ukryte, można je pokazać jako polecane)")
+    if stats["unreleased"]:
+        lines.append(f"**Jeszcze przed premierą:** {stats['unreleased']} (ukryte)")
     if stats["top_genres"]:
         lines.append("**Najczęstsze gatunki:** " + ", ".join(f"{name} ({count})" for name, count in stats["top_genres"]))
 

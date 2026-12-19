@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from enum import Enum
 from typing import Any, Optional
 
@@ -126,6 +126,7 @@ class FilmWebMediaBase(BaseModel):
     international_title: str | None = None
     year: int | None = None
     end_year: int | None = None
+    release_date: date | None = None
     duration: int | None = None
     episodes_count: int | None = None
     seasons_count: int | None = None

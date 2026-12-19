@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import os
+from datetime import date
 from pathlib import Path
 
 import pytest
 import requests
+
+from filman_crawler.tasks import utils
 
 
 # These checks talk to the live Filmweb API: they need network access, are rate
@@ -144,3 +147,21 @@ def test_filmweb_endpoint_reachable(url: str):
 
     if url.endswith("/rating") and "/api/v1/film/" in url and "/critics/" not in url:
         _assert_rating_payload(response.json())
+
+
+class _LivePages:
+    def fetch(self, url: str) -> str | None:
+        response = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=15, allow_redirects=True)
+        return response.text if response.status_code == 200 else None
+
+
+# The premiere date is read from the title page, not from the API, so a layout change
+# would otherwise go unnoticed. Old titles: their dates do not move.
+def test_release_date_of_a_movie_is_the_polish_premiere():
+    assert utils._fetch_release_date(_LivePages(), 628, "film") == date(1999, 8, 13)  # Matrix
+
+
+def test_release_date_of_a_series_is_the_world_premiere():
+    found = utils._fetch_release_date(_LivePages(), 476848, "serial")  # Game of Thrones
+
+    assert found is not None and found.year in (2010, 2011)

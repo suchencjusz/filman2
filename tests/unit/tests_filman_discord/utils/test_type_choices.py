@@ -32,7 +32,11 @@ def _fake_filmweb(monkeypatch, lists):
         return [{"entity": media_id} for media_id in lists.get((filmweb_id, media_type.value), [])]
 
     monkeypatch.setattr(w2s, "fetch_filmweb_id", fake_id)
+    async def released(media_id):
+        return False
+
     monkeypatch.setattr(w2s, "fetch_media_to_watch", fake_watchlist)
+    monkeypatch.setattr(w2s, "fetch_unreleased", released)
 
 
 def test_same_id_as_film_and_series_is_not_a_common_title(monkeypatch):

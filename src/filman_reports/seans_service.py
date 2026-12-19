@@ -16,6 +16,8 @@ from collections import Counter
 from datetime import datetime
 from typing import Any
 
+from filman_server.database.release import is_unreleased
+
 from .summary_service import (
     _as_int,
     _default_tags,
@@ -103,6 +105,7 @@ def _fresh_candidate(kind: str, media_id: int, raw: dict[str, Any]) -> dict[str,
         "original_title": str(raw.get("original_title") or "").strip() or None,
         "year": year,
         "end_year": _as_int(raw.get("other_year") if raw.get("other_year") is not None else raw.get("end_year")),
+        "release_date": raw.get("release_date") or None,
         "duration": _as_int(raw.get("duration") if raw.get("duration") is not None else raw.get("duration_minutes")),
         "seasons": _as_int(raw.get("seasons_count")),
         "episodes": _as_int(raw.get("episodes_count")),
@@ -202,8 +205,14 @@ def build_seans_data(
             if (kind, media_id) in watched[user]:
                 candidate["seen_by"].append({"user": user, "rate": watched[user][(kind, media_id)]})
 
+    now = now or datetime.now()
+    for candidate in merged.values():
+        candidate["unreleased"] = is_unreleased(
+            candidate["release_date"], candidate["year"], candidate["community_votes"], now.date()
+        )
+
     candidates = sorted(merged.values(), key=lambda c: (c["title"].casefold(), c["id"]))
-    generated = (now or datetime.now()).isoformat(timespec="seconds")
+    generated = now.isoformat(timespec="seconds")
     return {
         "meta": {
             "participants": users,
@@ -233,5 +242,6 @@ def summarize_seans(data: dict[str, Any], top_genres: int = 5) -> dict[str, Any]
         "shared_by_all": sum(1 for c in candidates if everyone > 1 and len(c["wanted_by"]) == everyone),
         # somebody already watched them, so the page hides them unless asked
         "already_seen": sum(1 for c in candidates if c["seen_by"]),
+        "unreleased": sum(1 for c in candidates if c["unreleased"]),
         "top_genres": [(g["name"], g["count"]) for g in (data.get("genres") or [])[:top_genres]],
     }
