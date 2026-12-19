@@ -49,7 +49,7 @@ async def info_basic_command(ctx: lightbulb.SlashContext) -> None:
         name=f"🆕 Ostatnie zmiany ({BOT_VERSION})",
         value=(
             "• pełna historia ocen z Filmwebu, także starsza niż 100 ostatnich\n"
-            "• `/seans` — wybór filmu z watchlist ekipy\n"
+            "• `/filmweb seans` — wybór filmu z watchlist ekipy\n"
             "• czytelniejszy raport: kalendarz, suwak niszy, nowości i starocie\n"
             "• mniej zapytań do Filmwebu"
         ),

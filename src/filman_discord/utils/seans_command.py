@@ -1,8 +1,8 @@
-"""``/seans`` - pick something to watch together from the crew's watchlists.
+"""``/filmweb seans`` - pick something to watch together from the crew's watchlists.
 
 The command answers with one self-contained HTML file (filters, genre priorities,
 dice roll). Everything is computed from the local database API; Filmweb itself is
-never queried.
+never queried. The slash command is registered in ``endpoints/filmweb.py``.
 """
 
 import asyncio
@@ -17,14 +17,7 @@ import lightbulb
 from filman_discord.utils import watchlist_pick_logic
 from filman_discord.utils.local_api import fetch_local_mappings, fetch_user_export
 
-seans_plugin = lightbulb.Plugin("Seans")
-
 EMBED_COLOUR = 0xF59E0B
-
-
-def _interaction_client_session(interaction):
-    app_data = getattr(getattr(interaction, "app", None), "d", None)
-    return getattr(app_data, "client_session", None)
 
 
 def _build_embed(data: dict, stats: dict, author) -> hikari.Embed:
@@ -49,8 +42,8 @@ def _build_embed(data: dict, stats: dict, author) -> hikari.Embed:
     embed.add_field(
         name="Jak tego użyć",
         value=(
-            "Otwórz załączony plik w przeglądarce. Klikaj gatunki (✅ chcę → ⛔ nie), ustaw ich kolejność, "
-            "czas, ocenę i rok, a potem 🎲 Losuj. Plik działa lokalnie, nic nie wysyła."
+            "Otwórz załączony plik w przeglądarce. Zaznacz, kto ogląda, klikaj gatunki i kraje (✅ → ⛔), "
+            "ustaw czas, a potem 🎲 Losuj, 🎡 koło albo ⚔️ turniej. Plik działa lokalnie, nic nie wysyła."
         ),
         inline=False,
     )
@@ -58,48 +51,8 @@ def _build_embed(data: dict, stats: dict, author) -> hikari.Embed:
     return embed
 
 
-@seans_plugin.command
-@lightbulb.option(
-    "user_4",
-    "Znajomy do seansu (opcjonalnie — Ty jesteś dodany automatycznie)",
-    type=str,
-    required=False,
-    autocomplete=True,
-)
-@lightbulb.option(
-    "user_3",
-    "Znajomy do seansu (opcjonalnie — Ty jesteś dodany automatycznie)",
-    type=str,
-    required=False,
-    autocomplete=True,
-)
-@lightbulb.option(
-    "user_2",
-    "Znajomy do seansu (opcjonalnie — Ty jesteś dodany automatycznie)",
-    type=str,
-    required=False,
-    autocomplete=True,
-)
-@lightbulb.option(
-    "user_1",
-    "Znajomy do seansu (opcjonalnie — Ty jesteś dodany automatycznie)",
-    type=str,
-    required=False,
-    autocomplete=True,
-)
-@lightbulb.command(
-    "seans",
-    "wybierz film lub serial z watchlist ekipy (plik HTML z filtrami i losowaniem)",
-    pass_options=True,
-)
-@lightbulb.implements(lightbulb.SlashCommand)
-async def seans_command(
-    ctx: lightbulb.SlashContext,
-    user_1: str | None = None,
-    user_2: str | None = None,
-    user_3: str | None = None,
-    user_4: str | None = None,
-) -> None:
+async def run_seans(ctx: lightbulb.SlashContext, selected: list[str | None]) -> None:
+    """Answer the command; ``selected`` are the friends picked in the options."""
     from pathlib import Path
 
     from filman_reports.seans_export import export_seans_html
@@ -110,7 +63,7 @@ async def seans_command(
     try:
         mappings = await fetch_local_mappings(client_session)
         participants = watchlist_pick_logic.resolve_participants(
-            ctx.author.id, [user_1, user_2, user_3, user_4], mappings
+            ctx.author.id, selected, mappings
         )
     except watchlist_pick_logic.WatchlistPickError as exc:
         await ctx.respond(str(exc), flags=ephemeral)
@@ -153,20 +106,3 @@ async def seans_command(
         embed=_build_embed(data, stats, ctx.author),
         attachments=[hikari.Bytes(payload, name)],
     )
-
-
-@seans_command.autocomplete("user_1", "user_2", "user_3", "user_4")
-async def _seans_user_autocomplete(option, interaction):
-    try:
-        mappings = await fetch_local_mappings(_interaction_client_session(interaction))
-    except Exception:
-        return []
-    choices = watchlist_pick_logic.build_user_autocomplete(mappings, str(option.value or ""))
-    return [
-        hikari.impl.AutocompleteChoiceBuilder(name=choice["name"], value=choice["value"])
-        for choice in choices
-    ]
-
-
-def load(bot: lightbulb.BotApp) -> None:
-    bot.add_plugin(seans_plugin)

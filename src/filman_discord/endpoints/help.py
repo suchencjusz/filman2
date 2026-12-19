@@ -90,8 +90,8 @@ async def filmweb_subcommand(ctx: lightbulb.SlashContext) -> None:
     )
 
     embed.add_field(
-        name="`/filmweb w2s`",
-        value="Losuje film/serial z list/y użytkowników \n opcja common losuje film z wspólnych elementów wszystkich użytkowników",
+        name="`/filmweb w2s user_1 [user_2..user_5] [common] [typ]`",
+        value="Losuje tytuł z list „chcę zobaczyć” na żywo z Filmwebu; `common` losuje tylko z części wspólnej",
     )
 
     embed.add_field(
@@ -105,7 +105,7 @@ async def filmweb_subcommand(ctx: lightbulb.SlashContext) -> None:
     )
 
     embed.add_field(
-        name="`/seans [user_1..user_4]`",
+        name="`/filmweb seans [user_1..user_4]`",
         value=(
             "Wybór filmu lub serialu z watchlist ekipy: dostajesz plik HTML z filtrami (czas, gatunki ✅/⛔ "
             "z kolejnością, ocena, rok, kraje) i losowaniem 🎲. Działa lokalnie, bez odpytywania Filmwebu."
@@ -113,7 +113,7 @@ async def filmweb_subcommand(ctx: lightbulb.SlashContext) -> None:
     )
 
     embed.add_field(
-        name="`/filmweb summary user_1..user_4`",
+        name="`/filmweb summary user_1 [user_2..user_4]`",
         value="Generuje interaktywny raport HTML/PNG wspólnych seansów (KPI, wykresy, macierz par)",
     )
 

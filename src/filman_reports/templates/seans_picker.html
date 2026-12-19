@@ -43,7 +43,7 @@
     }
     .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
 
-    .layout { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 18px; align-items: start; }
+    .layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 18px; align-items: start; }
     @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
 
     .filters { display: flex; flex-direction: column; gap: 12px; }
@@ -128,6 +128,42 @@
     .modes .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); font-weight: 700; margin-right: 4px; }
     .modes .check { margin-left: auto; }
 
+    .settings { margin-bottom: 12px; }
+    .settings > summary {
+      cursor: pointer; user-select: none; list-style: none; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 9px 14px; font-weight: 600; display: flex; justify-content: space-between; gap: 10px;
+    }
+    .settings > summary::-webkit-details-marker { display: none; }
+    .settings > summary::after { content: "▾"; color: var(--muted); }
+    .settings:not([open]) > summary::after { content: "▸"; }
+    .settings > summary .active-count { margin-left: auto; color: var(--amber); font-weight: 400; font-size: 12.5px; }
+    .settings-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); grid-auto-flow: row dense; gap: 10px; margin-top: 10px; }
+    .settings-grid .wide-panel { grid-column: span 2; }
+    @media (max-width: 620px) { .settings-grid .wide-panel { grid-column: auto; } }
+    .settings-grid .chips { max-height: 150px; overflow-y: auto; }
+    .lupa { background: none; border: 1px solid var(--border); border-radius: 6px; padding: 0 6px; font-size: 12px; margin-left: auto; }
+    .lupa:hover, .lupa.active { border-color: var(--accent); }
+    .search {
+      width: 100%; background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px; padding: 5px 8px;
+      margin-bottom: 8px; font-size: 13px; color-scheme: dark;
+    }
+    .search[hidden] { display: none; }
+    .who-row { display: flex; align-items: center; gap: 8px; }
+    .who-row + .who-row { margin-top: 5px; }
+    .who-row label { flex: 1; min-width: 0; }
+    .who-row .btn { padding: 1px 8px; }
+    .field[hidden] { display: none; }
+    .person.off { opacity: 0.35; }
+
+    .how { margin-top: 36px; border-top: 1px solid var(--border); padding-top: 18px; }
+    .how h2 { font-size: 17px; margin-bottom: 12px; }
+    .how-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+    @media (max-width: 420px) { .how-grid { grid-template-columns: 1fr; } }
+    .how article { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; font-size: 13px; color: var(--muted); }
+    .how h3 { font-size: 13.5px; color: var(--text); margin-bottom: 6px; }
+    .how ul { padding-left: 18px; }
+    .how-link { font-size: 12.5px; color: var(--accent); }
+
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
     .movie { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
     .movie.rec { border-color: rgba(245, 158, 11, 0.55); }
@@ -193,24 +229,59 @@
     .people-line span { display: inline-flex; align-items: center; gap: 5px; }
     .forecast { font-size: 12px; }
 
-    .wheel-card { max-width: 580px; padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .wheel-card { max-width: 920px; padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .wheel-body { display: grid; grid-template-columns: minmax(0, 520px) minmax(230px, 1fr); gap: 16px; width: 100%; align-items: center; }
+    @media (max-width: 800px) { .wheel-body { grid-template-columns: 1fr; justify-items: center; } }
     .wheel-wrap { width: 100%; max-width: 520px; aspect-ratio: 1; }
     .wheel-wrap canvas { width: 100%; height: 100%; display: block; }
+    .wheel-list { list-style: none; display: flex; flex-direction: column; gap: 4px; width: 100%; font-size: 13.5px; }
+    .wheel-list li { display: flex; align-items: center; gap: 9px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-2); transition: transform .25s, border-color .25s; }
+    .wheel-list li.win { border-color: var(--amber); background: rgba(245, 158, 11, 0.18); transform: scale(1.03); font-weight: 700; }
+    .wheel-list .num { flex: none; width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #fff; border: 1px solid rgba(255, 255, 255, 0.5); }
+    .wheel-list .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .wheel-list .chance { color: var(--dim); font-size: 11px; }
 
-    .duel-card { max-width: 860px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
-    .duel { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; }
-    @media (max-width: 620px) { .duel { grid-template-columns: 1fr; } .duel .vs { justify-self: center; } }
-    .vs { font-size: 20px; font-weight: 800; color: var(--amber); letter-spacing: 0.08em; }
+    .duel-card { max-width: 860px; padding: 18px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
+    .duel { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: stretch; }
+    .vs { align-self: center; font-size: 30px; font-weight: 900; color: var(--amber); letter-spacing: 0.06em; animation: vsPulse 1.4s ease-in-out infinite; }
     .duel-pick {
-      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px; text-align: left;
-      display: flex; gap: 12px; align-items: flex-start; transition: border-color .15s, transform .15s;
+      background: var(--surface-2); border: 2px solid var(--border); border-radius: 14px; padding: 12px; text-align: center;
+      display: flex; flex-direction: column; gap: 10px; align-items: center; transition: border-color .15s, transform .15s, box-shadow .15s;
     }
-    .duel-pick:hover { border-color: var(--amber); transform: translateY(-2px); }
-    .duel-pick .poster { width: 96px; flex: none; border-radius: 8px; overflow: hidden; }
-    .duel-pick .poster.mystery { font-size: 34px; }
-    .duel-pick .info { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-    .duel-pick .name { font-weight: 700; font-size: 15px; line-height: 1.25; }
+    .duel-pick:nth-child(1) { animation: enterLeft .45s ease-out both; }
+    .duel-pick:nth-child(3) { animation: enterRight .45s ease-out both; }
+    .duel-pick:hover { border-color: var(--amber); box-shadow: 0 0 22px rgba(245, 158, 11, 0.3); }
+    .duel-pick .poster { width: min(200px, 100%); border-radius: 10px; overflow: hidden; }
+    .duel-pick .poster.mystery { font-size: 46px; }
+    .duel-pick .info { display: flex; flex-direction: column; gap: 5px; min-width: 0; align-items: center; }
+    .duel-pick .name { font-weight: 700; font-size: 16px; line-height: 1.25; }
+    .duel-pick.win { animation: duelWin .9s cubic-bezier(.2, 1.4, .4, 1) forwards; border-color: var(--amber); z-index: 1; }
+    .duel-pick.lose { animation: duelLose .9s ease-in forwards; }
     .duel-hint { text-align: center; color: var(--muted); font-size: 12px; }
+
+    .bracket { display: flex; justify-content: center; align-items: center; gap: 18px; flex-wrap: wrap; }
+    .bracket-round { display: flex; gap: 6px; padding: 5px 7px; border: 1px solid var(--border); border-radius: 9px; }
+    .bracket-round + .bracket-round { position: relative; }
+    .bracket-round + .bracket-round::before { content: "›"; position: absolute; left: -13px; top: 50%; transform: translateY(-50%); color: var(--dim); }
+    .slot { width: 30px; height: 45px; border-radius: 4px; background: var(--surface-3); display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--dim); overflow: hidden; border: 1px solid var(--border); }
+    .slot img { width: 100%; height: 100%; object-fit: cover; }
+    .slot.now { border-color: var(--amber); box-shadow: 0 0 9px rgba(245, 158, 11, 0.7); }
+    .slot.out { opacity: 0.28; filter: grayscale(1); }
+    .slot.filled { animation: slotIn .5s ease-out; }
+
+    .roll-card.champion { animation: champion .7s cubic-bezier(.2, 1.5, .4, 1) both; }
+    .confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 60; }
+    .confetti i { position: absolute; top: -20px; width: 9px; height: 15px; animation: fall 2.4s linear forwards; }
+
+    @keyframes enterLeft { from { opacity: 0; transform: translateX(-90px) rotate(-5deg) scale(.85); } }
+    @keyframes enterRight { from { opacity: 0; transform: translateX(90px) rotate(5deg) scale(.85); } }
+    @keyframes duelWin { 40% { transform: scale(1.12); box-shadow: 0 0 45px rgba(245, 158, 11, 0.8); } to { transform: scale(1.06); box-shadow: 0 0 30px rgba(245, 158, 11, 0.55); } }
+    @keyframes duelLose { 25% { transform: translateX(-8px); } 40% { transform: translateX(8px); } to { opacity: 0; transform: translateY(120px) rotate(12deg) scale(.6); filter: grayscale(1); } }
+    @keyframes vsPulse { 50% { transform: scale(1.25) rotate(-6deg); } }
+    @keyframes slotIn { from { transform: scale(2.2); } }
+    @keyframes champion { from { opacity: 0; transform: scale(.4) rotate(-6deg); } }
+    @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+    @media (prefers-reduced-motion: reduce) { .duel-pick, .vs, .slot, .roll-card.champion { animation: none !important; } .confetti { display: none; } }
 
     .toast {
       position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 80;
@@ -227,7 +298,10 @@
         <h1 id="title">Seans</h1>
         <div class="subtitle" id="subtitle"></div>
       </div>
-      <div class="people" id="people"></div>
+      <div>
+        <div class="people" id="people"></div>
+        <a class="how-link" href="#how">Jak to działa? ↓</a>
+      </div>
     </header>
 
     <div class="layout">
@@ -265,92 +339,113 @@
           <div class="note" id="finish-note">Dla seriali to długość odcinka.</div>
         </div>
 
-        <div class="panel">
-          <h2>Gatunki <span class="hint">klik: ✅ chcę → ⛔ nie → wyczyść</span></h2>
-          <div class="chips" id="genre-chips"></div>
-          <div class="order" id="genre-order"></div>
-          <div class="row" id="require-row" hidden>
-            <label class="check"><input type="checkbox" id="require-want" checked /> tytuł musi mieć choć jeden ✅ gatunek</label>
-          </div>
-        </div>
-
-        <div class="panel">
-          <h2>Oceny na Filmwebie</h2>
-          <div class="row">
-            <label class="field">ocena od
-              <select id="rate-min">
-                <option value="">dowolna</option>
-                <option value="5">5,0</option><option value="6">6,0</option><option value="6.5">6,5</option>
-                <option value="7">7,0</option><option value="7.5">7,5</option><option value="8">8,0</option>
-              </select>
-            </label>
-          </div>
-          <div class="row">
-            <label class="field">liczba ocen od
-              <select id="votes-min">
-                <option value="">dowolna</option><option value="500">500</option><option value="1000">1 tys.</option>
-                <option value="5000">5 tys.</option><option value="10000">10 tys.</option>
-                <option value="50000">50 tys.</option><option value="100000">100 tys.</option>
-              </select>
-            </label>
-            <label class="field">do (nisza)
-              <select id="votes-max">
-                <option value="">dowolna</option><option value="1000">1 tys.</option><option value="5000">5 tys.</option>
-                <option value="10000">10 tys.</option><option value="50000">50 tys.</option><option value="100000">100 tys.</option>
-              </select>
-            </label>
-          </div>
-        </div>
-
-        <div class="panel">
-          <h2>Rok premiery</h2>
-          <div class="row">
-            <label class="field">od<input type="number" id="year-min" min="1880" max="2100" placeholder="—" /></label>
-            <label class="field">do<input type="number" id="year-max" min="1880" max="2100" placeholder="—" /></label>
-          </div>
-        </div>
-
-        <div class="panel" id="coverage-panel">
-          <h2>Kto to chce</h2>
-          <label class="field">na liście u co najmniej
-            <select id="coverage-min"></select>
-          </label>
-        </div>
-
-        <div class="panel" id="country-panel">
-          <h2>Kraje <span class="hint">klik: wyklucz</span></h2>
-          <div class="chips" id="country-chips"></div>
-          <div class="row"><button type="button" class="btn" id="country-more" hidden></button></div>
-        </div>
-
-        <div class="panel">
-          <h2>Obejrzane przez ekipę</h2>
-          <label class="check"><input type="checkbox" id="show-rec" /> pokaż jako polecane, jeśli ktoś dał ≥</label>
-          <div class="row"><label class="field"><input type="number" id="rec-rate" min="1" max="10" value="8" /></label></div>
-          <div class="note">Domyślnie ukrywamy wszystko, co ktoś z ekipy już widział.</div>
-        </div>
-
-        <div class="panel" id="risk-panel" hidden>
-          <h2>Ryzyko kłótni</h2>
-          <label class="check"><input type="checkbox" id="hide-risky" /> ukryj tytuły z ostrzeżeniem 🔥</label>
-          <div class="note">🔥 pojawia się, gdy ktoś z ekipy (nie tylko ten, kto dodał tytuł) ma w jego gatunku średnią ≤ 5,0 albo o 1,5 niższą od swojej ogólnej. Liczone z jego własnych ocen, min. 5 w gatunku.</div>
-        </div>
-
         <button type="button" class="btn wide" id="reset">Wyczyść filtry</button>
         <div class="note" id="meta-note"></div>
       </aside>
 
       <section class="results">
+        <details class="settings" id="settings" open>
+          <summary>⚙️ Więcej filtrów <span class="active-count" id="active-count"></span></summary>
+          <div class="settings-grid">
+            <div class="panel wide-panel">
+              <h2>Gatunki <span class="hint">klik: ✅ chcę → ⛔ nie → wyczyść</span>
+                <button type="button" class="lupa" data-search="genre-search" title="Szukaj gatunku" aria-label="Szukaj gatunku">🔍</button></h2>
+              <input type="search" class="search" id="genre-search" placeholder="szukaj gatunku…" hidden />
+              <div class="chips" id="genre-chips"></div>
+              <div class="order" id="genre-order"></div>
+              <div class="row" id="require-row" hidden>
+                <label class="check"><input type="checkbox" id="require-want" checked /> tytuł musi mieć choć jeden ✅ gatunek</label>
+              </div>
+            </div>
+
+            <div class="panel" id="who-panel">
+              <h2>Kto ogląda i chce <button type="button" class="btn" id="who-all">wszyscy</button></h2>
+              <div id="who-list"></div>
+              <div class="row">
+                <label class="field" id="coverage-field">na liście u co najmniej
+                  <select id="coverage-min"></select>
+                </label>
+              </div>
+              <div class="note">Lista, dopasowanie, ryzyko i prognozy liczą się tylko dla zaznaczonych.</div>
+            </div>
+
+            <div class="panel">
+              <h2>Oceny i rok premiery</h2>
+              <div class="row">
+                <label class="field">ocena od
+                  <select id="rate-min">
+                    <option value="">dowolna</option>
+                    <option value="5">5,0</option><option value="6">6,0</option><option value="6.5">6,5</option>
+                    <option value="7">7,0</option><option value="7.5">7,5</option><option value="8">8,0</option>
+                  </select>
+                </label>
+              </div>
+              <div class="row">
+                <label class="field">liczba ocen od
+                  <select id="votes-min">
+                    <option value="">dowolna</option><option value="500">500</option><option value="1000">1 tys.</option>
+                    <option value="5000">5 tys.</option><option value="10000">10 tys.</option>
+                    <option value="50000">50 tys.</option><option value="100000">100 tys.</option>
+                  </select>
+                </label>
+                <label class="field">do (nisza)
+                  <select id="votes-max">
+                    <option value="">dowolna</option><option value="1000">1 tys.</option><option value="5000">5 tys.</option>
+                    <option value="10000">10 tys.</option><option value="50000">50 tys.</option><option value="100000">100 tys.</option>
+                  </select>
+                </label>
+              </div>
+              <div class="row">
+                <label class="field">rok od<input type="number" id="year-min" min="1880" max="2100" placeholder="—" /></label>
+                <label class="field">rok do<input type="number" id="year-max" min="1880" max="2100" placeholder="—" /></label>
+              </div>
+            </div>
+
+            <div class="panel wide-panel" id="country-panel">
+              <h2>Kraje <span class="hint">klik: ✅ tylko te → ⛔ wyklucz → wyczyść</span>
+                <button type="button" class="lupa" data-search="country-search" title="Szukaj kraju" aria-label="Szukaj kraju">🔍</button></h2>
+              <input type="search" class="search" id="country-search" placeholder="szukaj kraju…" hidden />
+              <div class="chips" id="country-chips"></div>
+              <div class="row"><button type="button" class="btn" id="country-more" hidden></button></div>
+            </div>
+
+            <div class="panel">
+              <h2>Obejrzane przez oglądających</h2>
+              <label class="check"><input type="checkbox" id="show-rec" /> pokaż jako polecane, jeśli ktoś dał ≥</label>
+              <div class="row"><label class="field"><input type="number" id="rec-rate" min="1" max="10" value="8" /></label></div>
+              <div class="note">Domyślnie ukrywamy wszystko, co ktoś z oglądających już widział.</div>
+            </div>
+
+            <div class="panel" id="risk-panel" hidden>
+              <h2>Ryzyko kłótni</h2>
+              <label class="check"><input type="checkbox" id="hide-risky" /> ukryj tytuły z ostrzeżeniem 🔥</label>
+              <div class="note">🔥 = ktoś z oglądających zwykle nisko ocenia ten gatunek. <a href="#how">Szczegóły</a></div>
+            </div>
+          </div>
+        </details>
         <div class="toolbar">
           <div class="count" id="count"></div>
           <div class="tools">
             <select id="sort" aria-label="Sortowanie">
-              <option value="match">Sortuj: dopasowanie</option>
-              <option value="calm">Sortuj: najmniej ryzyka</option>
-              <option value="rate">Sortuj: ocena</option>
-              <option value="short">Sortuj: najkrótsze</option>
-              <option value="new">Sortuj: najnowsze</option>
-              <option value="random">Sortuj: losowo</option>
+              <optgroup label="Dla ekipy">
+                <option value="match">Sortuj: dopasowanie</option>
+                <option value="forecast">Sortuj: najwyższa prognoza ocen</option>
+                <option value="wanted">Sortuj: najwięcej chętnych</option>
+                <option value="waiting">Sortuj: najdłużej czeka</option>
+                <option value="calm">Sortuj: najmniej ryzyka kłótni</option>
+                <option value="risky">Sortuj: najwięcej ryzyka kłótni</option>
+              </optgroup>
+              <optgroup label="O tytule">
+                <option value="rate">Sortuj: najwyżej oceniane</option>
+                <option value="popular">Sortuj: najpopularniejsze</option>
+                <option value="niche">Sortuj: najbardziej niszowe</option>
+                <option value="short">Sortuj: najkrótsze</option>
+                <option value="long">Sortuj: najdłuższe</option>
+                <option value="new">Sortuj: najnowsze</option>
+                <option value="old">Sortuj: najstarsze</option>
+                <option value="alpha">Sortuj: alfabetycznie</option>
+                <option value="random">Sortuj: losowo</option>
+              </optgroup>
             </select>
             <button type="button" class="btn" id="restore" hidden></button>
           </div>
@@ -367,13 +462,51 @@
         <div class="more"><button type="button" class="btn" id="more" hidden></button></div>
       </section>
     </div>
+
+    <section class="how" id="how">
+      <h2>Jak to działa?</h2>
+      <div class="how-grid">
+        <article>
+          <h3>Dopasowanie (0–100 punktów)</h3>
+          <ul>
+            <li>40 pkt: ilu z oglądających ma tytuł na swojej liście,</li>
+            <li>10 pkt: jak wysoki dali mu priorytet,</li>
+            <li>30 pkt: wybrane gatunki (pierwszy na liście waży najwięcej),</li>
+            <li>20 pkt: ocena społeczności Filmwebu.</li>
+          </ul>
+        </article>
+        <article>
+          <h3>🔮 Prognoza ocen</h3>
+          Dla każdej osoby średnia z jej ocen w gatunkach tego tytułu (liczą się gatunki z co najmniej 3 ocenami, a ten z większą liczbą ocen waży więcej). Gdy takich nie ma, bierzemy jej ogólną średnią. Reżyser, aktorzy i ocena społeczności nie mają na to wpływu, więc to wskazówka, a nie obietnica. „Zgodność” jest tym wyższa, im bliższe są prognozy poszczególnych osób.
+        </article>
+        <article>
+          <h3>🔥 Ryzyko kłótni</h3>
+          Ostrzeżenie pojawia się, gdy ktoś z oglądających (nie tylko ten, kto dodał tytuł) ma w jego gatunku co najmniej 5 ocen ze średnią 5,0 lub niższą albo o co najmniej 1,5 niższą od swojej ogólnej. „Najmniej ryzyka” stawia na początku tytuły bez ostrzeżeń. Ryzyko rośnie, gdy ostrzeżenie dotyczy więcej osób i gdy ich średnie są niższe.
+        </article>
+        <article>
+          <h3>🎲 Losuj i 🎡 koło fortuny</h3>
+          Losują tylko spośród tytułów, które przechodzą filtry. Lepiej dopasowany ma większą szansę, najwyżej 4 razy większą od najsłabszego. Na koło trafia do 12 tytułów, a wielkość pola odpowiada szansie na wygraną (procent przy nazwie).
+        </article>
+        <article>
+          <h3>⚔️ Turniej</h3>
+          8 tytułów (przy krótszej liście 4 lub 2), dobranych tak jak na koło, gra w losowych parach. Klikacie ten, który wolicie, aż zostanie jeden.
+        </article>
+        <article>
+          <h3>Filtry i dane</h3>
+          Gdy filtr jest włączony, a tytuł nie ma potrzebnej informacji (czasu, oceny, kraju), zostaje ukryty. Tytuły widziane przez kogoś z oglądających też są ukryte, chyba że włączycie polecane. Dane pochodzą z chwili wygenerowania pliku.
+        </article>
+      </div>
+    </section>
   </div>
 
   <div class="overlay" id="overlay" hidden role="dialog" aria-modal="true" aria-label="Wybór tytułu">
     <div class="roll-card" id="roll-card" hidden></div>
     <div class="wheel-card" id="wheel-card" hidden>
       <div class="eyebrow">Koło fortuny</div>
-      <div class="wheel-wrap"><canvas id="wheel-canvas" width="520" height="520"></canvas></div>
+      <div class="wheel-body">
+        <div class="wheel-wrap"><canvas id="wheel-canvas" width="520" height="520"></canvas></div>
+        <ol class="wheel-list" id="wheel-list"></ol>
+      </div>
       <div class="duel-hint">Im lepiej dopasowany tytuł, tym większe ma pole.</div>
       <div class="roll-actions">
         <button type="button" class="btn primary" id="wheel-spin">🎡 Zakręć</button>
@@ -453,9 +586,15 @@
         return avg <= 5.0 || (overall != null && avg <= overall - 1.5) ? avg : null;
       }
 
+      // Everything below is about the people who are watching tonight ("who").
+      let who = people.slice();
+      let poolKey = null;
+      let candidates = [];
+      const randomKeys = new Map();   // stable "random" order, kept while people are toggled
+
       function riskOf(c) {
         const list = [];
-        for (const user of people) {
+        for (const user of who) {
           let worst = null;
           for (const genre of c.genres) {
             const avg = warnMean(user, genre);
@@ -469,7 +608,7 @@
       // Predicted rating per person: the average of their genre averages, weighted by how many titles back it.
       function forecast(c) {
         const out = [];
-        for (const user of people) {
+        for (const user of who) {
           const profile = taste[user];
           if (!profile || profile.overall == null) continue;
           const known = c.genres.map((g) => (profile.genres || {})[g]).filter((entry) => entry && entry[1] >= 3);
@@ -480,23 +619,43 @@
         return out;
       }
 
-      const candidates = (data.candidates || []).map((c) => {
-        const item = {
-          ...c,
-          key: `${c.type}:${c.id}`,
-          genres: c.genres || [],
-          countries: c.countries || [],
-          directors: c.directors || [],
-          actors: c.actors || [],
-          wanted_by: c.wanted_by || [],
-          seen_by: c.seen_by || [],
-          rnd: Math.random(),
-        };
-        item.since = item.wanted_by.map((w) => w.since).filter(Boolean).sort()[0] || null;
-        item.risk = riskOf(item);
-        item.riskScore = item.risk.reduce((sum, w) => sum + Math.max(0.5, 6 - w.mean), 0);
-        return item;
-      });
+      function buildPool() {
+        const pool = [];
+        for (const c of data.candidates || []) {
+          const wanted = (c.wanted_by || []).filter((w) => who.includes(w.user));
+          if (people.length && !wanted.length) continue;
+          const key = `${c.type}:${c.id}`;
+          if (!randomKeys.has(key)) randomKeys.set(key, Math.random());
+          const item = {
+            ...c,
+            key,
+            genres: c.genres || [],
+            countries: c.countries || [],
+            directors: c.directors || [],
+            actors: c.actors || [],
+            wanted_by: wanted,
+            seen_by: (c.seen_by || []).filter((v) => who.includes(v.user)),
+            rnd: randomKeys.get(key),
+          };
+          item.since = item.wanted_by.map((w) => w.since).filter(Boolean).sort()[0] || null;
+          item.risk = riskOf(item);
+          item.riskScore = item.risk.reduce((sum, w) => sum + Math.max(0.5, 6 - w.mean), 0);
+          const predicted = forecast(item).map((r) => r.predicted);
+          item.predicted = predicted.length ? mean(predicted) : null;
+          pool.push(item);
+        }
+        return pool;
+      }
+
+      function syncPool(s) {
+        const chosen = s.who ? people.filter((p) => s.who.includes(p)) : [];
+        const selected = chosen.length ? chosen : people.slice();
+        const key = selected.join("\n");
+        if (key === poolKey) return;
+        poolKey = key;
+        who = selected;
+        candidates = buildPool();
+      }
 
       /* ------------------------------------------------------------- state */
 
@@ -510,7 +669,8 @@
         rateMin: null, votesMin: null, votesMax: null,
         yearMin: null, yearMax: null,
         coverageMin: 1,
-        bannedCountries: [],
+        who: null,             // null = everybody
+        countries: {},         // name -> "want" | "ban"
         showRecommended: false, recommendRate: 8,
         hideRisky: false,
         blind: false,
@@ -532,7 +692,7 @@
       function passes(c, s) {
         if (s.dismissed.includes(c.key)) return false;
         if (s.type !== "all" && c.type !== s.type) return false;
-        if (c.wanted_by.length < s.coverageMin) return false;
+        if (c.wanted_by.length < Math.min(s.coverageMin, who.length || 1)) return false;
         if (c.seen_by.length) {
           if (!s.showRecommended) return false;
           if (!c.seen_by.some((v) => v.rate != null && v.rate >= s.recommendRate)) return false;
@@ -544,7 +704,9 @@
         if (!inRange(c.community_votes, s.votesMin, s.votesMax)) return false;
         for (const genre of c.genres) if (s.genres[genre] === "ban") return false;
         if (s.requireWant && s.wantOrder.length && !c.genres.some((g) => s.wantOrder.includes(g))) return false;
-        if (c.countries.some((country) => s.bannedCountries.includes(country))) return false;
+        if (c.countries.some((country) => s.countries[country] === "ban")) return false;
+        const onlyCountries = Object.values(s.countries).includes("want");
+        if (onlyCountries && !c.countries.some((country) => s.countries[country] === "want")) return false;
         return true;
       }
 
@@ -563,7 +725,7 @@
 
       // 0-100: how many people want it (40) + their priority (10) + genre fit (30) + community rating (20).
       function matchScore(c, s) {
-        const total = people.length || 1;
+        const total = who.length || 1;
         const priorities = c.wanted_by.map((w) => w.priority).filter((p) => p != null);
         const priority = priorities.length ? mean(priorities) / MAX_PRIORITY : 0;
         const rate = c.community_rate != null ? c.community_rate / 10 : 0;
@@ -578,15 +740,26 @@
       };
 
       function visible(s) {
+        syncPool(s);
         const rows = candidates.filter((c) => passes(c, s)).map((c) => ({ c, score: matchScore(c, s) }));
         // In blind mode an alphabetical tie-break would leak the title, so shuffle instead.
         const tie = (x, y) => (s.blind ? x.c.rnd - y.c.rnd : x.c.title.localeCompare(y.c.title, "pl"));
+        const by = (field, dir) => (x, y) => nullsLast(x.c[field], y.c[field], dir) || tie(x, y);
         const sorters = {
           match: (x, y) => y.score - x.score || tie(x, y),
+          forecast: by("predicted", -1),
+          wanted: (x, y) => y.c.wanted_by.length - x.c.wanted_by.length || y.score - x.score || tie(x, y),
+          waiting: (x, y) => String(x.c.since || "9999").localeCompare(String(y.c.since || "9999")) || tie(x, y),
           calm: (x, y) => x.c.riskScore - y.c.riskScore || y.score - x.score || tie(x, y),
-          rate: (x, y) => nullsLast(x.c.community_rate, y.c.community_rate, -1) || tie(x, y),
-          short: (x, y) => nullsLast(x.c.duration, y.c.duration, 1) || tie(x, y),
-          new: (x, y) => nullsLast(x.c.year, y.c.year, -1) || tie(x, y),
+          risky: (x, y) => y.c.riskScore - x.c.riskScore || y.score - x.score || tie(x, y),
+          rate: by("community_rate", -1),
+          popular: by("community_votes", -1),
+          niche: by("community_votes", 1),
+          short: by("duration", 1),
+          long: by("duration", -1),
+          new: by("year", -1),
+          old: by("year", 1),
+          alpha: tie,
           random: (x, y) => x.c.rnd - y.c.rnd,
         };
         rows.sort(sorters[s.sort] || sorters.match);
@@ -698,6 +871,7 @@
               <div class="sub">${esc(subLine(c))}</div>
               <div class="tags">${genreTags(c, 3)}</div>
               ${ratingLine(c)}
+              ${state.sort === "forecast" && c.predicted != null ? `<span class="sub">🔮 prognoza ${fmtRate(c.predicted)}</span>` : ""}
               ${badges}
               ${warnHtml(c, 2)}
               <div class="who">${whoDots(c)}</div>
@@ -705,25 +879,42 @@
           </article>`;
       }
 
+      const norm = (text) => String(text).toLocaleLowerCase("pl").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l");
+
+      // Names with their title counts among the watched-by-"who" pool; chosen names never disappear.
+      function vocabulary(field, chosen) {
+        const counts = new Map(Object.keys(chosen).map((name) => [name, 0]));
+        for (const c of candidates) for (const name of new Set(c[field])) counts.set(name, (counts.get(name) || 0) + 1);
+        return [...counts].map(([name, count]) => ({ name, count }))
+          .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "pl"));
+      }
+
       function renderPeople() {
-        $("title").textContent = people.length ? `Seans: ${people.join(" × ")}` : "Seans";
-        document.title = `Seans — ${people.join(" × ")}`;
+        $("title").textContent = people.length ? `Seans: ${who.join(" × ")}` : "Seans";
+        document.title = `Seans — ${who.join(" × ")}`;
         const counts = meta.watchlist_counts || {};
         $("people").innerHTML = people.map((user) =>
-          `<span class="person"><span class="dot" style="background:${userColor(user)}"></span>${esc(user)}` +
+          `<span class="person${who.includes(user) ? "" : " off"}"><span class="dot" style="background:${userColor(user)}"></span>${esc(user)}` +
           `${counts[user] != null ? ` · ${counts[user]} na liście` : ""}</span>`
         ).join("");
         const generated = String(meta.generated_at || "").slice(0, 10);
-        $("subtitle").textContent = `${candidates.length} tytułów z watchlist ekipy${generated ? ` · stan na ${generated}` : ""}`;
+        $("subtitle").textContent = `${candidates.length} tytułów z watchlist oglądających${generated ? ` · stan na ${generated}` : ""}`;
 
-        const select = $("coverage-min");
-        select.innerHTML = people.map((_, i) => {
+        $("who-panel").hidden = people.length < 2;
+        $("who-list").innerHTML = people.map((user) => `
+          <div class="who-row">
+            <label class="check"><input type="checkbox" data-who="${esc(user)}" ${who.includes(user) ? "checked" : ""} />
+              <span class="dot" style="background:${userColor(user)}"></span>${esc(user)}</label>
+            <button type="button" class="btn" data-only="${esc(user)}" title="Wybieram tylko tę osobę">tylko</button>
+          </div>`).join("");
+        $("coverage-field").hidden = who.length < 2;
+        $("coverage-min").innerHTML = who.map((_, i) => {
           const n = i + 1;
-          const everyone = n === people.length && people.length > 1 ? " (wszyscy)" : "";
+          const everyone = n === who.length && who.length > 1 ? " (wszyscy)" : "";
           return `<option value="${n}">${n} ${n === 1 ? "osoby" : "osób"}${everyone}</option>`;
         }).join("");
-        $("coverage-panel").hidden = people.length < 2;
-        $("risk-panel").hidden = !candidates.some((c) => c.risk.length);
+        $("coverage-min").value = String(Math.min(state.coverageMin, who.length || 1));
+        $("risk-panel").hidden = !state.hideRisky && !candidates.some((c) => c.risk.length);
 
         const gaps = candidates.filter((c) => c.duration == null || c.community_rate == null).length;
         $("meta-note").textContent = gaps
@@ -736,10 +927,11 @@
       }
 
       function renderGenres() {
-        const vocabulary = data.genres || [];
-        $("genre-chips").innerHTML = vocabulary.map((g) =>
+        const query = norm($("genre-search").value);
+        const shown = vocabulary("genres", state.genres).filter((g) => norm(g.name).includes(query));
+        $("genre-chips").innerHTML = shown.map((g) =>
           `<button type="button" class="chip ${state.genres[g.name] || ""}" data-genre="${esc(g.name)}">${esc(g.name)} <span class="n">${g.count}</span></button>`
-        ).join("") || '<span class="note">Brak danych o gatunkach.</span>';
+        ).join("") || `<span class="note">${query ? "Nie ma takiego gatunku." : "Brak danych o gatunkach."}</span>`;
 
         const order = state.wantOrder;
         $("genre-order").innerHTML = order.length
@@ -754,14 +946,26 @@
       }
 
       function renderCountries() {
-        const vocabulary = data.countries || [];
-        const shown = state.showAllCountries ? vocabulary : vocabulary.slice(0, COUNTRY_PREVIEW);
+        const query = norm($("country-search").value);
+        const all = vocabulary("countries", state.countries);
+        const shown = query
+          ? all.filter((c) => norm(c.name).includes(query))
+          : all.filter((c, i) => state.showAllCountries || i < COUNTRY_PREVIEW || state.countries[c.name]);
         $("country-chips").innerHTML = shown.map((c) =>
-          `<button type="button" class="chip ${state.bannedCountries.includes(c.name) ? "ban" : ""}" data-country="${esc(c.name)}">${esc(c.name)} <span class="n">${c.count}</span></button>`
-        ).join("") || '<span class="note">Brak danych o krajach.</span>';
+          `<button type="button" class="chip ${state.countries[c.name] || ""}" data-country="${esc(c.name)}">${esc(c.name)} <span class="n">${c.count}</span></button>`
+        ).join("") || `<span class="note">${query ? "Nie ma takiego kraju." : "Brak danych o krajach."}</span>`;
         const more = $("country-more");
-        more.hidden = vocabulary.length <= COUNTRY_PREVIEW;
-        more.textContent = state.showAllCountries ? "pokaż mniej" : `pokaż wszystkie (${vocabulary.length})`;
+        more.hidden = !!query || all.length <= COUNTRY_PREVIEW;
+        more.textContent = state.showAllCountries ? "pokaż mniej" : `pokaż wszystkie (${all.length})`;
+      }
+
+      // How many settings in the collapsible block are in use, so a closed block hides nothing silently.
+      function activeSettings() {
+        return [
+          Object.keys(state.genres).length, Object.keys(state.countries).length, state.who, state.coverageMin > 1,
+          state.rateMin != null, state.votesMin != null || state.votesMax != null,
+          state.yearMin != null || state.yearMax != null, state.showRecommended, state.hideRisky,
+        ].filter(Boolean).length;
       }
 
       function renderResults() {
@@ -793,7 +997,7 @@
         set("dur-min", state.durMin); set("dur-max", state.durMax);
         set("year-min", state.yearMin); set("year-max", state.yearMax);
         set("rate-min", state.rateMin); set("votes-min", state.votesMin); set("votes-max", state.votesMax);
-        set("coverage-min", state.coverageMin); set("sort", state.sort); set("rec-rate", state.recommendRate);
+        set("sort", state.sort); set("rec-rate", state.recommendRate);
         set("finish-by", state.finishBy);
         $("finish-note").textContent = state.finishNote || "Dla seriali to długość odcinka.";
         $("show-rec").checked = state.showRecommended;
@@ -807,7 +1011,11 @@
       }
 
       function render() {
+        syncPool(state);
+        renderPeople();
         syncControls();
+        const active = activeSettings();
+        $("active-count").textContent = active ? `aktywne: ${active}` : "";
         renderGenres();
         renderCountries();
         renderResults();
@@ -887,7 +1095,9 @@
               <button type="button" class="btn" id="roll-close">Zamknij</button>
             </div>
           </div>`;
+        $("roll-card").classList.toggle("champion", !!opts.champion);
         showView("roll");
+        if (opts.champion) confetti();
         const focus = $("roll-again") || $("roll-close");
         if (focus) focus.focus();
       }
@@ -928,11 +1138,23 @@
           }
           return slice;
         });
-        wheel = { slices, angle: 0, spinning: false, cancelled: false };
+        wheel = { slices, angle: 0, spinning: false, cancelled: false, winner: null };
+        renderWheelList();
         showView("wheel");
         drawWheel();
         if (!(options && options.spin === false)) spinWheel();
         return wheel;
+      }
+
+      // The full titles live next to the wheel: slices are too narrow to carry them readably.
+      function renderWheelList() {
+        const winner = wheel.winner;
+        $("wheel-list").innerHTML = wheel.slices.map((slice, i) => `
+          <li class="${winner === slice ? "win" : ""}">
+            <span class="num" style="background:${slice.color}">${i + 1}</span>
+            <span class="name" title="${state.blind ? "" : esc(slice.c.title)}">${state.blind ? "??? tajemniczy " + kindLabel(slice.c) : esc(slice.c.title)}</span>
+            <span class="chance">${Math.round(((slice.to - slice.from) / TAU) * 100)}%</span>
+          </li>`).join("");
       }
 
       function sliceAt(theta) {
@@ -952,7 +1174,7 @@
         ctx.save();
         ctx.translate(S / 2, S / 2);
         ctx.rotate(wheel.angle);
-        wheel.slices.forEach((slice) => {
+        wheel.slices.forEach((slice, index) => {
           const a0 = slice.from - Math.PI / 2, a1 = slice.to - Math.PI / 2, mid = (a0 + a1) / 2;
           ctx.beginPath();
           ctx.moveTo(0, 0);
@@ -966,7 +1188,7 @@
             ctx.clip();
             ctx.rotate(mid + Math.PI / 2);        // poster upright, top edge pointing outward
             const w = Math.max(70, 2 * R * 0.62 * Math.sin((a1 - a0) / 2) * 1.15), h = w * 1.5;
-            ctx.globalAlpha = 0.92;
+            ctx.globalAlpha = 0.3;        // dimmed, so the labels stay readable
             ctx.drawImage(slice.img, -w / 2, -R * 0.62 - h / 2, w, h);
             ctx.restore();
           }
@@ -974,22 +1196,31 @@
           ctx.strokeStyle = "#09090b";
           ctx.stroke();
 
-          // label along the radius, near the rim
+          // label along the radius: a number at the rim, then as much of the title as fits
           ctx.save();
           ctx.rotate(mid);
           ctx.textAlign = "right";
           ctx.textBaseline = "middle";
-          ctx.font = "600 13px sans-serif";
+          ctx.font = "700 15px sans-serif";
           const full = state.blind ? "???" : slice.c.title;
           let label = full;
-          const maxWidth = R * 0.55;
+          const maxWidth = R * 0.6;
           while (label.length > 3 && ctx.measureText(label).width > maxWidth) label = label.slice(0, -2);
           if (label !== full) label += "…";
-          ctx.lineWidth = 4;
-          ctx.strokeStyle = "rgba(0,0,0,0.75)";
-          ctx.strokeText(label, R - 12, 0);
+          ctx.lineJoin = "round";
+          ctx.lineWidth = 5;
+          ctx.strokeStyle = "#000";
+          ctx.strokeText(label, R - 36, 0);
           ctx.fillStyle = "#fff";
-          ctx.fillText(label, R - 12, 0);
+          ctx.fillText(label, R - 36, 0);
+          ctx.beginPath();
+          ctx.arc(R - 18, 0, 11, 0, TAU);
+          ctx.fillStyle = "#fff";
+          ctx.fill();
+          ctx.fillStyle = "#09090b";
+          ctx.textAlign = "center";
+          ctx.font = "800 12px sans-serif";
+          ctx.fillText(String(index + 1), R - 18, 1);
           ctx.restore();
         });
         ctx.restore();
@@ -1018,7 +1249,9 @@
       function landOn(theta) {
         wheel.angle = mod(-theta, TAU);
         drawWheel();
-        return sliceAt(theta).c;
+        wheel.winner = sliceAt(theta);
+        renderWheelList();
+        return wheel.winner.c;
       }
 
       function spinWheel(options) {
@@ -1032,12 +1265,14 @@
           const winner = landOn(theta);
           setTimeout(() => {
             if (!current.cancelled && view === "wheel") showRoll(winner, { mode: "wheel", eyebrow: "Koło wybrało" });
-          }, instant ? 0 : 650);
+          }, instant ? 0 : 1200);
         };
         const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         if (reduced || instant) { current.spinning = true; finish(); return; }
 
         current.spinning = true;
+        current.winner = null;
+        renderWheelList();
         const start = mod(current.angle, TAU);
         const target = start + 5 * TAU + mod(-theta - start, TAU);
         const duration = 4800, t0 = performance.now();
@@ -1056,12 +1291,27 @@
 
       const roundName = (size) => ({ 2: "Finał", 4: "Półfinał", 8: "Ćwierćfinał" }[size] || `Runda (${size})`);
 
+      // cup.rounds[r] holds the titles of one round; winners fill the next one as you click.
       function startTournament() {
         const rows = visible(state);
         const size = rows.length >= 8 ? 8 : rows.length >= 4 ? 4 : rows.length >= 2 ? 2 : 0;
         if (!size) { toast("Do turnieju potrzeba co najmniej 2 pasujących tytułów."); return; }
-        cup = { round: shuffle(sampleWeighted(rows, size).map((item) => item.c)), next: [], i: 0 };
+        const rounds = [shuffle(sampleWeighted(rows, size).map((item) => item.c))];
+        for (let n = size / 2; n >= 1; n /= 2) rounds.push(Array(n).fill(null));
+        cup = { rounds, r: 0, i: 0, busy: false };
         renderDuel();
+      }
+
+      function bracketHtml(justFilled) {
+        return cup.rounds.map((round, r) => `<div class="bracket-round">${round.map((c, i) => {
+          if (!c) return `<div class="slot">${r === cup.rounds.length - 1 ? "🏆" : "?"}</div>`;
+          const now = r === cup.r && Math.floor(i / 2) === cup.i;
+          const next = cup.rounds[r + 1];
+          const winner = next ? next[Math.floor(i / 2)] : null;
+          const classes = ["slot", now ? "now" : "", winner && winner !== c ? "out" : "", justFilled === c && r === cup.r + 1 ? "filled" : ""];
+          return `<div class="${classes.join(" ")}" title="${state.blind ? "" : esc(c.title)}">${state.blind ? "❓"
+            : `<img src="${esc(c.poster_url || FALLBACK_POSTER)}" alt="" onerror="this.onerror=null;this.src='${FALLBACK_POSTER}';" />`}</div>`;
+        }).join("")}</div>`).join("");
       }
 
       function duelSide(c, index) {
@@ -1083,42 +1333,64 @@
       }
 
       function renderDuel() {
-        const a = cup.round[cup.i * 2], b = cup.round[cup.i * 2 + 1];
+        const round = cup.rounds[cup.r];
+        const a = round[cup.i * 2], b = round[cup.i * 2 + 1];
         $("duel-card").innerHTML = `
-          <div class="eyebrow">⚔️ ${roundName(cup.round.length)} · pojedynek ${cup.i + 1}/${cup.round.length / 2}</div>
+          <div class="eyebrow">⚔️ ${roundName(round.length)} · pojedynek ${cup.i + 1}/${round.length / 2}</div>
+          <div class="bracket" id="bracket">${bracketHtml()}</div>
           <div class="duel">${duelSide(a, 0)}<div class="vs">VS</div>${duelSide(b, 1)}</div>
           <div class="duel-hint">Kliknijcie to, co wolicie oglądać dziś.</div>
           <div class="roll-actions"><button type="button" class="btn" id="duel-close">Przerwij</button></div>`;
         showView("duel");
       }
 
-      function pickDuel(index) {
-        if (!cup) return;
-        const winner = cup.round[cup.i * 2 + index];
-        cup.next.push(winner);
+      function advanceCup(winner) {
+        cup.busy = false;
         cup.i += 1;
-        if (cup.i * 2 < cup.round.length) { renderDuel(); return; }
-        if (cup.next.length === 1) {
-          cup = null;
-          showRoll(winner, { mode: "tournament", eyebrow: "Zwycięzca turnieju 🏆" });
-          return;
-        }
-        cup = { round: cup.next, next: [], i: 0 };
-        renderDuel();
+        if (cup.i * 2 >= cup.rounds[cup.r].length) { cup.r += 1; cup.i = 0; }
+        if (cup.rounds[cup.r].length > 1) { renderDuel(); return; }
+        cup = null;
+        showRoll(winner, { mode: "tournament", eyebrow: "Zwycięzca turnieju 🏆", champion: true });
+      }
+
+      function pickDuel(index, options) {
+        if (!cup || cup.busy) return;
+        const current = cup;
+        const winner = cup.rounds[cup.r][cup.i * 2 + index];
+        cup.rounds[cup.r + 1][cup.i] = winner;
+        const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (reduced || (options && options.instant)) { advanceCup(winner); return; }
+        cup.busy = true;                 // one click per duel while the winner celebrates
+        document.querySelectorAll("#duel-card .duel-pick").forEach((button) => {
+          button.classList.add(Number(button.dataset.pick) === index ? "win" : "lose");
+        });
+        $("bracket").innerHTML = bracketHtml(winner);
+        setTimeout(() => { if (cup === current && view === "duel") advanceCup(winner); }, 1000);
+      }
+
+      function confetti() {
+        const box = document.createElement("div");
+        box.className = "confetti";
+        box.setAttribute("aria-hidden", "true");
+        box.innerHTML = Array.from({ length: 70 }, (_, i) =>
+          `<i style="left:${(Math.random() * 100).toFixed(1)}%;background:${PALETTE[i % PALETTE.length]};animation-delay:${(Math.random() * 0.7).toFixed(2)}s"></i>`
+        ).join("");
+        document.body.appendChild(box);
+        setTimeout(() => box.remove(), 3400);
       }
 
       /* ------------------------------------------------------------ presets */
 
       function applyPreset(preset) {
-        const vocabulary = (data.genres || []).map((g) => g.name);
+        const names = vocabulary("genres", {}).filter((g) => g.count).map((g) => g.name);
         const wanted = preset.genres
-          .map((name) => vocabulary.find((v) => v.toLocaleLowerCase("pl") === name.toLocaleLowerCase("pl")))
+          .map((name) => names.find((v) => v.toLocaleLowerCase("pl") === name.toLocaleLowerCase("pl")))
           .filter(Boolean);
         if (preset.genres.length && !wanted.length) {
           toast(`Na tych watchlistach nie ma gatunków: ${preset.genres.join(", ")}.`);
           return false;
         }
-        const keep = { dismissed: state.dismissed, blind: state.blind, hideRisky: state.hideRisky };
+        const keep = { dismissed: state.dismissed, blind: state.blind, hideRisky: state.hideRisky, who: state.who };
         state = {
           ...defaultState(), ...keep,
           genres: Object.fromEntries(wanted.map((g) => [g, "want"])),
@@ -1170,7 +1442,7 @@
       $("hide-risky").addEventListener("change", (e) => update({ hideRisky: e.target.checked }));
       $("blind").addEventListener("change", (e) => update({ blind: e.target.checked }));
       $("sort").addEventListener("change", (e) => {
-        if (e.target.value === "random") candidates.forEach((c) => { c.rnd = Math.random(); });
+        if (e.target.value === "random") candidates.forEach((c) => { c.rnd = Math.random(); randomKeys.set(c.key, c.rnd); });
         update({ sort: e.target.value });
       });
 
@@ -1217,11 +1489,38 @@
         const button = e.target.closest("button[data-country]");
         if (!button) return;
         const country = button.dataset.country;
-        const banned = state.bannedCountries.includes(country)
-          ? state.bannedCountries.filter((c) => c !== country)
-          : [...state.bannedCountries, country];
-        update({ bannedCountries: banned });
+        const countries = { ...state.countries };
+        if (!countries[country]) countries[country] = "want";
+        else if (countries[country] === "want") countries[country] = "ban";
+        else delete countries[country];
+        update({ countries });
       });
+
+      const setWho = (list) => {
+        const next = people.filter((p) => list.includes(p));
+        if (!next.length) { toast("Ktoś musi oglądać 🙂"); render(); return; }
+        update({ who: next.length === people.length ? null : next, coverageMin: Math.min(state.coverageMin, next.length) });
+      };
+      $("who-list").addEventListener("change", (e) => {
+        const box = e.target.closest("input[data-who]");
+        if (!box) return;
+        setWho(box.checked ? [...who, box.dataset.who] : who.filter((p) => p !== box.dataset.who));
+      });
+      $("who-list").addEventListener("click", (e) => {
+        const only = e.target.closest("button[data-only]");
+        if (only) setWho([only.dataset.only]);
+      });
+      $("who-all").addEventListener("click", () => setWho(people));
+
+      document.querySelectorAll(".lupa").forEach((button) => button.addEventListener("click", () => {
+        const input = $(button.dataset.search);
+        input.hidden = !input.hidden;
+        button.classList.toggle("active", !input.hidden);
+        if (input.hidden) input.value = ""; else input.focus();
+        render();
+      }));
+      $("genre-search").addEventListener("input", renderGenres);
+      $("country-search").addEventListener("input", renderCountries);
       $("country-more").addEventListener("click", () => update({ showAllCountries: !state.showAllCountries }));
 
       $("grid").addEventListener("click", (e) => {
@@ -1266,12 +1565,13 @@
       });
       document.addEventListener("keydown", (e) => { if (e.key === "Escape") { cup = null; closeOverlay(); } });
 
-      renderPeople();
+      // On a phone the extra filters would push every poster off the screen.
+      if (window.matchMedia && window.matchMedia("(max-width: 900px)").matches) $("settings").open = false;
       render();
 
       // Small surface for automated checks of the page logic (no effect on the page itself).
       window.__seans = {
-        candidates, defaultState, passes, visible, matchScore, genreScore, rollOne, riskOf, forecast, finishPatch,
+        get candidates() { return candidates; }, get who() { return who; }, setWho, defaultState, passes, visible, matchScore, genreScore, rollOne, riskOf, forecast, finishPatch,
         sampleWeighted, applyPreset, presets: PRESETS, openWheel, landOn, spinWheel, startTournament, pickDuel,
         sliceAt: (theta) => sliceAt(theta).c, wheelSlices: () => (wheel ? wheel.slices : null),
         getState: () => state, getView: () => view,

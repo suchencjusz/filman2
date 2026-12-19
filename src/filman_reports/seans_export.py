@@ -1,4 +1,4 @@
-"""Render the ``/seans`` picker as one self-contained HTML file."""
+"""Render the ``/filmweb seans`` picker as one self-contained HTML file."""
 
 from __future__ import annotations
 

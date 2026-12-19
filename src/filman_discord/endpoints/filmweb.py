@@ -15,9 +15,15 @@ from filman_discord.utils import watchlist_pick_logic
 from filman_discord.utils.local_api import fetch_local_mappings as _fetch_local_mappings
 from filman_discord.utils.filmweb_last10_logic import last10, last_n_media
 from filman_discord.utils.filmweb_w2s_logic import MediaType, process_media
+from filman_discord.utils.seans_command import run_seans
 from filman_discord.utils.star_counter import star_emoji_counter
 
 tracker_plugin = lightbulb.Plugin("Filmweb")
+
+# The same option names, values and wording in every /filmweb subcommand.
+TYPE_CHOICES = ["Wszystkie", "Filmy", "Seriale"]
+TYPE_DESCRIPTION = "Filmy, seriale czy wszystko naraz (domyślnie: wszystko)"
+FRIEND_DESCRIPTION = "Znajomy do seansu (opcjonalnie — Ty jesteś dodany automatycznie)"
 
 
 @tracker_plugin.command
@@ -139,15 +145,8 @@ async def tracker_group(_: lightbulb.SlashContext) -> None:
 
 
 @tracker_group.child
-@lightbulb.option(
-    "typ",
-    "film / serial",
-    type=str,
-    required=True,
-    choices=["film", "serial"],
-    default="film",
-)
-@lightbulb.option("user", "Użytkownik", type=hikari.User, required=False)
+@lightbulb.option("typ", TYPE_DESCRIPTION, type=str, required=False, choices=TYPE_CHOICES, default="Wszystkie")
+@lightbulb.option("user", "Użytkownik (domyślnie ty)", type=hikari.User, required=False)
 @lightbulb.command("last10", "ostatnio ocenione filmy/seriale", pass_options=True)
 @lightbulb.implements(lightbulb.SlashSubCommand)
 async def last10_subcommand(
@@ -171,12 +170,15 @@ async def last10_subcommand(
         )
         return await ctx.respond(embed)
 
-    media_type = "film" if typ == "film" else "serial"
+    media_type = {"Filmy": "film", "Seriale": "serial"}.get(typ)  # None = both
     last10_parsed = ""
+    params = {"discord_id": user.id}
+    if media_type:
+        params["media_type"] = media_type
 
     async with ctx.bot.d.client_session.get(
         "http://filman_server:8000/filmweb/watched",
-        params={"discord_id": user.id, "media_type": media_type},
+        params=params,
     ) as resp:
         if not resp.ok:
             await ctx.respond(
@@ -187,10 +189,10 @@ async def last10_subcommand(
 
         media = await resp.json()
 
-        last10_parsed = last10(media, media_type)
+        last10_parsed = last10(media, media_type or "film")
 
     if len(last10_parsed) == 0:
-        typ_empty = "filmów" if media_type == "film" else "seriali"
+        typ_empty = {"film": "filmów", "serial": "seriali"}.get(media_type, "filmów ani seriali")
         embed = hikari.Embed(
             title=f"Nie znaleziono żadnych ocenionych {typ_empty}!",
             colour=0xFF4400,
@@ -203,7 +205,7 @@ async def last10_subcommand(
         await ctx.respond(embed, flags=hikari.MessageFlag.EPHEMERAL)
         return
 
-    typ = "filmy" if media_type == "film" else "seriale"
+    typ = {"film": "filmy", "serial": "seriale"}.get(media_type, "filmy i seriale")
 
     embed = hikari.Embed(
         title=f"Ostatnio ocenione {typ} {user.username}:",
@@ -542,43 +544,36 @@ async def cancel_subcommand(ctx: lightbulb.SlashContext) -> None:
 
 # todo: draw within common friends list
 @tracker_group.child
-@lightbulb.option("user5", "Piąty użytkownik", type=hikari.User, required=False)
-@lightbulb.option("user4", "Czwarty użytkownik", type=hikari.User, required=False)
-@lightbulb.option("user3", "Trzeci użytkownik", type=hikari.User, required=False)
-@lightbulb.option("user2", "Drugi użytkownik", type=hikari.User, required=False)
-@lightbulb.option("user1", "Pierwszy użytkownik (wymagany)", type=hikari.User, required=True)
+@lightbulb.option("typ", TYPE_DESCRIPTION, type=str, required=False, choices=TYPE_CHOICES, default="Wszystkie")
 @lightbulb.option(
     "common",
-    "Losuj tylko z wspólnych elemntów list",
+    "Losuj tylko z części wspólnej list",
     type=bool,
     required=False,
     autocomplete=False,
 )
-@lightbulb.option(
-    "typ",
-    "Wybierz co chcesz losować: film / serial",
-    type=str,
-    required=True,
-    choices=["film", "serial"],
-    default="film",
-)
+@lightbulb.option("user_5", "Osoba 5", type=hikari.User, required=False)
+@lightbulb.option("user_4", "Osoba 4", type=hikari.User, required=False)
+@lightbulb.option("user_3", "Osoba 3", type=hikari.User, required=False)
+@lightbulb.option("user_2", "Osoba 2", type=hikari.User, required=False)
+@lightbulb.option("user_1", "Osoba 1", type=hikari.User, required=True)
 @lightbulb.command(
     "w2s",
-    "Wylosuj film lub serial z listy 'chcę obejrzeć' dla użytkownika/użytkowników",
+    "wylosuj tytuł z listy „chcę zobaczyć” (na żywo z Filmwebu)",
     pass_options=True,
 )
 @lightbulb.implements(lightbulb.SlashSubCommand)
 async def w2s_subcommand(
     ctx: lightbulb.SlashContext,
-    typ: str,
-    user1: hikari.User,
-    user2: hikari.User = None,
-    user3: hikari.User = None,
-    user4: hikari.User = None,
-    user5: hikari.User = None,
+    user_1: hikari.User,
+    user_2: hikari.User = None,
+    user_3: hikari.User = None,
+    user_4: hikari.User = None,
+    user_5: hikari.User = None,
     common: bool = False,
+    typ: str = "Wszystkie",
 ) -> None:
-    users = [user1, user2, user3, user4, user5]
+    users = [user_1, user_2, user_3, user_4, user_5]
     mentioned_users = [user.mention for user in users if user is not None]
 
     for user in users:
@@ -632,9 +627,9 @@ async def w2s_subcommand(
 
     logging.debug(f"Processing users: {users}")
 
-    media_type = MediaType.FILM if typ == "film" else MediaType.SERIAL
+    media_types = {"Filmy": [MediaType.FILM], "Seriale": [MediaType.SERIAL]}.get(typ, list(MediaType))
 
-    await ctx.edit_last_response(content=await process_media(users, common, media_type=media_type), embed=None)
+    await ctx.edit_last_response(content=await process_media(users, common, media_types=media_types), embed=None)
 
 @tracker_group.child
 @lightbulb.option(
@@ -646,7 +641,7 @@ async def w2s_subcommand(
     default="json",
 )
 @lightbulb.option("user", "Użytkownik (domyślnie ty)", type=hikari.User, required=False)
-@lightbulb.command("export", "eksportuj ocenione filmy i seriale", pass_options=True)
+@lightbulb.command("export", "eksportuj ocenione filmy i seriale do pliku", pass_options=True)
 @lightbulb.implements(lightbulb.SlashSubCommand)
 async def export_subcommand(
     ctx: lightbulb.SlashContext,
@@ -1148,14 +1143,7 @@ def _build_pick_view(rest, session_id: str, session: dict):
     required=False,
     autocomplete=True,
 )
-@lightbulb.option(
-    "typ",
-    "Film, serial czy wszystko naraz (domyślnie: wszystko)",
-    type=str,
-    required=False,
-    choices=["Wszystkie", "Filmy", "Seriale"],
-    default="Wszystkie",
-)
+@lightbulb.option("typ", TYPE_DESCRIPTION, type=str, required=False, choices=TYPE_CHOICES, default="Wszystkie")
 @lightbulb.option(
     "min_osob",
     "U ilu osób tytuł musi być na liście (np. 3 z 4). Puste = u wszystkich",
@@ -1166,28 +1154,28 @@ def _build_pick_view(rest, session_id: str, session: dict):
 )
 @lightbulb.option(
     "user_4",
-    "Znajomy do seansu (opcjonalnie — Ty jesteś dodany automatycznie)",
+    FRIEND_DESCRIPTION,
     type=str,
     required=False,
     autocomplete=True,
 )
 @lightbulb.option(
     "user_3",
-    "Znajomy do seansu (opcjonalnie — Ty jesteś dodany automatycznie)",
+    FRIEND_DESCRIPTION,
     type=str,
     required=False,
     autocomplete=True,
 )
 @lightbulb.option(
     "user_2",
-    "Znajomy do seansu (opcjonalnie — Ty jesteś dodany automatycznie)",
+    FRIEND_DESCRIPTION,
     type=str,
     required=False,
     autocomplete=True,
 )
 @lightbulb.option(
     "user_1",
-    "Znajomy do seansu (opcjonalnie — Ty jesteś dodany automatycznie)",
+    FRIEND_DESCRIPTION,
     type=str,
     required=False,
     autocomplete=True,
@@ -1294,6 +1282,30 @@ async def _pick_genre_autocomplete(option, interaction):
         hikari.impl.AutocompleteChoiceBuilder(name=choice["name"], value=choice["value"])
         for choice in choices
     ]
+
+
+@tracker_group.child
+@lightbulb.option("user_4", FRIEND_DESCRIPTION, type=str, required=False, autocomplete=True)
+@lightbulb.option("user_3", FRIEND_DESCRIPTION, type=str, required=False, autocomplete=True)
+@lightbulb.option("user_2", FRIEND_DESCRIPTION, type=str, required=False, autocomplete=True)
+@lightbulb.option("user_1", FRIEND_DESCRIPTION, type=str, required=False, autocomplete=True)
+@lightbulb.command(
+    "seans",
+    "wybierz tytuł z watchlist ekipy (plik HTML z filtrami i losowaniem)",
+    pass_options=True,
+)
+@lightbulb.implements(lightbulb.SlashSubCommand)
+async def seans_subcommand(
+    ctx: lightbulb.SlashContext,
+    user_1: str | None = None,
+    user_2: str | None = None,
+    user_3: str | None = None,
+    user_4: str | None = None,
+) -> None:
+    await run_seans(ctx, [user_1, user_2, user_3, user_4])
+
+
+seans_subcommand.autocomplete("user_1", "user_2", "user_3", "user_4")(_pick_user_autocomplete)
 
 
 async def _respond_component_error(interaction, message: str) -> None:

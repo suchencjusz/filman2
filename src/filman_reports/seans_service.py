@@ -1,4 +1,4 @@
-"""Data for the ``/seans`` picker: what the crew could watch together tonight.
+"""Data for the ``/filmweb seans`` picker: what the crew could watch together tonight.
 
 The picker is a standalone HTML file, so everything the page needs is computed
 here once and embedded as JSON: the union of the participants' watchlists
@@ -27,7 +27,7 @@ from .summary_service import (
     filmweb_url,
 )
 
-SEANS_VERSION = "1.1"
+SEANS_VERSION = "1.2"
 SYNOPSIS_MAX_CHARS = 320
 # Filmweb "want to see" levels are small integers; used to normalise priority.
 DEFAULT_MAX_PRIORITY = 3

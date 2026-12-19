@@ -31,7 +31,10 @@ def last_n_media(media: list, typ: str, n: int) -> str:
 
     for m in media:
         media_obj = m["media"]
-        url_typ = media_obj.get("media_type") or default_url_typ
+        # A mixed list carries both kinds, so each row names its own.
+        url_typ = {"film": "film", "movie": "film", "serial": "serial", "series": "serial"}.get(
+            media_obj.get("media_type"), default_url_typ
+        )
         _filmweb_url = f"https://www.filmweb.pl/{url_typ}/x-1-{media_obj['id']}"
         _to_return += f"{star_emoji_counter(m['rate'])} [{media_obj['title']}]({_filmweb_url}) ({media_obj['year']})\n"
 
