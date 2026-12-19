@@ -42,6 +42,10 @@
       gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 16px;
     }
     h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+    /* The hidden copy of the longest title (everyone) keeps the header height constant. */
+    #report-title { display: grid; }
+    #report-title > span { grid-area: 1 / 1; }
+    #report-title > .sizer { visibility: hidden; }
     .subtitle { color: var(--muted); font-size: 13px; margin-top: 4px; }
     .meta-tags { display: flex; gap: 8px; flex-wrap: wrap; }
     .tag {
@@ -70,6 +74,7 @@
     .pill:hover { color: var(--text); border-color: var(--dim); }
     .pill.active { color: var(--text); border-color: var(--accent); background: rgba(56, 189, 248, 0.14); }
     .pill.user-pill { font-weight: 600; }
+    .pill:disabled { opacity: 0.4; cursor: default; border-color: var(--border); background: var(--surface-2); color: var(--muted); }
     .date-diff-bar {
       background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
       padding: 10px 14px; margin-bottom: 16px; display: flex; flex-wrap: wrap;
@@ -285,16 +290,35 @@
     .floating-team-actions button:hover { color: var(--text); border-color: var(--brass-dim); }
 
     /* Pairwise N×N agreement matrix */
-    .pair-matrix-wrap { overflow-x: auto; }
-    .pair-matrix { border-collapse: separate; border-spacing: 4px; min-width: 100%; }
-    .pair-matrix th, .pair-matrix td { border: 0; padding: 8px 10px; text-align: center; border-radius: 6px; }
-    .pair-matrix th { background: var(--surface-2); color: var(--muted); font-size: 12px; }
+    .pair-layout { display: flex; flex-wrap: wrap; gap: 18px 28px; align-items: flex-start; }
+    .pair-matrix-wrap { overflow-x: auto; max-width: 100%; padding: 3px; }
+    .pair-matrix {
+      --cell: 84px; --name: 150px; border-collapse: separate; border-spacing: 5px; table-layout: fixed;
+      width: calc(var(--name) + 10px + var(--people) * (var(--cell) + 5px));
+    }
+    .pair-matrix th, .pair-matrix td { border: 0; padding: 4px; text-align: center; border-radius: 8px; width: var(--cell); overflow: hidden; white-space: normal; }
+    .pair-matrix td { height: var(--cell); vertical-align: middle; }
+    .pair-matrix th { background: none; vertical-align: middle; cursor: default; font-size: 12px; text-transform: none; letter-spacing: 0; line-height: 1.25; }
+    .pair-matrix th.row-name { width: var(--name); text-align: right; padding-right: 10px; }
+    .pair-matrix th span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
     .pair-matrix td.diagonal { background: #141418; color: var(--dim); }
-    .pair-matrix td.matrix-cell { font-weight: 700; color: #f7f7fa; font-size: 12px; transition: transform 0.12s ease; }
-    .pair-matrix td.matrix-cell:hover { transform: scale(1.04); outline: 1px solid var(--brass); }
-    .pair-matrix td.best-pair { outline: 2px solid var(--brass); box-shadow: 0 0 12px var(--brass-glow); }
-    .pair-matrix td.worst-pair { outline: 2px solid var(--bad); box-shadow: 0 0 12px rgba(248, 113, 113, 0.26); }
-    .pair-matrix-notes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .pair-matrix td.matrix-cell { color: #f7f7fa; transition: opacity 0.15s ease; }
+    .pair-matrix td.matrix-cell b { display: block; font-size: 18px; line-height: 1.2; }
+    .pair-matrix td.matrix-cell small { display: block; font-size: 11px; opacity: 0.85; }
+    .pair-matrix td.thin { background: var(--surface-2); color: var(--muted); }
+    .pair-matrix td.off, .pair-matrix th.off { opacity: 0.3; }
+    .pair-matrix td.best-pair { box-shadow: inset 0 0 0 2px var(--brass); }
+    .pair-matrix td.worst-pair { box-shadow: inset 0 0 0 2px var(--bad); }
+    @media (max-width: 640px) {
+      .pair-matrix { --cell: 66px; --name: 84px; }
+      .pair-matrix td.matrix-cell b { font-size: 15px; }
+      .pair-matrix td.matrix-cell small { font-size: 10px; }
+    }
+    .pair-side { flex: 1 1 240px; display: flex; flex-direction: column; gap: 12px; padding-top: 6px; }
+    .pair-scale { font-size: 11px; color: var(--muted); max-width: 320px; }
+    .pair-scale i { display: block; height: 10px; border-radius: 999px; margin-bottom: 4px; }
+    .pair-scale div { display: flex; justify-content: space-between; }
+    .pair-matrix-notes { display: flex; flex-wrap: wrap; gap: 8px; }
     .pair-matrix-note {
       font-size: 12px; padding: 7px 10px; border-radius: 7px; border: 1px solid var(--border);
       background: var(--surface-2); color: var(--muted);
@@ -564,7 +588,7 @@
       display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; scroll-behavior: smooth;
       padding-bottom: 10px; scrollbar-width: thin; scrollbar-color: var(--border) transparent; overscroll-behavior-x: contain;
     }
-    .rec-track .poster-card { flex: 0 0 190px; scroll-snap-align: start; }
+    .rec-track .poster-card { flex: 0 0 210px; scroll-snap-align: start; }
     .rec-head-ctrl { display: inline-flex; align-items: center; gap: 8px; }
     .rec-counter { font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
     .rec-track-wrap::before, .rec-track-wrap::after {
@@ -629,7 +653,7 @@
     .chart-box-wide {
       position: relative; width: 100%; height: 220px;
     }
-    .chart-box-horizontal { min-height: 260px; transition: height 0.25s ease; }
+    .chart-box-horizontal { min-height: 260px; }
     .quad-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
     @media (max-width: 640px) { .quad-grid { grid-template-columns: repeat(2, 1fr); } }
     .quad-item {
@@ -854,11 +878,16 @@
 
     <section class="card" id="pairwise-section" style="margin-bottom: 24px; display: none;">
       <div class="section-title">
-        <span>Macierz zgodności par (N × N)</span>
-        <span class="hint">kolor = natężenie zgodności · wyróżnione „Bratnie dusze” i „Ogień i woda”</span>
+        <span>Zgodność par</span>
+        <span class="hint">każda para liczona ze wszystkich tytułów, które obie osoby oceniły</span>
       </div>
-      <div class="pair-matrix-wrap" id="pairwise-matrix"></div>
-      <div class="pair-matrix-notes" id="pairwise-notes"></div>
+      <div class="pair-layout">
+        <div class="pair-matrix-wrap" id="pairwise-matrix"></div>
+        <div class="pair-side">
+          <div class="pair-matrix-notes" id="pairwise-notes"></div>
+          <div class="pair-scale" id="pairwise-scale"></div>
+        </div>
+      </div>
     </section>
 
     <section class="grid-2">
@@ -1020,7 +1049,7 @@
         <div class="niche-slider">
           <div class="niche-slider-head">
             <label for="niche-threshold">Nisza to tytuły z mniej niż <strong id="niche-threshold-label"></strong> ocen</label>
-            <button type="button" class="btn niche-natural" id="niche-natural" title="Ustawia próg tam, gdzie przy przesuwaniu suwaka liczba niszowych tytułów rośnie najwolniej">📍 naturalna granica</button>
+            <button type="button" class="btn niche-natural" id="niche-natural" title="Ustawia próg tak, żeby niszą była mniej więcej 1/3 Waszych najmniej popularnych tytułów">📍 dopasuj do nas</button>
           </div>
           <input type="range" id="niche-threshold" min="0" max="1000" step="1" />
           <div class="niche-scale" aria-hidden="true">
@@ -1411,6 +1440,13 @@
         });
       }
 
+      // For three or more people, titles seen by everyone are often just a handful. Sections
+      // that need a bigger sample (rating spread, niche) use titles seen by at least two.
+      function groupItems(users) {
+        if (users.length < 3) return sharedItems(users);
+        return datasetItems.filter((item) => users.filter((user) => item.by_user && item.by_user[user]).length >= 2);
+      }
+
       function userItems(user) {
         return datasetItems.filter((item) => item.by_user && item.by_user[user]);
       }
@@ -1464,42 +1500,45 @@
         if (target && !target.contains(event.relatedTarget)) tipEl.classList.remove("visible");
       });
 
-      function renderTeamControls() {
-        const users = selectedUsers();
-        const userPills = document.getElementById("user-pills");
-        userPills.innerHTML = participants.map((user) => `
-          <button class="pill user-pill ${state.selected.has(user) ? "active" : ""}" data-user="${esc(user)}">
-            ${esc(user)}
-          </button>
+      // The buttons are created once and then only toggled, so a click never replaces the
+      // button under the cursor.
+      function buildTeamControls() {
+        document.getElementById("user-pills").innerHTML = participants.map((user) => `
+          <button class="pill user-pill" data-user="${esc(user)}">${esc(user)}</button>
         `).join("");
-
-        const allActive = users.length === participants.length;
-        const pairButtons = [`<button class="pill ${allActive ? "active" : ""}" data-pair="all">Wszyscy</button>`];
         const combos = [];
         for (let i = 0; i < participants.length; i++) {
-          for (let j = i + 1; j < participants.length; j++) {
-            combos.push([participants[i], participants[j]]);
-          }
+          for (let j = i + 1; j < participants.length; j++) combos.push([participants[i], participants[j]]);
         }
         const visibleCombos = participants.length <= 6 ? combos : combos.slice(0, 12);
-        visibleCombos.forEach(([a, b]) => {
-          const key = `${a}|${b}`;
-          const exact = users.length === 2 && users[0] === a && users[1] === b;
-          pairButtons.push(`<button class="pill ${exact ? "active" : ""}" data-pair="${esc(key)}">${esc(a)} vs ${esc(b)}</button>`);
-        });
-        document.getElementById("pair-pills").innerHTML = pairButtons.join("");
+        document.getElementById("pair-pills").innerHTML = [
+          `<button class="pill" data-pair="all">Wszyscy</button>`,
+          ...visibleCombos.map(([a, b]) => `<button class="pill" data-pair="${esc(`${a}|${b}`)}">${esc(a)} vs ${esc(b)}</button>`),
+        ].join("");
+        document.getElementById("shared-mode-row").style.display = participants.length >= 3 ? "flex" : "none";
+      }
 
-        const modeRow = document.getElementById("shared-mode-row");
-        modeRow.style.display = users.length >= 3 ? "flex" : "none";
-        modeRow.querySelectorAll("button[data-mode]").forEach((button) => {
-          button.classList.toggle("active", button.dataset.mode === state.sharedMode);
+      function renderTeamControls() {
+        const users = selectedUsers();
+        document.querySelectorAll("#user-pills [data-user]").forEach((button) => {
+          button.classList.toggle("active", state.selected.has(button.dataset.user));
+        });
+        const current = [users.join("|"), users.length === participants.length ? "all" : null];
+        document.querySelectorAll("#pair-pills [data-pair]").forEach((button) => {
+          button.classList.toggle("active", current.includes(button.dataset.pair));
+        });
+        // With two people both modes mean the same, so the row stays but is switched off.
+        document.querySelectorAll("#shared-mode-row button[data-mode]").forEach((button) => {
+          button.disabled = users.length < 3;
+          button.classList.toggle("active", users.length >= 3 && button.dataset.mode === state.sharedMode);
         });
         renderFloatingTeam();
       }
 
       function renderHeader() {
-        document.getElementById("report-title").textContent =
-          `${selectedUsers().join(" × ")} — analiza wspólnych seansów`;
+        const titleFor = (users) => esc(`${users.join(" × ")} — analiza wspólnych seansów`);
+        document.getElementById("report-title").innerHTML =
+          `<span>${titleFor(selectedUsers())}</span><span class="sizer" aria-hidden="true">${titleFor(participants)}</span>`;
         document.getElementById("verdict-title").textContent =
           selectedUsers().length === 2 ? "Werdykt Duetu" : "Werdykt Grupy";
         const rangeText = meta.date_from || meta.date_to
@@ -1672,7 +1711,7 @@
       }
 
 
-      function computeStats(items, users) {
+      function computeStats(items, users, wideItems = items) {
         const moviesCount = items.filter((item) => itemType(item) === "movie").length;
         const seriesCount = items.filter((item) => itemType(item) === "series").length;
         const itemLastDate = (item) => users.map((user) => item.by_user?.[user]?.date || "").sort().pop() || "";
@@ -1705,34 +1744,6 @@
           };
         });
 
-        const pairwise = [];
-        for (let i = 0; i < users.length; i++) {
-          for (let j = i + 1; j < users.length; j++) {
-            const u1 = users[i], u2 = users[j];
-            // Pair-specific ratings: each pair is compared only on titles both
-            // participants rated, which keeps the N×N matrix meaningful for
-            // groups larger than two.
-            const common = items.filter((item) =>
-              item.by_user?.[u1]?.rate != null && item.by_user[u1].rate >= 1 &&
-              item.by_user?.[u2]?.rate != null && item.by_user[u2].rate >= 1
-            );
-            const r1 = common.map((item) => item.by_user[u1].rate);
-            const r2 = common.map((item) => item.by_user[u2].rate);
-            const pairSpreads = r1.map((value, index) => Math.abs(value - r2[index]));
-            pairwise.push({
-              user_a: u1,
-              user_b: u2,
-              rated_count: r1.length,
-              spread_sum: pairSpreads.reduce((a, b) => a + b, 0),
-              mean_diff: r1.length ? Math.round((mean(r1) - mean(r2)) * 100) / 100 : 0,
-              agreement_pct: pairSpreads.length
-                ? Math.round(mean(pairSpreads.map((spread) => Math.max(0, 1 - spread / 9) * 100)) * 10) / 10
-                : 0,
-            });
-          }
-        }
-        pairwise.sort((a, b) => (b.agreement_pct - a.agreement_pct) || a.user_a.localeCompare(b.user_a, "pl"));
-
         let harsherPerson = null, harsherBy = 0;
         if (rated.length) {
           const sortedMeans = users.map((user) => [user, byUserRatings[user].mean]).sort((a, b) => a[1] - b[1]);
@@ -1742,16 +1753,6 @@
             harsherBy = Math.round((maxUser[1] - minUser[1]) * 100) / 100;
           }
         }
-
-        const quadrants = { shared_hits: 0, shared_flops: 0, controversies: 0, middle: 0 };
-        rated.forEach((item, index) => {
-          const values = users.map((user) => item.by_user[user].rate);
-          if (spreads[index] >= 3) quadrants.controversies += 1;
-          else if (values.every((value) => value >= 8)) quadrants.shared_hits += 1;
-          else if (values.every((value) => value <= 4)) quadrants.shared_flops += 1;
-          else quadrants.middle += 1;
-        });
-
 
         const crowdGroup = (subset) => {
           const community = subset.map((item) => item.community_rate).filter((value) => value != null && value > 0);
@@ -1800,7 +1801,7 @@
           const values = validRates(item, users);
           return values.length >= 2 ? Math.max(...values) - Math.min(...values) : null;
         };
-        const scatterPoints = items
+        const scatterPoints = wideItems
           .map((item) => {
             const values = validRates(item, users);
             if (values.length < 2) return null;
@@ -1812,6 +1813,13 @@
             };
           })
           .filter(Boolean);
+        const quadrants = { shared_hits: 0, shared_flops: 0, controversies: 0, middle: 0 };
+        scatterPoints.forEach(({ y, values }) => {
+          if (y >= 3) quadrants.controversies += 1;
+          else if (values.every((value) => value >= 8)) quadrants.shared_hits += 1;
+          else if (values.every((value) => value <= 4)) quadrants.shared_flops += 1;
+          else quadrants.middle += 1;
+        });
         const top3 = rated.slice().sort((a, b) =>
           ((itemAvg(b) || 0) - (itemAvg(a) || 0)) || ((itemSpread(a) ?? 0) - (itemSpread(b) ?? 0)) || String(a.title).localeCompare(String(b.title), "pl")
         ).slice(0, 3);
@@ -1856,7 +1864,6 @@
           ratedCount: rated.length,
           agreementPct,
           byUserRatings,
-          pairwise,
           harsherPerson,
           harsherBy,
           quadrants,
@@ -1869,6 +1876,7 @@
           hiddenGems,
           overhyped,
           scatterPoints,
+          wideItems,
           people,
           genres: genreRank,
           countries: countryRank,
@@ -1999,24 +2007,18 @@
       const nicheToSlider = (votes) => Math.round((1000 * Math.log(votes / NICHE_MIN)) / Math.log(NICHE_MAX / NICHE_MIN));
       const fmtThreshold = (votes) => (votes >= 1000 ? `${String(votes / 1000).replace(".", ",")} tys.` : String(votes));
 
-      // Where the niche count grows slowest along the slider: the sparsest point of the vote
-      // distribution on the log scale. The outer 10% on both sides is skipped, because the
-      // empty tails would always win.
-      const naturalThreshold = (votes) => {
-        if (votes.length < 10) return null;
-        const logs = votes.map((value) => Math.log10(Math.max(1, value))).sort((a, b) => a - b);
-        const quantile = (share) => logs[Math.round(share * (logs.length - 1))];
-        const clamp = (value) => Math.min(NICHE_MAX, Math.max(NICHE_MIN, value));
-        const from = nicheToSlider(clamp(Math.pow(10, quantile(0.1))));
-        const to = nicheToSlider(clamp(Math.pow(10, quantile(0.9))));
-        const density = (x) => logs.reduce((sum, value) => sum + Math.exp(-0.5 * Math.pow((value - x) / 0.15, 2)), 0);
+      // The threshold that puts about a third of the titles (the least popular ones) in the niche.
+      // Several thresholds can give the same split; the middle one is the least arbitrary.
+      const fittedThreshold = (votes) => {
+        if (votes.length < 3) return null;
         let best = null;
-        for (let position = from; position <= to; position++) {
+        for (let position = 0; position <= 1000; position++) {
           const threshold = nicheFromSlider(position);
-          const value = density(Math.log10(threshold));
-          if (!best || value < best.value) best = { threshold, value };
+          const miss = Math.abs(votes.filter((value) => value < threshold).length - votes.length / 3);
+          if (!best || miss < best.miss) best = { miss, thresholds: [threshold] };
+          else if (miss === best.miss) best.thresholds.push(threshold);
         }
-        return best ? best.threshold : null;
+        return best.thresholds[Math.floor(best.thresholds.length / 2)];
       };
 
       const POP_BUCKETS = [
@@ -2037,25 +2039,27 @@
         // Only move the thumb when it disagrees with the state, so dragging is never interrupted.
         if (nicheFromSlider(Number(slider.value)) !== threshold) slider.value = nicheToSlider(threshold);
         document.getElementById("niche-threshold-label").textContent = fmtThreshold(threshold);
-        const withVotes = (stats.items || []).filter((item) => item.community_votes != null && Number.isFinite(Number(item.community_votes)));
-        const missing = (stats.items || []).length - withVotes.length;
+        const withVotes = stats.wideItems.filter((item) => item.community_votes != null && Number.isFinite(Number(item.community_votes)));
+        const missing = stats.wideItems.length - withVotes.length;
         const hint = document.getElementById("niche-hint");
+        const fitButton = document.getElementById("niche-natural");
+        const fitted = fittedThreshold(withVotes.map((item) => Number(item.community_votes)));
+        fitButton.disabled = fitted == null;
+        fitButton.classList.toggle("active", fitted === threshold);
+        fitButton.dataset.threshold = fitted ?? "";
         if (!withVotes.length) {
           body.innerHTML = `<div class="empty">Brak danych o liczbie ocen na Filmwebie.</div>`;
           if (hint) hint.textContent = "brak danych";
           return;
         }
         const votesOf = (item) => Number(item.community_votes);
-        const natural = naturalThreshold(withVotes.map(votesOf));
-        const naturalButton = document.getElementById("niche-natural");
-        naturalButton.disabled = natural == null;
-        naturalButton.classList.toggle("active", natural === threshold);
-        naturalButton.dataset.threshold = natural ?? "";
         const isNiche = (item) => votesOf(item) < threshold;
         const niche = withVotes.filter(isNiche);
         const mainstream = withVotes.filter((item) => !isNiche(item));
         const pct = Math.round((niche.length / withVotes.length) * 100);
-        if (hint) hint.textContent = "liczba ocen na Filmwebie";
+        if (hint) hint.textContent = users.length >= 3
+          ? `${withVotes.length} tyt. obejrzanych przez min. 2 osoby`
+          : "liczba ocen na Filmwebie";
 
         const sortedVotes = withVotes.map(votesOf).sort((a, b) => a - b);
         const mid = sortedVotes.length;
@@ -2084,16 +2088,14 @@
             <span class="pop-avg ${bucket === bestBucket ? "best" : ""}">${bucket.avg != null ? `${bucket === bestBucket ? "★ " : ""}${fmtRate(bucket.avg, 1)}` : "—"}</span>
           </div>`).join("");
 
-        const userAvg = (subset, user) => {
-          const rates = subset.map((item) => userItemRate(item, user)).filter((rate) => rate != null);
-          return rates.length ? mean(rates) : null;
-        };
+        const userRates = (subset, user) => subset.map((item) => userItemRate(item, user)).filter((rate) => rate != null);
         const rows = users.map((user) => {
-          const nicheAvg = userAvg(niche, user);
-          const mainAvg = userAvg(mainstream, user);
-          const delta = nicheAvg != null && mainAvg != null ? nicheAvg - mainAvg : null;
-          let verdict = "—";
-          if (delta != null) {
+          const nicheRates = userRates(niche, user), mainRates = userRates(mainstream, user);
+          const nicheAvg = nicheRates.length ? mean(nicheRates) : null;
+          const mainAvg = mainRates.length ? mean(mainRates) : null;
+          let verdict = "za mało ocen";
+          if (nicheRates.length >= 3 && mainRates.length >= 3) {
+            const delta = nicheAvg - mainAvg;
             verdict = delta >= 0.3 ? "💎 Odkrywca nisz" : (delta <= -0.3 ? "🍿 Lubi mainstream" : "⚖️ Bez różnicy");
             verdict += ` (${delta > 0 ? "+" : ""}${delta.toFixed(2)})`;
           }
@@ -2663,23 +2665,9 @@
         element.innerHTML = items.map((item) => {
           const source = item.poster_url || FALLBACK_POSTER;
           const typeLabel = itemType(item) === "series" ? "Serial" : "Film";
-          let ratesHtml = "";
-          if (mode === "rec") {
-            const recommendedBy = Array.isArray(item.recommended_by) && item.recommended_by.length
-              ? item.recommended_by
-                  .map((user) => `${esc(user)}: ${item.ratings?.[user] ?? "—"}${item.favorite ? " ♥" : ""}`)
-                  .join(" · ")
-              : "Polecane";
-            ratesHtml = `<div class="metrics-line">
-              <span style="color:var(--accent);font-weight:600">śr. ${fmtRate(item.group_avg, 2)} (${item.recommend_count ?? item.recommended_by?.length ?? 0} os.)</span>
-              <span class="metric-sep">·</span>
-              <span class="pill-comm">${recommendedBy}</span>
-              <span class="metric-sep">·</span>
-              <span class="pill-crit">Społ: ${fmtRate(item.community_rate, 1)}</span>
-            </div>`;
-          } else {
-            ratesHtml = renderPosterRates(item, users, mode === "disagreement");
-          }
+          const ratesHtml = mode === "rec"
+            ? renderPosterRates(item, item.recommended_by || [], true)
+            : renderPosterRates(item, users, mode === "disagreement");
           return `
             <div class="poster-card">
               <img class="poster-img" src="${esc(source)}" alt="${esc(item.title)}" loading="lazy" onerror="this.onerror=null;this.src='${FALLBACK_POSTER}';" />
@@ -3272,50 +3260,64 @@
         });
       }
 
-      function renderPairMatrix(stats, users) {
-        const section = document.getElementById("pairwise-section");
-        if (!section) return;
-        if (users.length <= 2) {
-          section.style.display = "none";
-          return;
-        }
-        section.style.display = "block";
-        const keyOf = (a, b) => [a, b].sort().join("|");
-        const pairs = new Map(stats.pairwise.map((pair) => [keyOf(pair.user_a, pair.user_b), pair]));
-        const ratedPairs = stats.pairwise.filter((pair) => pair.rated_count > 0);
-        const best = ratedPairs.length
-          ? ratedPairs.reduce((winner, pair) => (pair.agreement_pct > winner.agreement_pct ? pair : winner))
-          : null;
-        const worst = ratedPairs.length
-          ? ratedPairs.reduce((loser, pair) => (pair.agreement_pct < loser.agreement_pct ? pair : loser))
-          : null;
-        const bestKey = best ? keyOf(best.user_a, best.user_b) : null;
-        const worstKey = worst ? keyOf(worst.user_a, worst.user_b) : null;
+      // Below this many common ratings a percentage says little, so the pair is greyed out
+      // and cannot become the best or the worst one.
+      const PAIR_MIN_RATED = 5;
 
-        const header = `<tr><th></th>${users.map((user) => `<th style="color:${userColor(user)}">${esc(user)}</th>`).join("")}</tr>`;
-        const rows = users.map((rowUser) => {
-          const cells = users.map((colUser) => {
-            if (rowUser === colUser) return `<td class="diagonal">—</td>`;
-            const key = keyOf(rowUser, colUser);
-            const pair = pairs.get(key);
-            if (!pair || !pair.rated_count) return `<td class="diagonal" title="brak wspólnych ocen">—</td>`;
-            const agreement = Math.max(0, Math.min(100, pair.agreement_pct));
-            const background = `hsl(${Math.round((agreement / 100) * 125)}, 58%, 27%)`;
-            const classes = ["matrix-cell"];
-            if (key === bestKey) classes.push("best-pair");
-            if (key === worstKey && pair !== best) classes.push("worst-pair");
-            const title = `${rowUser} × ${colUser}: ${agreement.toFixed(1)}% · ${pair.rated_count} tyt.`;
-            return `<td class="${classes.join(" ")}" style="background:${background}" title="${esc(title)}">${agreement.toFixed(1)}%</td>`;
-          }).join("");
-          return `<tr><th style="color:${userColor(rowUser)}">${esc(rowUser)}</th>${cells}</tr>`;
-        }).join("");
+      function pairAgreement(a, b) {
+        const rateOf = (item, user) => {
+          const rate = item.by_user?.[user]?.rate;
+          return rate != null && rate >= 1 ? rate : null;
+        };
+        const common = filterByDateDiff(
+          datasetItems.filter((item) => rateOf(item, a) != null && rateOf(item, b) != null), [a, b]);
+        if (!common.length) return { a, b, count: 0, pct: null };
+        return { a, b, count: common.length, pct: mean(common.map((item) => (1 - Math.abs(rateOf(item, a) - rateOf(item, b)) / 9) * 100)) };
+      }
+
+      // Real pairs land between 60% and 95%, so the colours are spread over that range only.
+      const pairColor = (pct) => `hsl(${Math.round(Math.min(1, Math.max(0, (pct - 60) / 35)) * 140)}, 62%, 30%)`;
+
+      // Always shows the whole crew, also when two people are selected: the section must not
+      // disappear under the reader. People who are switched off are dimmed.
+      function renderPairMatrix(users) {
+        const section = document.getElementById("pairwise-section");
+        section.style.display = participants.length > 2 ? "block" : "none";
+        if (participants.length <= 2) return;
+        const pairs = new Map();
+        participants.forEach((a, i) => participants.slice(i + 1).forEach((b) => {
+          const pair = pairAgreement(a, b);
+          pairs.set(`${a}|${b}`, pair);
+          pairs.set(`${b}|${a}`, pair);
+        }));
+        const ranked = Array.from(new Set(pairs.values())).filter((pair) => pair.count >= PAIR_MIN_RATED).sort((x, y) => y.pct - x.pct);
+        const best = ranked.length > 1 ? ranked[0] : null;
+        const worst = ranked.length > 1 ? ranked[ranked.length - 1] : null;
+        const off = (...people) => (people.every((user) => users.includes(user)) ? "" : " off");
+        const name = (user, cls) => `<th class="${cls}${off(user)}" style="color:${userColor(user)}" title="${esc(user)}"><span>${esc(user)}</span></th>`;
+        const cell = (rowUser, colUser) => {
+          if (rowUser === colUser) return `<td class="diagonal"></td>`;
+          const pair = pairs.get(`${rowUser}|${colUser}`);
+          if (!pair.count) return `<td class="diagonal${off(rowUser, colUser)}" title="brak wspólnych ocen">—</td>`;
+          const thin = pair.count < PAIR_MIN_RATED;
+          const mark = thin ? " thin" : (pair === best ? " best-pair" : (pair === worst ? " worst-pair" : ""));
+          const titles = `${pair.count} ${pluralPl(pair.count, "tytuł", "tytuły", "tytułów")}`;
+          const tip = `${rowUser} × ${colUser}: ${pair.pct.toFixed(1)}% zgodności, ${titles}${thin ? " (za mało, żeby porównywać)" : ""}`;
+          return `<td class="matrix-cell${mark}${off(rowUser, colUser)}" ${thin ? "" : `style="background:${pairColor(pair.pct)}"`} title="${esc(tip)}"><b>${Math.round(pair.pct)}%</b><small>${titles}</small></td>`;
+        };
         document.getElementById("pairwise-matrix").innerHTML = `
-          <table class="pair-matrix"><thead>${header}</thead><tbody>${rows}</tbody></table>
-        `;
-        const notes = [];
-        if (best) notes.push(`<span class="pair-matrix-note">💞 <strong>Bratnie dusze:</strong> ${esc(best.user_a)} × ${esc(best.user_b)} — ${best.agreement_pct.toFixed(1)}%</span>`);
-        if (worst) notes.push(`<span class="pair-matrix-note">🔥 <strong>Ogień i woda:</strong> ${esc(worst.user_a)} × ${esc(worst.user_b)} — ${worst.agreement_pct.toFixed(1)}%</span>`);
-        document.getElementById("pairwise-notes").innerHTML = notes.join("") || `<span class="pair-matrix-note">Za mało wspólnych ocen, aby wskazać skrajne pary.</span>`;
+          <table class="pair-matrix" style="--people:${participants.length}">
+            <thead><tr><th class="row-name"></th>${participants.map((user) => name(user, "")).join("")}</tr></thead>
+            <tbody>${participants.map((rowUser) => `<tr>${name(rowUser, "row-name")}${participants.map((colUser) => cell(rowUser, colUser)).join("")}</tr>`).join("")}</tbody>
+          </table>`;
+        const note = (label, pair) => `<span class="pair-matrix-note"><strong>${label}:</strong> ${esc(pair.a)} × ${esc(pair.b)} — ${pair.pct.toFixed(1)}%</span>`;
+        document.getElementById("pairwise-notes").innerHTML = best
+          ? note("💞 Bratnie dusze", best) + note("🔥 Ogień i woda", worst)
+          : `<span class="pair-matrix-note">Za mało wspólnych ocen, aby wskazać skrajne pary.</span>`;
+        document.getElementById("pairwise-scale").innerHTML = `
+          <i style="background:linear-gradient(90deg, ${[60, 69, 78, 87, 95].map(pairColor).join(", ")})"></i>
+          <div><span>≤ 60% · różne gusta</span><span>≥ 95% · ten sam gust</span></div>
+          <div style="margin-top:4px;color:var(--dim)">szare = mniej niż ${PAIR_MIN_RATED} wspólnych ocen</div>`;
       }
 
       function itemLastDateFor(item, users) {
@@ -3485,8 +3487,8 @@
               maintainAspectRatio: true,
               aspectRatio: 1,
               scales: {
-                x: { min: 0.5, max: 10.5, ticks: { stepSize: 1 }, title: { display: true, text: personA, color: userColor(personA) } },
-                y: { min: 0.5, max: 10.5, ticks: { stepSize: 1 }, title: { display: true, text: personB, color: userColor(personB) } },
+                x: { min: 0.4, max: 10.6, ticks: { stepSize: 1, includeBounds: false }, title: { display: true, text: personA, color: userColor(personA) } },
+                y: { min: 0.4, max: 10.6, ticks: { stepSize: 1, includeBounds: false }, title: { display: true, text: personB, color: userColor(personB) } },
               },
               plugins: {
                 legend: { display: false },
@@ -3500,47 +3502,62 @@
             },
           });
         } else {
-          document.getElementById("scatter-title").textContent = "Rozrzut ocen grupy (Średnia vs Rozrzut)";
-          document.getElementById("scatter-hint").textContent = "oś X: średnia grupy · oś Y: rozrzut (max - min)";
-          const scatterData = (stats.scatterPoints || []).map((point) => ({
-            x: point.x,
-            y: point.y,
-            item: point.item,
-            values: point.values,
-          }));
+          document.getElementById("scatter-title").textContent = "Rozrzut ocen grupy";
+          document.getElementById("scatter-hint").textContent = stats.scatterPoints.length
+            ? `${stats.scatterPoints.length} tyt. ocenionych przez min. 2 osoby · większe kółko = więcej tytułów`
+            : "brak tytułów ocenionych przez min. 2 osoby";
+          // Many titles share the same average and spread, so they are grouped into bubbles
+          // (average rounded to 0.5) instead of hiding under one dot.
+          const groups = new Map();
+          stats.scatterPoints.forEach((point) => {
+            const x = Math.round(point.x * 2) / 2;
+            const key = `${x}|${point.y}`;
+            if (!groups.has(key)) groups.set(key, { x, y: point.y, points: [] });
+            groups.get(key).points.push(point);
+          });
+          const bubbles = Array.from(groups.values());
+          const biggest = Math.max(1, ...bubbles.map((bubble) => bubble.points.length));
+          const maxRadius = Math.min(15, Math.max(7, bubbleCanvas.parentElement.clientWidth / 38));
+          bubbles.forEach((bubble) => {
+            bubble.r = biggest === 1 ? 7 : 4 + (maxRadius - 4) * Math.sqrt(bubble.points.length / biggest);
+            bubble.points.sort((a, b) => b.x - a.x || String(a.item.title).localeCompare(String(b.item.title), "pl"));
+          });
+          const TOOLTIP_TITLES = 8;
           charts.bubble = new Chart(bubbleCanvas, {
-            type: "scatter",
+            type: "bubble",
             data: {
               datasets: [{
                 label: "Tytuły",
-                data: scatterData,
-                backgroundColor: scatterData.map((point) => point.y >= 3 ? "rgba(248, 113, 113, 0.8)" : (point.x >= 8 ? "rgba(52, 211, 153, 0.8)" : "rgba(56, 189, 248, 0.8)")),
-                pointRadius: 6,
-                pointHitRadius: 16,
+                data: bubbles,
+                backgroundColor: bubbles.map((bubble) => bubble.y >= 3 ? "rgba(248, 113, 113, 0.8)" : (bubble.x >= 8 ? "rgba(52, 211, 153, 0.8)" : "rgba(56, 189, 248, 0.8)")),
+                borderColor: "#09090b",
+                borderWidth: 1,
               }],
             },
             options: {
               responsive: true,
               maintainAspectRatio: true,
               aspectRatio: 1,
-              interaction: { mode: "nearest", intersect: false },
+              interaction: { mode: "nearest", intersect: true },
               scales: {
-                x: { min: 1, max: 10, title: { display: true, text: "Średnia ocen uczestników" } },
-                y: { min: 0, max: 9, ticks: { stepSize: 1 }, title: { display: true, text: "Rozrzut (spread)" } },
+                x: { min: 0.4, max: 10.6, ticks: { stepSize: 1, includeBounds: false }, title: { display: true, text: "Średnia ocen osób, które widziały tytuł" } },
+                y: { min: -0.6, max: 9.6, ticks: { stepSize: 1, includeBounds: false }, title: { display: true, text: "Różnica między najwyższą a najniższą oceną" } },
               },
               plugins: {
                 legend: { display: false },
                 tooltip: {
+                  displayColors: false,
                   callbacks: {
-                    title: (context) => context[0].raw.item.title,
+                    title: (context) => {
+                      const { x, y, points } = context[0].raw;
+                      return `Średnia ok. ${fmtRate(x, 1)} · różnica ${y} pkt · ${points.length} ${pluralPl(points.length, "tytuł", "tytuły", "tytułów")}`;
+                    },
                     label: (context) => {
-                      const point = context.raw;
-                      const ratings = validRateEntries(point.item, users)
-                        .map(([user, rate]) => `${user}: ${rate}`);
-                      return [
-                        `Średnia: ${fmtRate(point.x, 2)} · rozrzut: ${point.y}`,
-                        ...ratings,
-                      ];
+                      const { points } = context.raw;
+                      const lines = points.slice(0, TOOLTIP_TITLES).map(({ item }) =>
+                        `• ${item.title} — ${validRateEntries(item, users).map(([user, rate]) => `${user}: ${rate}`).join(", ")}`);
+                      if (points.length > TOOLTIP_TITLES) lines.push(`…i jeszcze ${points.length - TOOLTIP_TITLES}`);
+                      return lines;
                     },
                   },
                 },
@@ -4311,7 +4328,7 @@
         const users = selectedUsers();
         const allShared = sharedItems(users);
         const activeTitles = filterByDateDiff(allShared, users);
-        const stats = computeStats(activeTitles, users);
+        const stats = computeStats(activeTitles, users, filterByDateDiff(groupItems(users), users));
 
         const coverage = users.map((user) => {
           const total = userItems(user).length;
@@ -4476,7 +4493,7 @@
         renderNovelty(stats, users);
         renderNiche(stats, users);
         renderHistory(stats, users);
-        renderPairMatrix(stats, users);
+        renderPairMatrix(users);
 
         renderPeople(stats, users);
 
@@ -4626,10 +4643,29 @@
         }).join("");
       }
 
+      // Re-renders without moving what the reader is looking at: remembers where a visible card
+      // is on the screen and scrolls back to it when the sections above change their height.
+      function keepInPlace(render) {
+        const container = document.querySelector(".container");
+        const blocks = Array.from(document.querySelectorAll(".container > *, .container .card"))
+          .map((element) => ({ element, rect: element.getBoundingClientRect() }))
+          .filter(({ rect }) => rect.height > 0 && rect.bottom > 0 && rect.top < window.innerHeight);
+        const anchor = blocks.find(({ rect }) => rect.top >= 0 && rect.top < window.innerHeight * 0.6) || blocks[blocks.length - 1];
+        const root = document.documentElement;
+        root.style.overflowAnchor = "none";  // the browser must not correct the position a second time
+        container.style.minHeight = `${container.offsetHeight}px`;
+        render();
+        container.style.minHeight = "";
+        if (anchor) window.scrollBy(0, anchor.element.getBoundingClientRect().top - anchor.rect.top);
+        requestAnimationFrame(() => requestAnimationFrame(() => { root.style.overflowAnchor = ""; }));
+      }
+
       function renderAll() {
-        renderHeader();
-        renderTeamControls();
-        renderDashboard();
+        keepInPlace(() => {
+          renderHeader();
+          renderTeamControls();
+          renderDashboard();
+        });
       }
 
       // Controls
@@ -4639,7 +4675,7 @@
         state.dateDiffFilter = button.dataset.diff;
         document.querySelectorAll("#date-diff-group .btn").forEach((element) => element.classList.remove("active"));
         button.classList.add("active");
-        renderDashboard();
+        keepInPlace(renderDashboard);
       });
 
       document.getElementById("search-input").addEventListener("input", (event) => {
@@ -4941,7 +4977,10 @@
         ? `${meta.date_from || "początek"} → ${meta.date_to || "dziś"}`
         : "Cały okres";
       document.getElementById("report-subtitle").textContent = `Okres: ${initialRange}`;
+      buildTeamControls();
       renderAll();
+      // Charts grow in on the first paint only; later changes are drawn at once.
+      if (typeof Chart !== "undefined") Chart.defaults.animation = false;
     })();
   </script>
 </body>
