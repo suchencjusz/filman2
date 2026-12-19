@@ -140,7 +140,6 @@
     .settings-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); grid-auto-flow: row dense; gap: 10px; margin-top: 10px; }
     .settings-grid .wide-panel { grid-column: span 2; }
     @media (max-width: 620px) { .settings-grid .wide-panel { grid-column: auto; } }
-    .settings-grid .chips { max-height: 150px; overflow-y: auto; }
     .lupa { background: none; border: 1px solid var(--border); border-radius: 6px; padding: 0 6px; font-size: 12px; margin-left: auto; }
     .lupa:hover, .lupa.active { border-color: var(--accent); }
     .search {
@@ -427,7 +426,7 @@
           <div class="count" id="count"></div>
           <div class="tools">
             <select id="sort" aria-label="Sortowanie">
-              <optgroup label="Dla ekipy">
+              <optgroup label="Według ekipy">
                 <option value="match">Sortuj: dopasowanie</option>
                 <option value="forecast">Sortuj: najwyższa prognoza ocen</option>
                 <option value="wanted">Sortuj: najwięcej chętnych</option>
@@ -435,7 +434,7 @@
                 <option value="calm">Sortuj: najmniej ryzyka kłótni</option>
                 <option value="risky">Sortuj: najwięcej ryzyka kłótni</option>
               </optgroup>
-              <optgroup label="O tytule">
+              <optgroup label="Według filmu">
                 <option value="rate">Sortuj: najwyżej oceniane</option>
                 <option value="popular">Sortuj: najpopularniejsze</option>
                 <option value="niche">Sortuj: najbardziej niszowe</option>
