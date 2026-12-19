@@ -20,12 +20,14 @@ from filman_crawler.tasks.sync_user_watched import Scraper as user_watched_sync_
 from filman_crawler.tasks.utils import DEFAULT_TIMEOUT, SERVER_HEADERS, Tasks
 from filman_server.database.schemas import Task, TaskStatus, TaskTypes
 
-LOG_LEVEL = os.environ.get("LOG_LEVEL", "DEBUG")
+LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO")
 logging.basicConfig(
     level=LOG_LEVEL,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     handlers=[logging.StreamHandler(sys.stdout)],
 )
+# urllib3 logs every request at DEBUG, which buries the crawler's own messages.
+logging.getLogger("urllib3").setLevel(logging.WARNING)
 
 CORE_ENDPOINT = os.environ.get("CORE_ENDPOINT", "http://localhost:8001").rstrip("/")
 FALLBACK_USER_AGENT = (
@@ -433,7 +435,6 @@ def main():
                 wait(workers, return_when=FIRST_COMPLETED)
                 continue
 
-            logging.debug("Fetching tasks from endpoint")
             task, server_reachable = get_task_to_do()
 
             if not server_reachable:
@@ -443,7 +444,6 @@ def main():
 
             wait_time = BASE_WAIT_SECONDS
             if task is None:
-                logging.debug("No tasks to do")
                 time.sleep(TASK_POLL_INTERVAL_SECONDS)
                 continue
 
