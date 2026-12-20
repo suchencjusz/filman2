@@ -1766,7 +1766,15 @@
         if (e.target.id === "roll-again") { runMode(rollMode); return; }
         if (e.target.id === "roll-skip") {
           const mode = rollMode;
+          const wasShortlist = state.pickedOnly;
           if (rolled) { dismiss(rolled.key); render(); }
+          if (wasShortlist && !state.pickedOnly) {
+            // The shortlist is down to one title: that is the answer, not a draw from everything.
+            const last = visible({ ...state, pickedOnly: true })[0];
+            if (last) showRoll(last.c, { mode: "reveal", eyebrow: "Został ostatni wybrany" });
+            else { closeOverlay(); toast("Z krótkiej listy nic już nie zostało."); }
+            return;
+          }
           runMode(MODE_AGAIN[mode] ? mode : null);
         }
       });
