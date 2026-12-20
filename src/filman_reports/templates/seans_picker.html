@@ -677,6 +677,9 @@
         blind: false,
         sort: "match",
         dismissed: [],
+        picked: [],            // shortlist keys in the order they were picked
+        pickedOnly: false,     // confirmed: everything works on the shortlist only
+        pickWeighted: false,   // shortlist draws weighted by match (default: equal chances)
         limit: PAGE,
         showAllCountries: false,
       });
@@ -743,7 +746,8 @@
 
       function visible(s) {
         syncPool(s);
-        const rows = candidates.filter((c) => passes(c, s)).map((c) => ({ c, score: matchScore(c, s) }));
+        const picked = s.pickedOnly ? new Set(s.picked) : null;
+        const rows = candidates.filter((c) => (!picked || picked.has(c.key)) && passes(c, s)).map((c) => ({ c, score: matchScore(c, s) }));
         // In blind mode an alphabetical tie-break would leak the title, so shuffle instead.
         const tie = (x, y) => (s.blind ? x.c.rnd - y.c.rnd : x.c.title.localeCompare(y.c.title, "pl"));
         const by = (field, dir) => (x, y) => nullsLast(x.c[field], y.c[field], dir) || tie(x, y);
@@ -769,7 +773,10 @@
       }
 
       // Weight of a row for the draws: better matches are likelier, but a long shot can still win.
-      function weightsFor(rows) {
+      // On a confirmed shortlist everybody gets the same chance unless asked otherwise.
+      function weightsFor(rows, s) {
+        const st = s || state;
+        if (st.pickedOnly && !st.pickWeighted) return rows.map(() => 1);
         const max = Math.max(...rows.map((row) => row.score), 0) || 1;
         return rows.map((row) => 1 + 3 * (row.score / max));
       }
@@ -778,7 +785,7 @@
         let rows = visible(s);
         if (avoidKey && rows.length > 1) rows = rows.filter((row) => row.c.key !== avoidKey);
         if (!rows.length) return null;
-        const weights = weightsFor(rows);
+        const weights = weightsFor(rows, s);
         let pick = Math.random() * weights.reduce((a, b) => a + b, 0);
         for (let i = 0; i < rows.length; i++) {
           pick -= weights[i];
@@ -789,7 +796,7 @@
 
       // Weighted sample without replacement (Efraimidis-Spirakis): returns [{c, weight}].
       function sampleWeighted(rows, n) {
-        const weights = weightsFor(rows);
+        const weights = weightsFor(rows, state);
         return rows
           .map((row, i) => ({ c: row.c, weight: weights[i], key: Math.pow(Math.random(), 1 / weights[i]) }))
           .sort((a, b) => b.key - a.key)
@@ -1115,6 +1122,31 @@
 
       function dismiss(key) {
         if (!state.dismissed.includes(key)) state.dismissed = [...state.dismissed, key];
+        if (state.picked.includes(key)) state = { ...state, ...withoutPick(state, key) };
+      }
+
+      /* ---------------------------------------------------------- shortlist */
+
+      // Dropping below two titles leaves nothing to choose between, so the mode switches off.
+      function withoutPick(s, key) {
+        const picked = s.picked.filter((k) => k !== key);
+        return { picked, pickedOnly: s.pickedOnly && picked.length >= 2 };
+      }
+
+      const shortlistOf = (s) => ({ picked: s.picked, pickedOnly: s.pickedOnly, pickWeighted: s.pickWeighted });
+
+      function togglePick(key) {
+        const patch = state.picked.includes(key) ? withoutPick(state, key) : { picked: [...state.picked, key] };
+        state = { ...state, ...patch };
+        render();
+      }
+
+      // Picked titles hidden by the filters (or by who is watching) still count, so nothing vanishes silently.
+      function pickedStats(s) {
+        syncPool(s);
+        const picked = new Set(s.picked);
+        const shown = candidates.filter((c) => picked.has(c.key) && passes(c, s)).length;
+        return { total: s.picked.length, shown, hidden: s.picked.length - shown };
       }
 
       function runMode(mode) {
@@ -1401,7 +1433,7 @@
           toast(`Na tych watchlistach nie ma gatunków: ${preset.genres.join(", ")}.`);
           return false;
         }
-        const keep = { dismissed: state.dismissed, blind: state.blind, hideRisky: state.hideRisky, who: state.who };
+        const keep = { dismissed: state.dismissed, blind: state.blind, hideRisky: state.hideRisky, who: state.who, ...shortlistOf(state) };
         state = {
           ...defaultState(), ...keep,
           genres: Object.fromEntries(wanted.map((g) => [g, "want"])),
@@ -1546,7 +1578,7 @@
       });
       $("more").addEventListener("click", () => { state = { ...state, limit: state.limit + PAGE }; renderResults(); });
       $("restore").addEventListener("click", () => update({ dismissed: [] }));
-      $("reset").addEventListener("click", () => { state = defaultState(); render(); });
+      $("reset").addEventListener("click", () => { state = { ...defaultState(), ...shortlistOf(state) }; render(); });
 
       $("roll").addEventListener("click", () => { rolled = null; runMode("dice"); });
       $("wheel-open").addEventListener("click", () => openWheel());
@@ -1584,7 +1616,7 @@
       // Small surface for automated checks of the page logic (no effect on the page itself).
       window.__seans = {
         get candidates() { return candidates; }, get who() { return who; }, setWho, defaultState, passes, visible, matchScore, genreScore, rollOne, riskOf, forecast, finishPatch,
-        sampleWeighted, applyPreset, presets: PRESETS, openWheel, landOn, spinWheel, startTournament, pickDuel,
+        sampleWeighted, applyPreset, togglePick, pickedStats, weightsFor, presets: PRESETS, openWheel, landOn, spinWheel, startTournament, pickDuel,
         sliceAt: (theta) => sliceAt(theta).c, wheelSlices: () => (wheel ? wheel.slices : null),
         getState: () => state, getView: () => view,
         setState: (patch) => { state = { ...state, ...patch }; render(); },
