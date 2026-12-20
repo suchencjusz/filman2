@@ -291,6 +291,7 @@
     .slot img { width: 100%; height: 100%; object-fit: cover; }
     .slot.now { border-color: var(--amber); box-shadow: 0 0 9px rgba(245, 158, 11, 0.7); }
     .slot.out { opacity: 0.28; filter: grayscale(1); }
+    .slot.bye { font-size: 8px; line-height: 1.1; text-align: center; border-style: dashed; }
     .slot.filled { animation: slotIn .5s ease-out; }
 
     .roll-card.champion { animation: champion .7s cubic-bezier(.2, 1.5, .4, 1) both; }
@@ -550,7 +551,7 @@
         <div class="wheel-wrap"><canvas id="wheel-canvas" width="520" height="520"></canvas></div>
         <ol class="wheel-list" id="wheel-list"></ol>
       </div>
-      <div class="duel-hint">Im lepiej dopasowany tytuł, tym większe ma pole.</div>
+      <div class="duel-hint" id="wheel-note">Im lepiej dopasowany tytuł, tym większe ma pole.</div>
       <div class="roll-actions">
         <button type="button" class="btn primary" id="wheel-spin">🎡 Zakręć</button>
         <button type="button" class="btn" id="wheel-close">Zamknij</button>
@@ -573,6 +574,8 @@
       const PAGE = 48;
       const COUNTRY_PREVIEW = 14;
       const WHEEL_SIZE = 12;
+      const WHEEL_SIZE_PICKED = 24;  // a confirmed shortlist fits on the wheel whole
+      const CUP_MAX_PICKED = 16;
       const WHEEL_PX = 520;
       const BUFFER_MIN = 10;        // snacks, trailers, the walk to the couch
       const MIN_TASTE = 5;          // ratings in a genre before we trust a person's average
@@ -1266,7 +1269,7 @@
       function openWheel(options) {
         const rows = visible(state);
         if (!rows.length) { toast("Nic nie pasuje do filtrów."); return null; }
-        const picked = sampleWeighted(rows, Math.min(WHEEL_SIZE, rows.length));
+        const picked = sampleWeighted(rows, Math.min(state.pickedOnly ? WHEEL_SIZE_PICKED : WHEEL_SIZE, rows.length));
         const total = picked.reduce((sum, item) => sum + item.weight, 0);
         let start = 0;
         const slices = picked.map((item, index) => {
@@ -1283,6 +1286,9 @@
         });
         wheel = { slices, angle: 0, spinning: false, cancelled: false, winner: null };
         renderWheelList();
+        $("wheel-note").textContent = state.pickedOnly && !state.pickWeighted
+          ? "Wybrane tytuły mają równe szanse."
+          : "Im lepiej dopasowany tytuł, tym większe ma pole.";
         showView("wheel");
         drawWheel();
         if (!(options && options.spin === false)) spinWheel();
@@ -1435,18 +1441,53 @@
       const roundName = (size) => ({ 2: "Finał", 4: "Półfinał", 8: "Ćwierćfinał" }[size] || `Runda (${size})`);
 
       // cup.rounds[r] holds the titles of one round; winners fill the next one as you click.
+      const BYE = { bye: true };     // an empty seat: the title paired with it goes straight through
+
+      // Normally 8/4/2 titles; a confirmed shortlist plays whole (up to 16), padded with byes.
+      function cupSize(n, pickedOnly) {
+        if (!pickedOnly) return n >= 8 ? 8 : n >= 4 ? 4 : n >= 2 ? 2 : 0;
+        const count = Math.min(n, CUP_MAX_PICKED);
+        if (count < 2) return 0;
+        let size = 2;
+        while (size < count) size *= 2;
+        return size;
+      }
+
       function startTournament() {
         const rows = visible(state);
-        const size = rows.length >= 8 ? 8 : rows.length >= 4 ? 4 : rows.length >= 2 ? 2 : 0;
+        const size = cupSize(rows.length, state.pickedOnly);
         if (!size) { toast("Do turnieju potrzeba co najmniej 2 pasujących tytułów."); return; }
-        const rounds = [shuffle(sampleWeighted(rows, size).map((item) => item.c))];
+        const count = Math.min(rows.length, size);
+        const titles = shuffle(sampleWeighted(rows, count).map((item) => item.c));
+        const byes = size - count;       // always fewer than size / 2, so a bye never meets a bye
+        const pairs = [];
+        for (let i = 0; i < byes; i++) pairs.push([titles[i], BYE]);
+        for (let i = byes; i < count; i += 2) pairs.push([titles[i], titles[i + 1]]);
+        const rounds = [shuffle(pairs).flat()];
         for (let n = size / 2; n >= 1; n /= 2) rounds.push(Array(n).fill(null));
         cup = { rounds, r: 0, i: 0, busy: false };
+        skipByes();
         renderDuel();
+      }
+
+      function nextDuel() {
+        cup.i += 1;
+        if (cup.i * 2 >= cup.rounds[cup.r].length) { cup.r += 1; cup.i = 0; }
+      }
+
+      // Pairs with an empty seat are settled without a click.
+      function skipByes() {
+        while (cup.rounds[cup.r].length > 1) {
+          const a = cup.rounds[cup.r][cup.i * 2], b = cup.rounds[cup.r][cup.i * 2 + 1];
+          if (a !== BYE && b !== BYE) return;
+          cup.rounds[cup.r + 1][cup.i] = a === BYE ? b : a;
+          nextDuel();
+        }
       }
 
       function bracketHtml(justFilled) {
         return cup.rounds.map((round, r) => `<div class="bracket-round">${round.map((c, i) => {
+          if (c === BYE) return `<div class="slot bye" title="wolny los">wolny<br>los</div>`;
           if (!c) return `<div class="slot">${r === cup.rounds.length - 1 ? "🏆" : "?"}</div>`;
           const now = r === cup.r && Math.floor(i / 2) === cup.i;
           const next = cup.rounds[r + 1];
@@ -1475,11 +1516,19 @@
           </button>`;
       }
 
+      // "2/5" counting only pairs that are actually played (byes are skipped).
+      function duelNumber(round, index) {
+        const real = (i) => round[i * 2] !== BYE && round[i * 2 + 1] !== BYE;
+        let done = 0, total = 0;
+        for (let i = 0; i < round.length / 2; i++) if (real(i)) { total += 1; if (i < index) done += 1; }
+        return `${done + 1}/${total}`;
+      }
+
       function renderDuel() {
         const round = cup.rounds[cup.r];
         const a = round[cup.i * 2], b = round[cup.i * 2 + 1];
         $("duel-card").innerHTML = `
-          <div class="eyebrow">⚔️ ${roundName(round.length)} · pojedynek ${cup.i + 1}/${round.length / 2}</div>
+          <div class="eyebrow">⚔️ ${roundName(round.length)} · pojedynek ${duelNumber(round, cup.i)}</div>
           <div class="bracket" id="bracket">${bracketHtml()}</div>
           <div class="duel">${duelSide(a, 0)}<div class="vs">VS</div>${duelSide(b, 1)}</div>
           <div class="duel-hint">Kliknijcie to, co wolicie oglądać dziś.</div>
@@ -1489,8 +1538,8 @@
 
       function advanceCup(winner) {
         cup.busy = false;
-        cup.i += 1;
-        if (cup.i * 2 >= cup.rounds[cup.r].length) { cup.r += 1; cup.i = 0; }
+        nextDuel();
+        skipByes();
         if (cup.rounds[cup.r].length > 1) { renderDuel(); return; }
         cup = null;
         showRoll(winner, { mode: "tournament", eyebrow: "Zwycięzca turnieju 🏆", champion: true });
@@ -1730,7 +1779,9 @@
       // Small surface for automated checks of the page logic (no effect on the page itself).
       window.__seans = {
         get candidates() { return candidates; }, get who() { return who; }, setWho, defaultState, passes, visible, matchScore, genreScore, rollOne, riskOf, forecast, finishPatch,
-        sampleWeighted, applyPreset, togglePick, pickedStats, weightsFor, shortlistText, presets: PRESETS, openWheel, landOn, spinWheel, startTournament, pickDuel,
+        sampleWeighted, applyPreset, togglePick, pickedStats, weightsFor, shortlistText,
+        cup: () => cup, isBye: (x) => x === BYE, getRolled: () => rolled,
+        playOut: () => { while (cup) pickDuel(0, { instant: true }); }, presets: PRESETS, openWheel, landOn, spinWheel, startTournament, pickDuel,
         sliceAt: (theta) => sliceAt(theta).c, wheelSlices: () => (wheel ? wheel.slices : null),
         getState: () => state, getView: () => view,
         setState: (patch) => { state = { ...state, ...patch }; render(); },
