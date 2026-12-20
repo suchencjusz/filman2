@@ -45,7 +45,8 @@ def _build_embed(data: dict, stats: dict, author) -> hikari.Embed:
         name="Jak tego użyć",
         value=(
             "Otwórz załączony plik w przeglądarce. Zaznacz, kto ogląda, klikaj gatunki i kraje (✅ → ⛔), "
-            "ustaw czas, a potem 🎲 Losuj, 🎡 koło albo ⚔️ turniej. Plik działa lokalnie, nic nie wysyła."
+            "ustaw czas, a potem 🎲 Losuj, 🎡 koło albo ⚔️ turniej. Chcecie wybierać tylko z kilku? "
+            "Zaznaczcie je ➕ i kliknijcie ✅ Zatwierdź wybór. Plik działa lokalnie, nic nie wysyła."
         ),
         inline=False,
     )
