@@ -48,9 +48,9 @@ async def info_basic_command(ctx: lightbulb.SlashContext) -> None:
     embed.add_field(
         name=f"🆕 Ostatnie zmiany ({BOT_VERSION})",
         value=(
-            "• raport HTML działa poprawnie dla 3 i więcej osób: nisza, rozrzut ocen, zgodność par\n"
-            "• wybór pary w raporcie nie przesuwa już strony\n"
-            "• czytelniejsze oceny w „Warte nadrobienia”"
+            "• `/filmweb seans`: zaznacz ➕ tytuły i zatwierdź krótką listę — losowanie, koło i turniej tylko z wybranych\n"
+            "• filtry dalej zawężają wybrane; równe szanse albo ważone dopasowaniem\n"
+            "• koło do 24 tytułów, turniej do 16 z wolnym losem, kopiowanie listy na Discorda"
         ),
         inline=False,
     )

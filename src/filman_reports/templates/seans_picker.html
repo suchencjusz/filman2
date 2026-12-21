@@ -194,6 +194,31 @@
     .rating { font-size: 12.5px; }
     .rating .star { color: var(--amber); }
     .rating small { color: var(--dim); }
+    .movie.picked { border-color: var(--good); box-shadow: 0 0 0 1px var(--good) inset; }
+    .pick {
+      align-self: flex-start; background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px;
+      padding: 3px 9px; font-size: 12px; color: var(--muted);
+    }
+    .pick:hover { color: var(--text); border-color: var(--good); }
+    .pick.on { color: var(--text); border-color: var(--good); background: rgba(52, 211, 153, 0.15); }
+    .shortlist {
+      background: var(--surface); border: 1px solid var(--good); border-radius: 10px; padding: 10px 12px;
+      margin-bottom: 12px; display: flex; flex-direction: column; gap: 9px;
+    }
+    .shortlist[hidden], .shortlist [hidden] { display: none; }
+    .shortlist-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+    .shortlist-banner { color: var(--good); font-size: 13px; }
+    .shortlist-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
+    .shortlist-items { display: flex; flex-wrap: wrap; gap: 6px; }
+    .shortlist-item {
+      display: inline-flex; align-items: center; gap: 6px; background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 7px; padding: 3px 4px 3px 3px; font-size: 12px; max-width: 260px;
+    }
+    .shortlist-item img { width: 22px; height: 33px; object-fit: cover; border-radius: 3px; }
+    .shortlist-item .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .shortlist-item.off { opacity: 0.45; }
+    .shortlist-item button { background: none; border: 0; color: var(--dim); padding: 0 4px; font-size: 12px; }
+    .shortlist-item button:hover { color: var(--bad); }
     .who { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; padding-top: 4px; }
     .who .dot { width: 18px; height: 18px; font-size: 9px; font-weight: 700; color: #09090b; display: inline-flex; align-items: center; justify-content: center; }
     .badge { font-size: 11px; color: #fbbf24; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 5px; padding: 1px 6px; align-self: flex-start; }
@@ -266,6 +291,7 @@
     .slot img { width: 100%; height: 100%; object-fit: cover; }
     .slot.now { border-color: var(--amber); box-shadow: 0 0 9px rgba(245, 158, 11, 0.7); }
     .slot.out { opacity: 0.28; filter: grayscale(1); }
+    .slot.bye { font-size: 8px; line-height: 1.1; text-align: center; border-style: dashed; }
     .slot.filled { animation: slotIn .5s ease-out; }
 
     .roll-card.champion { animation: champion .7s cubic-bezier(.2, 1.5, .4, 1) both; }
@@ -450,6 +476,20 @@
             <button type="button" class="btn" id="restore" hidden></button>
           </div>
         </div>
+        <div class="shortlist" id="shortlist" hidden>
+          <div class="shortlist-head">
+            <strong id="shortlist-title"></strong>
+            <span class="shortlist-banner" id="shortlist-banner" hidden></span>
+            <div class="shortlist-tools">
+              <label class="check" id="shortlist-weighted-wrap" hidden title="Lepiej dopasowane tytuły mają większą szansę"><input type="checkbox" id="shortlist-weighted" /> ważone dopasowaniem</label>
+              <button type="button" class="btn" id="shortlist-copy">📋 Kopiuj listę</button>
+              <button type="button" class="btn" id="shortlist-clear">Wyczyść</button>
+              <button type="button" class="btn" id="shortlist-back" hidden>↩ Wróć do wszystkich</button>
+              <button type="button" class="btn primary" id="shortlist-confirm"></button>
+            </div>
+          </div>
+          <div class="shortlist-items" id="shortlist-items"></div>
+        </div>
         <div class="modes">
           <span class="label">Wybierzcie za nas</span>
           <button type="button" class="btn primary" id="roll">🎲 Losuj</button>
@@ -492,6 +532,10 @@
           8 tytułów (przy krótszej liście 4 lub 2), dobranych tak jak na koło, gra w losowych parach. Klikacie ten, który wolicie, aż zostanie jeden.
         </article>
         <article>
+          <h3>✅ Tylko wybrane</h3>
+          Klikajcie „➕ Do wyboru” na kartach, a nad wynikami zbierze się krótka lista. „✅ Zatwierdź wybór” (od 2 tytułów) zostawia na stronie tylko ją: losowanie, koło, turniej i „najdłużej czeka” biorą wtedy wyłącznie wybrane. Filtry dalej działają i zawężają listę, a pasek pokazuje, ile wybranych ukryły. Szanse są równe, chyba że zaznaczycie „ważone dopasowaniem”. Na koło trafia do 24 wybranych, a turniej bierze do 16 i daje wolny los, gdy brakuje pary. „📋 Kopiuj listę” daje tekst do wklejenia na Discorda.
+        </article>
+        <article>
           <h3>Filtry i dane</h3>
           Gdy filtr jest włączony, a tytuł nie ma potrzebnej informacji (czasu, oceny, kraju), zostaje ukryty. Tytuły widziane przez kogoś z oglądających też są ukryte, chyba że włączycie polecane. Tytuły przed premierą (według daty z Filmwebu, a bez niej według roku i braku ocen) pokazują się dopiero po włączeniu. Dane pochodzą z chwili wygenerowania pliku.
         </article>
@@ -507,7 +551,7 @@
         <div class="wheel-wrap"><canvas id="wheel-canvas" width="520" height="520"></canvas></div>
         <ol class="wheel-list" id="wheel-list"></ol>
       </div>
-      <div class="duel-hint">Im lepiej dopasowany tytuł, tym większe ma pole.</div>
+      <div class="duel-hint" id="wheel-note">Im lepiej dopasowany tytuł, tym większe ma pole.</div>
       <div class="roll-actions">
         <button type="button" class="btn primary" id="wheel-spin">🎡 Zakręć</button>
         <button type="button" class="btn" id="wheel-close">Zamknij</button>
@@ -530,6 +574,8 @@
       const PAGE = 48;
       const COUNTRY_PREVIEW = 14;
       const WHEEL_SIZE = 12;
+      const WHEEL_SIZE_PICKED = 24;  // a confirmed shortlist fits on the wheel whole
+      const CUP_MAX_PICKED = 16;
       const WHEEL_PX = 520;
       const BUFFER_MIN = 10;        // snacks, trailers, the walk to the couch
       const MIN_TASTE = 5;          // ratings in a genre before we trust a person's average
@@ -552,6 +598,7 @@
       ];
 
       const $ = (id) => document.getElementById(id);
+      const allByKey = new Map((data.candidates || []).map((c) => [`${c.type}:${c.id}`, c]));
       const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => (
         { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]
       ));
@@ -677,6 +724,9 @@
         blind: false,
         sort: "match",
         dismissed: [],
+        picked: [],            // shortlist keys in the order they were picked
+        pickedOnly: false,     // confirmed: everything works on the shortlist only
+        pickWeighted: false,   // shortlist draws weighted by match (default: equal chances)
         limit: PAGE,
         showAllCountries: false,
       });
@@ -743,7 +793,8 @@
 
       function visible(s) {
         syncPool(s);
-        const rows = candidates.filter((c) => passes(c, s)).map((c) => ({ c, score: matchScore(c, s) }));
+        const picked = s.pickedOnly ? new Set(s.picked) : null;
+        const rows = candidates.filter((c) => (!picked || picked.has(c.key)) && passes(c, s)).map((c) => ({ c, score: matchScore(c, s) }));
         // In blind mode an alphabetical tie-break would leak the title, so shuffle instead.
         const tie = (x, y) => (s.blind ? x.c.rnd - y.c.rnd : x.c.title.localeCompare(y.c.title, "pl"));
         const by = (field, dir) => (x, y) => nullsLast(x.c[field], y.c[field], dir) || tie(x, y);
@@ -769,7 +820,10 @@
       }
 
       // Weight of a row for the draws: better matches are likelier, but a long shot can still win.
-      function weightsFor(rows) {
+      // On a confirmed shortlist everybody gets the same chance unless asked otherwise.
+      function weightsFor(rows, s) {
+        const st = s || state;
+        if (st.pickedOnly && !st.pickWeighted) return rows.map(() => 1);
         const max = Math.max(...rows.map((row) => row.score), 0) || 1;
         return rows.map((row) => 1 + 3 * (row.score / max));
       }
@@ -778,7 +832,7 @@
         let rows = visible(s);
         if (avoidKey && rows.length > 1) rows = rows.filter((row) => row.c.key !== avoidKey);
         if (!rows.length) return null;
-        const weights = weightsFor(rows);
+        const weights = weightsFor(rows, s);
         let pick = Math.random() * weights.reduce((a, b) => a + b, 0);
         for (let i = 0; i < rows.length; i++) {
           pick -= weights[i];
@@ -789,7 +843,7 @@
 
       // Weighted sample without replacement (Efraimidis-Spirakis): returns [{c, weight}].
       function sampleWeighted(rows, n) {
-        const weights = weightsFor(rows);
+        const weights = weightsFor(rows, state);
         return rows
           .map((row, i) => ({ c: row.c, weight: weights[i], key: Math.pow(Math.random(), 1 / weights[i]) }))
           .sort((a, b) => b.key - a.key)
@@ -866,13 +920,14 @@
       function movieCard(c) {
         const recommended = c.seen_by.length > 0;
         const blind = state.blind;
+        const picked = state.picked.includes(c.key);
         const badges = [premiereBadge(c), recommended ? seenBadge(c) : "", sinceBadge(c)].join("");
         const dismiss = `<button type="button" class="dismiss" data-dismiss="${esc(c.key)}" title="Odpada na dziś" aria-label="Odrzuć">✕</button>`;
         const head = blind
           ? `<span class="title hidden-title">??? Tajemniczy ${kindLabel(c)}</span>`
           : `<a class="title" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${esc(c.title)}</a>`;
         return `
-          <article class="movie${recommended ? " rec" : ""}${blind ? " blind" : ""}" ${blind ? `data-reveal="${esc(c.key)}"` : ""}>
+          <article class="movie${recommended ? " rec" : ""}${blind ? " blind" : ""}${picked ? " picked" : ""}" ${blind ? `data-reveal="${esc(c.key)}"` : ""}>
             ${posterHtml(c, blind, `<span class="kind">${kindLabel(c)}</span>${dismiss}`)}
             <div class="body">
               ${head}
@@ -882,6 +937,7 @@
               ${state.sort === "forecast" && c.predicted != null ? `<span class="sub">🔮 prognoza ${fmtRate(c.predicted)}</span>` : ""}
               ${badges}
               ${warnHtml(c, 2)}
+              <button type="button" class="pick${picked ? " on" : ""}" data-shortlist="${esc(c.key)}">${picked ? "✓ Wybrany" : "➕ Do wyboru"}</button>
               <div class="who">${whoDots(c)}</div>
             </div>
           </article>`;
@@ -979,10 +1035,15 @@
       function renderResults() {
         const rows = visible(state);
         const shown = rows.slice(0, state.limit);
-        $("count").innerHTML = `Pasuje ${rows.length} <small>z ${candidates.length}</small>`;
-        $("grid").innerHTML = shown.length
-          ? shown.map((row) => movieCard(row.c)).join("")
+        const only = state.pickedOnly;
+        $("count").innerHTML = only
+          ? `Pasuje ${rows.length} <small>z ${state.picked.length} wybranych</small>`
+          : `Pasuje ${rows.length} <small>z ${candidates.length}</small>`;
+        const empty = only
+          ? `<div class="empty"><strong>Żaden z wybranych nie pasuje</strong>Poluzuj filtry albo wróć do wszystkich.</div>`
           : `<div class="empty"><strong>Nic nie pasuje</strong>Poluzuj filtry albo przywróć odrzucone tytuły.</div>`;
+        $("grid").innerHTML = shown.length ? shown.map((row) => movieCard(row.c)).join("") : empty;
+        renderShortlist();
 
         const more = $("more");
         more.hidden = rows.length <= shown.length;
@@ -997,6 +1058,65 @@
         $("wheel-open").disabled = !any;
         $("tournament-open").disabled = rows.length < 2;
         $("oldest-open").disabled = !rows.some((row) => row.c.since);
+      }
+
+      function renderShortlist() {
+        const s = state;
+        $("shortlist").hidden = !s.picked.length;
+        if (!s.picked.length) return;
+        const stats = pickedStats(s);
+        const pool = new Map(candidates.map((c) => [c.key, c]));
+        $("shortlist-title").textContent = `Wybrane (${s.picked.length})`;
+        $("shortlist-items").innerHTML = s.picked.map((key) => {
+          const c = pool.get(key) || allByKey.get(key);
+          if (!c) return "";
+          const off = !pool.has(key) || !passes(pool.get(key), s);
+          const name = s.blind ? `❓ tajemniczy ${kindLabel(c)}` : esc(c.title);
+          const img = s.blind ? "" : `<img src="${esc(c.poster_url || FALLBACK_POSTER)}" alt="" onerror="this.onerror=null;this.src='${FALLBACK_POSTER}';" />`;
+          return `<span class="shortlist-item${off ? " off" : ""}" title="${off ? "ukryty przez filtry" : ""}">${img}<span class="name">${name}</span>
+            <button type="button" data-unpick="${esc(key)}" title="Usuń z wybranych" aria-label="Usuń z wybranych">✕</button></span>`;
+        }).join("");
+        const confirm = $("shortlist-confirm");
+        confirm.hidden = s.pickedOnly;
+        confirm.disabled = s.picked.length < 2;
+        confirm.textContent = `✅ Zatwierdź wybór (${s.picked.length})`;
+        confirm.title = s.picked.length < 2 ? "Zaznacz co najmniej 2 tytuły" : "";
+        $("shortlist-back").hidden = !s.pickedOnly;
+        $("shortlist-weighted-wrap").hidden = !s.pickedOnly;
+        $("shortlist-weighted").checked = s.pickWeighted;
+        const banner = $("shortlist-banner");
+        banner.hidden = !s.pickedOnly;
+        banner.textContent = `Tylko wybrane: ${stats.shown} z ${stats.total}` + (stats.hidden ? ` — ${hiddenLabel(stats.hidden)} przez filtry` : "");
+      }
+
+      // Polish number agreement: 1 ukryty, 2–4 ukryte (but 12–14 ukrytych), 5+ ukrytych.
+      function hiddenLabel(n) {
+        const few = n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14);
+        return `${n} ${n === 1 ? "ukryty" : few ? "ukryte" : "ukrytych"}`;
+      }
+
+      // Plain text for the Discord chat, in the order the titles were picked.
+      function shortlistText(s) {
+        const items = s.picked.map((key) => allByKey.get(key)).filter(Boolean);
+        return [`🎬 Nasza krótka lista (${items.length}):`,
+          ...items.map((c, i) => `${i + 1}. ${c.title}${c.year ? ` (${c.year})` : ""} — ${c.url}`)].join("\n");
+      }
+
+      // Returns whether the text actually reached the clipboard.
+      async function copyText(text) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch (err) {
+          const area = document.createElement("textarea");
+          area.value = text;
+          document.body.appendChild(area);
+          area.select();
+          let copied = false;
+          try { copied = document.execCommand("copy"); } catch (e) { copied = false; }
+          area.remove();
+          return copied;
+        }
       }
 
       function syncControls() {
@@ -1115,6 +1235,37 @@
 
       function dismiss(key) {
         if (!state.dismissed.includes(key)) state.dismissed = [...state.dismissed, key];
+        if (state.picked.includes(key)) state = { ...state, ...withoutPick(state, key) };
+      }
+
+      /* ---------------------------------------------------------- shortlist */
+
+      // Dropping below two titles leaves nothing to choose between, so the mode switches off.
+      function withoutPick(s, key) {
+        const picked = s.picked.filter((k) => k !== key);
+        return { picked, pickedOnly: s.pickedOnly && picked.length >= 2 };
+      }
+
+      const shortlistOf = (s) => ({ picked: s.picked, pickedOnly: s.pickedOnly, pickWeighted: s.pickWeighted });
+
+      function togglePick(key) {
+        const wasShortlist = state.pickedOnly;
+        const patch = state.picked.includes(key) ? withoutPick(state, key) : { picked: [...state.picked, key] };
+        state = { ...state, ...patch };
+        render();
+        announceShortlistEnd(wasShortlist);
+      }
+
+      function announceShortlistEnd(wasShortlist) {
+        if (wasShortlist && !state.pickedOnly) toast("Został tylko 1 wybrany tytuł — wracamy do wszystkich.");
+      }
+
+      // Picked titles hidden by the filters (or by who is watching) still count, so nothing vanishes silently.
+      function pickedStats(s) {
+        syncPool(s);
+        const picked = new Set(s.picked);
+        const shown = candidates.filter((c) => picked.has(c.key) && passes(c, s)).length;
+        return { total: s.picked.length, shown, hidden: s.picked.length - shown };
       }
 
       function runMode(mode) {
@@ -1134,12 +1285,15 @@
       function openWheel(options) {
         const rows = visible(state);
         if (!rows.length) { toast("Nic nie pasuje do filtrów."); return null; }
-        const picked = sampleWeighted(rows, Math.min(WHEEL_SIZE, rows.length));
+        const picked = sampleWeighted(rows, Math.min(state.pickedOnly ? WHEEL_SIZE_PICKED : WHEEL_SIZE, rows.length));
         const total = picked.reduce((sum, item) => sum + item.weight, 0);
         let start = 0;
         const slices = picked.map((item, index) => {
           const span = (item.weight / total) * TAU;
-          const slice = { c: item.c, from: start, to: start + span, color: SLICE_COLORS[index % SLICE_COLORS.length], img: null };
+          // The last slice touches the first: with 13 slices they would share a colour.
+          const wrap = index > 0 && index === picked.length - 1 && index % SLICE_COLORS.length === 0;
+          const color = SLICE_COLORS[(index + (wrap ? 1 : 0)) % SLICE_COLORS.length];
+          const slice = { c: item.c, from: start, to: start + span, color, img: null };
           start += span;
           if (!state.blind && item.c.poster_url) {
             const img = new Image();
@@ -1151,6 +1305,9 @@
         });
         wheel = { slices, angle: 0, spinning: false, cancelled: false, winner: null };
         renderWheelList();
+        $("wheel-note").textContent = state.pickedOnly && !state.pickWeighted
+          ? "Wybrane tytuły mają równe szanse."
+          : "Im lepiej dopasowany tytuł, tym większe ma pole.";
         showView("wheel");
         drawWheel();
         if (!(options && options.spin === false)) spinWheel();
@@ -1300,21 +1457,56 @@
 
       /* -------------------------------------------------------- tournament */
 
-      const roundName = (size) => ({ 2: "Finał", 4: "Półfinał", 8: "Ćwierćfinał" }[size] || `Runda (${size})`);
+      const roundName = (size) => ({ 2: "Finał", 4: "Półfinał", 8: "Ćwierćfinał", 16: "1/8 finału" }[size] || `Runda (${size})`);
 
       // cup.rounds[r] holds the titles of one round; winners fill the next one as you click.
+      const BYE = { bye: true };     // an empty seat: the title paired with it goes straight through
+
+      // Normally 8/4/2 titles; a confirmed shortlist plays whole (up to 16), padded with byes.
+      function cupSize(n, pickedOnly) {
+        if (!pickedOnly) return n >= 8 ? 8 : n >= 4 ? 4 : n >= 2 ? 2 : 0;
+        const count = Math.min(n, CUP_MAX_PICKED);
+        if (count < 2) return 0;
+        let size = 2;
+        while (size < count) size *= 2;
+        return size;
+      }
+
       function startTournament() {
         const rows = visible(state);
-        const size = rows.length >= 8 ? 8 : rows.length >= 4 ? 4 : rows.length >= 2 ? 2 : 0;
+        const size = cupSize(rows.length, state.pickedOnly);
         if (!size) { toast("Do turnieju potrzeba co najmniej 2 pasujących tytułów."); return; }
-        const rounds = [shuffle(sampleWeighted(rows, size).map((item) => item.c))];
+        const count = Math.min(rows.length, size);
+        const titles = shuffle(sampleWeighted(rows, count).map((item) => item.c));
+        const byes = size - count;       // always fewer than size / 2, so a bye never meets a bye
+        const pairs = [];
+        for (let i = 0; i < byes; i++) pairs.push([titles[i], BYE]);
+        for (let i = byes; i < count; i += 2) pairs.push([titles[i], titles[i + 1]]);
+        const rounds = [shuffle(pairs).flat()];
         for (let n = size / 2; n >= 1; n /= 2) rounds.push(Array(n).fill(null));
         cup = { rounds, r: 0, i: 0, busy: false };
+        skipByes();
         renderDuel();
+      }
+
+      function nextDuel() {
+        cup.i += 1;
+        if (cup.i * 2 >= cup.rounds[cup.r].length) { cup.r += 1; cup.i = 0; }
+      }
+
+      // Pairs with an empty seat are settled without a click.
+      function skipByes() {
+        while (cup.rounds[cup.r].length > 1) {
+          const a = cup.rounds[cup.r][cup.i * 2], b = cup.rounds[cup.r][cup.i * 2 + 1];
+          if (a !== BYE && b !== BYE) return;
+          cup.rounds[cup.r + 1][cup.i] = a === BYE ? b : a;
+          nextDuel();
+        }
       }
 
       function bracketHtml(justFilled) {
         return cup.rounds.map((round, r) => `<div class="bracket-round">${round.map((c, i) => {
+          if (c === BYE) return `<div class="slot bye" title="wolny los">wolny<br>los</div>`;
           if (!c) return `<div class="slot">${r === cup.rounds.length - 1 ? "🏆" : "?"}</div>`;
           const now = r === cup.r && Math.floor(i / 2) === cup.i;
           const next = cup.rounds[r + 1];
@@ -1343,11 +1535,19 @@
           </button>`;
       }
 
+      // "2/5" counting only pairs that are actually played (byes are skipped).
+      function duelNumber(round, index) {
+        const real = (i) => round[i * 2] !== BYE && round[i * 2 + 1] !== BYE;
+        let done = 0, total = 0;
+        for (let i = 0; i < round.length / 2; i++) if (real(i)) { total += 1; if (i < index) done += 1; }
+        return `${done + 1}/${total}`;
+      }
+
       function renderDuel() {
         const round = cup.rounds[cup.r];
         const a = round[cup.i * 2], b = round[cup.i * 2 + 1];
         $("duel-card").innerHTML = `
-          <div class="eyebrow">⚔️ ${roundName(round.length)} · pojedynek ${cup.i + 1}/${round.length / 2}</div>
+          <div class="eyebrow">⚔️ ${roundName(round.length)} · pojedynek ${duelNumber(round, cup.i)}</div>
           <div class="bracket" id="bracket">${bracketHtml()}</div>
           <div class="duel">${duelSide(a, 0)}<div class="vs">VS</div>${duelSide(b, 1)}</div>
           <div class="duel-hint">Kliknijcie to, co wolicie oglądać dziś.</div>
@@ -1357,8 +1557,8 @@
 
       function advanceCup(winner) {
         cup.busy = false;
-        cup.i += 1;
-        if (cup.i * 2 >= cup.rounds[cup.r].length) { cup.r += 1; cup.i = 0; }
+        nextDuel();
+        skipByes();
         if (cup.rounds[cup.r].length > 1) { renderDuel(); return; }
         cup = null;
         showRoll(winner, { mode: "tournament", eyebrow: "Zwycięzca turnieju 🏆", champion: true });
@@ -1401,7 +1601,7 @@
           toast(`Na tych watchlistach nie ma gatunków: ${preset.genres.join(", ")}.`);
           return false;
         }
-        const keep = { dismissed: state.dismissed, blind: state.blind, hideRisky: state.hideRisky, who: state.who };
+        const keep = { dismissed: state.dismissed, blind: state.blind, hideRisky: state.hideRisky, who: state.who, ...shortlistOf(state) };
         state = {
           ...defaultState(), ...keep,
           genres: Object.fromEntries(wanted.map((g) => [g, "want"])),
@@ -1536,17 +1736,37 @@
       $("country-more").addEventListener("click", () => update({ showAllCountries: !state.showAllCountries }));
 
       $("grid").addEventListener("click", (e) => {
+        const pickButton = e.target.closest("button[data-shortlist]");
+        if (pickButton) { togglePick(pickButton.dataset.shortlist); return; }
         const dismissButton = e.target.closest("button[data-dismiss]");
-        if (dismissButton) { dismiss(dismissButton.dataset.dismiss); render(); return; }
+        if (dismissButton) {
+          const wasShortlist = state.pickedOnly;
+          dismiss(dismissButton.dataset.dismiss);
+          render();
+          announceShortlistEnd(wasShortlist);
+          return;
+        }
         const card = e.target.closest("[data-reveal]");
         if (card) {
           const c = candidates.find((item) => item.key === card.dataset.reveal);
           if (c) showRoll(c, { mode: "reveal", eyebrow: "Odsłona!" });
         }
       });
+      $("shortlist-items").addEventListener("click", (e) => {
+        const button = e.target.closest("button[data-unpick]");
+        if (button) togglePick(button.dataset.unpick);
+      });
+      $("shortlist-confirm").addEventListener("click", () => { if (state.picked.length >= 2) update({ pickedOnly: true }); });
+      $("shortlist-back").addEventListener("click", () => update({ pickedOnly: false }));
+      $("shortlist-clear").addEventListener("click", () => update({ picked: [], pickedOnly: false }));
+      $("shortlist-weighted").addEventListener("change", (e) => update({ pickWeighted: e.target.checked }));
+      $("shortlist-copy").addEventListener("click", async () => {
+        const copied = await copyText(shortlistText(state));
+        toast(copied ? "Skopiowano listę — wklej na Discorda." : "Nie udało się skopiować — przeglądarka zablokowała schowek.");
+      });
       $("more").addEventListener("click", () => { state = { ...state, limit: state.limit + PAGE }; renderResults(); });
       $("restore").addEventListener("click", () => update({ dismissed: [] }));
-      $("reset").addEventListener("click", () => { state = defaultState(); render(); });
+      $("reset").addEventListener("click", () => { state = { ...defaultState(), ...shortlistOf(state) }; render(); });
 
       $("roll").addEventListener("click", () => { rolled = null; runMode("dice"); });
       $("wheel-open").addEventListener("click", () => openWheel());
@@ -1571,7 +1791,15 @@
         if (e.target.id === "roll-again") { runMode(rollMode); return; }
         if (e.target.id === "roll-skip") {
           const mode = rollMode;
+          const wasShortlist = state.pickedOnly;
           if (rolled) { dismiss(rolled.key); render(); }
+          if (wasShortlist && !state.pickedOnly) {
+            // The shortlist is down to one title: that is the answer, not a draw from everything.
+            const last = visible({ ...state, pickedOnly: true })[0];
+            if (last) showRoll(last.c, { mode: "reveal", eyebrow: "Został ostatni wybrany" });
+            else { closeOverlay(); toast("Z krótkiej listy nic już nie zostało."); }
+            return;
+          }
           runMode(MODE_AGAIN[mode] ? mode : null);
         }
       });
@@ -1584,7 +1812,9 @@
       // Small surface for automated checks of the page logic (no effect on the page itself).
       window.__seans = {
         get candidates() { return candidates; }, get who() { return who; }, setWho, defaultState, passes, visible, matchScore, genreScore, rollOne, riskOf, forecast, finishPatch,
-        sampleWeighted, applyPreset, presets: PRESETS, openWheel, landOn, spinWheel, startTournament, pickDuel,
+        sampleWeighted, applyPreset, togglePick, pickedStats, weightsFor, shortlistText, hiddenLabel,
+        cup: () => cup, isBye: (x) => x === BYE, getRolled: () => rolled,
+        playOut: () => { while (cup) pickDuel(0, { instant: true }); }, presets: PRESETS, openWheel, landOn, spinWheel, startTournament, pickDuel,
         sliceAt: (theta) => sliceAt(theta).c, wheelSlices: () => (wheel ? wheel.slices : null),
         getState: () => state, getView: () => view,
         setState: (patch) => { state = { ...state, ...patch }; render(); },

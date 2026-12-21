@@ -108,7 +108,8 @@ async def filmweb_subcommand(ctx: lightbulb.SlashContext) -> None:
         name="`/filmweb seans [user_1..user_4]`",
         value=(
             "Wybór filmu lub serialu z watchlist ekipy: dostajesz plik HTML z filtrami (czas, gatunki ✅/⛔ "
-            "z kolejnością, ocena, rok, kraje) i losowaniem 🎲. Działa lokalnie, bez odpytywania Filmwebu."
+            "z kolejnością, ocena, rok, kraje) i losowaniem 🎲. Zaznacz ➕ kilka tytułów i zatwierdź, by losować "
+            "tylko spośród nich. Działa lokalnie, bez odpytywania Filmwebu."
         ),
     )
 
