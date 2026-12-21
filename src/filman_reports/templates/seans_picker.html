@@ -1086,7 +1086,13 @@
         $("shortlist-weighted").checked = s.pickWeighted;
         const banner = $("shortlist-banner");
         banner.hidden = !s.pickedOnly;
-        banner.textContent = `Tylko wybrane: ${stats.shown} z ${stats.total}` + (stats.hidden ? ` — ${stats.hidden} ukryte przez filtry` : "");
+        banner.textContent = `Tylko wybrane: ${stats.shown} z ${stats.total}` + (stats.hidden ? ` — ${hiddenLabel(stats.hidden)} przez filtry` : "");
+      }
+
+      // Polish number agreement: 1 ukryty, 2–4 ukryte (but 12–14 ukrytych), 5+ ukrytych.
+      function hiddenLabel(n) {
+        const few = n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14);
+        return `${n} ${n === 1 ? "ukryty" : few ? "ukryte" : "ukrytych"}`;
       }
 
       // Plain text for the Discord chat, in the order the titles were picked.
@@ -1096,16 +1102,20 @@
           ...items.map((c, i) => `${i + 1}. ${c.title}${c.year ? ` (${c.year})` : ""} — ${c.url}`)].join("\n");
       }
 
+      // Returns whether the text actually reached the clipboard.
       async function copyText(text) {
         try {
           await navigator.clipboard.writeText(text);
+          return true;
         } catch (err) {
           const area = document.createElement("textarea");
           area.value = text;
           document.body.appendChild(area);
           area.select();
-          document.execCommand("copy");
+          let copied = false;
+          try { copied = document.execCommand("copy"); } catch (e) { copied = false; }
           area.remove();
+          return copied;
         }
       }
 
@@ -1239,9 +1249,15 @@
       const shortlistOf = (s) => ({ picked: s.picked, pickedOnly: s.pickedOnly, pickWeighted: s.pickWeighted });
 
       function togglePick(key) {
+        const wasShortlist = state.pickedOnly;
         const patch = state.picked.includes(key) ? withoutPick(state, key) : { picked: [...state.picked, key] };
         state = { ...state, ...patch };
         render();
+        announceShortlistEnd(wasShortlist);
+      }
+
+      function announceShortlistEnd(wasShortlist) {
+        if (wasShortlist && !state.pickedOnly) toast("Został tylko 1 wybrany tytuł — wracamy do wszystkich.");
       }
 
       // Picked titles hidden by the filters (or by who is watching) still count, so nothing vanishes silently.
@@ -1274,7 +1290,10 @@
         let start = 0;
         const slices = picked.map((item, index) => {
           const span = (item.weight / total) * TAU;
-          const slice = { c: item.c, from: start, to: start + span, color: SLICE_COLORS[index % SLICE_COLORS.length], img: null };
+          // The last slice touches the first: with 13 slices they would share a colour.
+          const wrap = index > 0 && index === picked.length - 1 && index % SLICE_COLORS.length === 0;
+          const color = SLICE_COLORS[(index + (wrap ? 1 : 0)) % SLICE_COLORS.length];
+          const slice = { c: item.c, from: start, to: start + span, color, img: null };
           start += span;
           if (!state.blind && item.c.poster_url) {
             const img = new Image();
@@ -1438,7 +1457,7 @@
 
       /* -------------------------------------------------------- tournament */
 
-      const roundName = (size) => ({ 2: "Finał", 4: "Półfinał", 8: "Ćwierćfinał" }[size] || `Runda (${size})`);
+      const roundName = (size) => ({ 2: "Finał", 4: "Półfinał", 8: "Ćwierćfinał", 16: "1/8 finału" }[size] || `Runda (${size})`);
 
       // cup.rounds[r] holds the titles of one round; winners fill the next one as you click.
       const BYE = { bye: true };     // an empty seat: the title paired with it goes straight through
@@ -1720,7 +1739,13 @@
         const pickButton = e.target.closest("button[data-shortlist]");
         if (pickButton) { togglePick(pickButton.dataset.shortlist); return; }
         const dismissButton = e.target.closest("button[data-dismiss]");
-        if (dismissButton) { dismiss(dismissButton.dataset.dismiss); render(); return; }
+        if (dismissButton) {
+          const wasShortlist = state.pickedOnly;
+          dismiss(dismissButton.dataset.dismiss);
+          render();
+          announceShortlistEnd(wasShortlist);
+          return;
+        }
         const card = e.target.closest("[data-reveal]");
         if (card) {
           const c = candidates.find((item) => item.key === card.dataset.reveal);
@@ -1736,8 +1761,8 @@
       $("shortlist-clear").addEventListener("click", () => update({ picked: [], pickedOnly: false }));
       $("shortlist-weighted").addEventListener("change", (e) => update({ pickWeighted: e.target.checked }));
       $("shortlist-copy").addEventListener("click", async () => {
-        await copyText(shortlistText(state));
-        toast("Skopiowano listę — wklej na Discorda.");
+        const copied = await copyText(shortlistText(state));
+        toast(copied ? "Skopiowano listę — wklej na Discorda." : "Nie udało się skopiować — przeglądarka zablokowała schowek.");
       });
       $("more").addEventListener("click", () => { state = { ...state, limit: state.limit + PAGE }; renderResults(); });
       $("restore").addEventListener("click", () => update({ dismissed: [] }));
@@ -1787,7 +1812,7 @@
       // Small surface for automated checks of the page logic (no effect on the page itself).
       window.__seans = {
         get candidates() { return candidates; }, get who() { return who; }, setWho, defaultState, passes, visible, matchScore, genreScore, rollOne, riskOf, forecast, finishPatch,
-        sampleWeighted, applyPreset, togglePick, pickedStats, weightsFor, shortlistText,
+        sampleWeighted, applyPreset, togglePick, pickedStats, weightsFor, shortlistText, hiddenLabel,
         cup: () => cup, isBye: (x) => x === BYE, getRolled: () => rolled,
         playOut: () => { while (cup) pickDuel(0, { instant: true }); }, presets: PRESETS, openWheel, landOn, spinWheel, startTournament, pickDuel,
         sliceAt: (theta) => sliceAt(theta).c, wheelSlices: () => (wheel ? wheel.slices : null),
