@@ -1,5 +1,6 @@
 import datetime
 import json
+import logging
 import threading
 from unittest.mock import MagicMock
 
@@ -44,6 +45,27 @@ def test_rate_limiter_spaces_requests_and_applies_minimum_cooldown():
     limiter.wait()
 
     assert sleeps == pytest.approx([1.1, 10.0])
+
+
+def test_server_outage_errors_are_rate_limited(monkeypatch, caplog):
+    # Driven by a fake clock: the real time.monotonic() counts from boot, so which branch
+    # ran used to depend on how long the CI machine had been up.
+    now = [1000.0]
+    monkeypatch.setattr(main.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(main, "_last_outage_error_log", 0.0)
+
+    with caplog.at_level(logging.WARNING):
+        main._log_server_connection_error("down 1")
+        now[0] += main.OUTAGE_ERROR_LOG_INTERVAL_SECONDS - 1
+        main._log_server_connection_error("down 2")
+        now[0] += 1
+        main._log_server_connection_error("down 3")
+
+    assert [(record.levelno, record.getMessage()) for record in caplog.records] == [
+        (logging.ERROR, "down 1"),
+        (logging.WARNING, "down 2"),
+        (logging.ERROR, "down 3"),
+    ]
 
 
 def test_filmweb_user_id_cache_expires_after_one_hour(monkeypatch):
