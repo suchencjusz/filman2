@@ -47,11 +47,15 @@ jobs:
           load: true
           tags: old:test
       - name: Smoke test
-        run: docker run --rm new:test python -c "${{ matrix.check }}; print('ok')"
+        env:
+          CHECK: ${{ matrix.check }}
+        run: docker run --rm new:test python -c "$CHECK; print('ok')"
       - name: Image sizes
+        env:
+          SERVICE: ${{ matrix.service }}
         run: |
           {
-            echo "### ${{ matrix.service }}"
+            echo "### $SERVICE"
             echo "| image | size |"
             echo "|---|---|"
             for t in old new; do
