@@ -1,0 +1,11 @@
+fastapi==0.168.4
+uvicorn==0.40.0
+SQLAlchemy==2.0.46
+alembic==1.18.3
+mysqlclient==2.2.7
+pydantic==2.12.5
+requests==2.34.2
+schedule==1.2.2
+sentry-sdk==2.51.0
+fake-useragent==2.2.0
+ujson==5.13.0

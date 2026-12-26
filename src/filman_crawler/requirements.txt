@@ -1,0 +1,7 @@
+requests==2.34.2
+fake-useragent==2.2.0
+sentry-sdk==2.51.0
+ujson==5.13.0
+SQLAlchemy==2.0.46
+pydantic==2.12.5
+pillow==13.0.0
