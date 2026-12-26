@@ -1,0 +1,64 @@
+name: Docker test build
+
+on:
+  pull_request:
+    paths:
+      - 'src/*/Dockerfile'
+      - 'src/*/requirements.txt'
+      - '.dockerignore'
+      - '.github/workflows/docker-test.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  docker-test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: filman_server
+            check: import MySQLdb, filman_server.routes.filmweb, filman_server.cron, filman_server.database.models
+          - service: filman_crawler
+            check: import filman_crawler.main, filman_reports.summary_export
+          - service: filman_discord
+            check: import hikari, lightbulb, aiohttp, filman_reports.seans_service, filman_server.database.schemas
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+      - uses: docker/setup-buildx-action@v3
+      - name: Build new image
+        uses: docker/build-push-action@v4
+        with:
+          context: .
+          file: src/${{ matrix.service }}/Dockerfile
+          load: true
+          tags: new:test
+          cache-from: type=gha,scope=${{ matrix.service }}
+      - name: Build base image
+        uses: docker/build-push-action@v4
+        with:
+          context: base
+          file: base/src/${{ matrix.service }}/Dockerfile
+          load: true
+          tags: old:test
+      - name: Smoke test
+        env:
+          CHECK: ${{ matrix.check }}
+        run: docker run --rm new:test python -c "$CHECK; print('ok')"
+      - name: Image sizes
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
+          {
+            echo "### $SERVICE"
+            echo "| image | size |"
+            echo "|---|---|"
+            for t in old new; do
+              echo "| $t | $(docker image inspect $t:test --format '{{.Size}}' | awk '{printf "%.0f MB", $1/1000000}') |"
+            done
+          } | tee -a "$GITHUB_STEP_SUMMARY"

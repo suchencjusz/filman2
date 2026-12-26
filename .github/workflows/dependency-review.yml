@@ -15,3 +15,4 @@ jobs:
         with:
           fail-on-severity: critical
           deny-licenses: LGPL-2.0, BSD-2-Clause
+          allow-dependencies-licenses: pkg:pypi/hikari-lightbulb
