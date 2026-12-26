@@ -8,4 +8,4 @@ requests==2.34.2
 schedule==1.2.2
 sentry-sdk==2.51.0
 fake-useragent==2.2.0
-ujson==5.13.0
+ujson==6.0.0
